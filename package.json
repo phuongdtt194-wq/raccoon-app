@@ -1,0 +1,19 @@
+{
+  "name": "raccoon-app",
+  "version": "1.0.0",
+  "description": "Raccoon — console bảo vệ thương hiệu: tra cứu domain, chấm rủi ro, soạn & gửi báo cáo abuse. Backend Node/Express + frontend.",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0",
+    "nodemailer": "^6.9.14"
+  }
+}

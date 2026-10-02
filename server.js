@@ -1,0 +1,39 @@
+const path = require("path");
+const express = require("express");
+const cors = require("cors");
+const rateLimit = require("express-rate-limit");
+
+const config = require("./src/config");
+const api = require("./src/routes/api");
+
+const app = express();
+app.disable("x-powered-by");
+app.use(express.json({ limit: "256kb" }));
+
+// CORS: giới hạn theo CORS_ORIGINS nếu có, không thì cho tất cả (tiện khi dev).
+app.use(cors(config.corsOrigins.length
+  ? { origin: config.corsOrigins }
+  : {}));
+
+// Giới hạn tần suất gọi API để tránh lạm dụng (và để chính mình không spam dịch vụ ngoài).
+app.use("/api", rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Quá nhiều yêu cầu, thử lại sau một phút." },
+}));
+
+app.use("/api", api);
+
+// Phục vụ frontend tĩnh (public/index.html gọi vào /api).
+app.use(express.static(path.join(__dirname, "public")));
+app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+
+app.listen(config.port, () => {
+  console.log(`\n  Raccoon chạy tại  http://localhost:${config.port}`);
+  console.log("  Tính năng đã bật:", JSON.stringify(config.has));
+  if (!config.has.vt) console.log("  (chưa có VT_API_KEY — trang VirusTotal sẽ báo chưa cấu hình)");
+  if (!config.has.smtp) console.log("  (chưa cấu hình SMTP — chưa gửi được email báo cáo)");
+  console.log("");
+});

@@ -1,0 +1,397 @@
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
+
+  /* ---------- API (same-origin) ---------- */
+  var FEATURES = { vt: false, sb: false, urlhaus: false, smtp: false };
+  var API_UP = false;
+  async function getJSON(path) {
+    var res = await fetch(path, { headers: { accept: "application/json" } });
+    if (!res.ok) throw new Error("http_" + res.status);
+    return res.json();
+  }
+  async function postJSON(path, body) {
+    var res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+    return res.json();
+  }
+
+  /* ---------- toast ---------- */
+  var toastEl = $("#toast"), tt;
+  function toast(m) { toastEl.textContent = m; toastEl.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { toastEl.classList.remove("show"); }, 2300); }
+  function copy(text, msg) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(msg || "Đã sao chép"); }).catch(function () { toast("Hãy chọn và nhấn Ctrl/Cmd+C"); });
+    } else { toast("Hãy chọn và nhấn Ctrl/Cmd+C"); }
+  }
+
+  /* ---------- navigation ---------- */
+  var VIEWS = ["assistant", "recon", "virustotal", "urlhaus", "safebrowsing", "spamhaus", "triage", "brand", "batch", "report", "dispute", "telegram"];
+  function navigate(v) {
+    VIEWS.forEach(function (x) { var el = $("#view-" + x); if (el) el.hidden = (x !== v); });
+    $$(".nav-item").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-view") === v); });
+    $(".scroll").scrollTop = 0;
+  }
+  $("#nav").addEventListener("click", function (e) { var b = e.target.closest(".nav-item"); if (b) navigate(b.getAttribute("data-view")); });
+
+  /* ---------- fallback mock (khi API chưa bật) ---------- */
+  function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0); }
+  function rnd(s) { return (hash(s) % 1000) / 1000; }
+  function isSuspicious(d) { return /verify|secure|login|account|bank|-vn|vn-|official|pay|khuyenmai|uudai/.test(d); }
+  function ringSvg(score, col) {
+    var circ = 2 * Math.PI * 48;
+    return '<svg width="108" height="108" viewBox="0 0 108 108"><circle cx="54" cy="54" r="48" fill="none" stroke="var(--line)" stroke-width="8"/>' +
+      '<circle cx="54" cy="54" r="48" fill="none" stroke="' + col + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - score / 100)) + '"/></svg><div class="num" style="color:' + col + '">' + score + '</div>';
+  }
+  function levelColor(l) { return l === "crit" ? "var(--crit)" : l === "warn" ? "var(--warn)" : "var(--ok)"; }
+  function flagRows(arr) { return arr.map(function (f) { return '<div class="flag"><span>' + f[0] + '</span><span style="font-weight:600; color:' + (f[2] || "var(--fg)") + '">' + f[1] + '</span></div>'; }).join(""); }
+
+  var REGISTRARS = [
+    { name: "Namecheap", abuse: "abuse@namecheap.com", portal: "https://www.namecheap.com/legal/domains/domain-abuse-policy/" },
+    { name: "GoDaddy", abuse: "abuse@godaddy.com", portal: "https://supportcenter.godaddy.com/AbuseReport" },
+    { name: "PA Việt Nam", abuse: "abuse@pavietnam.vn", portal: "https://www.pavietnam.vn/vn/lien-he.html" },
+    { name: "Mắt Bão", abuse: "abuse@matbao.vn", portal: "https://www.matbao.net/lien-he.html" },
+    { name: "Tucows", abuse: "abuse@tucows.com", portal: "https://tucowsdomains.com/report-abuse/" }
+  ];
+  function regFor(dom) { return REGISTRARS[hash(dom + "r") % REGISTRARS.length]; }
+  var TARGETS = {
+    cloudflare: { name: "Cloudflare Abuse", abuse: "—", portal: "https://abuse.cloudflare.com/" },
+    google: { name: "Google Safe Browsing", abuse: "—", portal: "https://safebrowsing.google.com/safebrowsing/report_phish/" },
+    spamhaus: { name: "Spamhaus", abuse: "—", portal: "https://www.spamhaus.org/report/" },
+    host: { name: "Nhà cung cấp hosting", abuse: "abuse@host.example", portal: "https://www.abuseipdb.com/" }
+  };
+  var APPEAL_TARGETS = {
+    cloudflare: { name: "Cloudflare Trust & Safety", portal: "https://abuse.cloudflare.com/" },
+    google: { name: "Google Safe Browsing", portal: "https://safebrowsing.google.com/safebrowsing/report_error/" },
+    spamhaus: { name: "Spamhaus Removal", portal: "https://check.spamhaus.org/" },
+    registrar: { name: "Registrar Abuse Dept", portal: "https://www.namecheap.com/support/" },
+    urlhaus: { name: "URLhaus / abuse.ch", portal: "https://urlhaus.abuse.ch/" }
+  };
+
+  /* ================= RECON ================= */
+  async function runRecon() {
+    var dom = ($("#recon-dom").value || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || "brand-verify.vn";
+    var data = null;
+    if (API_UP) { try { data = await getJSON("/api/recon?domain=" + encodeURIComponent(dom)); } catch (e) {} }
+    if (data && !data.error) return renderRecon(dom, data, true);
+    renderRecon(dom, mockRecon(dom), false);
+  }
+  function mockRecon(dom) {
+    var reg = regFor(dom), r = rnd(dom), ageDays = 1 + (hash(dom + "age") % 400);
+    var hasMX = rnd(dom + "mx") > 0.4, listed = rnd(dom + "bl") > 0.45, combo = isSuspicious(dom);
+    var score = Math.min(99, 20 + Math.round(r * 30) + (ageDays < 30 ? 28 : ageDays < 90 ? 14 : 0) + (hasMX ? 14 : 0) + (listed ? 16 : 0) + (combo ? 10 : 0));
+    var level = score >= 70 ? "crit" : score >= 45 ? "warn" : "ok";
+    return {
+      dns: { a: ["104." + (hash(dom) % 90 + 10) + "." + (hash(dom + "2") % 250) + "." + (hash(dom + "3") % 250)], ns: ["ns1." + reg.name.toLowerCase().replace(/[^a-z]/g, "") + ".com"], mx: hasMX ? [{ exchange: "mx.protection.mail" }] : [], hasMX: hasMX },
+      rdap: { registrar: reg.name, abuseEmail: reg.abuse, ageDays: ageDays, status: [listed ? "listed" : "clientTransferProhibited"] },
+      registrar: { name: reg.name, abuse: reg.abuse, portal: reg.portal },
+      spamhaus: { dbl: listed, zen: false },
+      risk: { score: score, level: level, flags: [
+        ["Tuổi tên miền", ageDays + " ngày", ageDays < 30 ? "var(--crit)" : "var(--fg)"],
+        ["Bản ghi MX", hasMX ? "Có (gửi mail được)" : "Không", hasMX ? "var(--crit)" : "var(--fg)"],
+        ["Blacklist", listed ? "Listed (Spamhaus)" : "Sạch", listed ? "var(--crit)" : "var(--fg)"],
+        ["Từ khoá nghi vấn", combo ? "Có" : "Không", combo ? "var(--crit)" : "var(--fg)"]
+      ] }
+    };
+  }
+  function renderRecon(dom, d, live) {
+    var reg = d.registrar || {};
+    var mx = (d.dns.mx && d.dns.mx.length) ? d.dns.mx[0].exchange : "— (không có)";
+    $("#recon-dns").innerHTML = [
+      ["A record (IPv4)", (d.dns.a && d.dns.a[0]) || "—"],
+      ["Name servers", (d.dns.ns && d.dns.ns[0]) || "—"],
+      ["MX (mail)", mx],
+      ["Registrar", reg.name || "—"]
+    ].map(function (p) { return '<div><div style="color:var(--faint); font-size:.72rem; margin-bottom:4px">' + p[0] + '</div><div class="mono" style="font-size:.78rem; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:6px 9px">' + p[1] + '</div></div>'; }).join("");
+    $("#recon-whois").textContent =
+      "Domain Name: " + dom.toUpperCase() + "\nRegistrar: " + (reg.name || "—") +
+      "\nRegistrar Abuse Contact: " + (reg.abuse || "—") +
+      "\nCreation: " + (d.rdap.ageDays != null ? d.rdap.ageDays + " ngày trước" : "—") +
+      "\nStatus: " + ((d.rdap.status || []).join(", ") || "—");
+    var col = levelColor(d.risk.level);
+    $("#recon-ring").innerHTML = ringSvg(d.risk.score, col);
+    var lv = $("#recon-level"); lv.textContent = d.risk.level === "crit" ? "Nguy cơ cao (nghi phishing)" : d.risk.level === "warn" ? "Cần theo dõi" : "Rủi ro thấp"; lv.className = "badge b-" + d.risk.level;
+    $("#recon-flags").innerHTML = flagRows((d.risk.flags || []).map(function (f) { return f.k ? [f.k, f.v, f.bad ? "var(--crit)" : "var(--fg)"] : f; }));
+    $("#recon-rdap").href = "https://rdap.org/domain/" + encodeURIComponent(dom);
+    $("#recon-toreport").onclick = function () { $("#rp-dom").value = dom; renderReport(); navigate("report"); };
+    badge(live);
+  }
+  $("#recon-run").addEventListener("click", runRecon);
+
+  /* ================= VIRUSTOTAL ================= */
+  async function runVT() {
+    var dom = ($("#vt-dom").value || "").trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "") || "brand-verify.vn";
+    if (API_UP && FEATURES.vt) {
+      try {
+        var d = await getJSON("/api/virustotal?domain=" + encodeURIComponent(dom));
+        if (d && d.enabled && !d.error && d.stats) return renderVT(dom, d.stats, d.engines || [], true);
+        if (d && d.enabled && d.found === false) return renderVT(dom, { malicious: 0, suspicious: 0, harmless: 0, undetected: 0, total: 0 }, [], true);
+      } catch (e) {}
+    }
+    renderVTMock(dom);
+  }
+  function renderVT(dom, st, engines, live) {
+    var total = st.total || (st.malicious + st.suspicious + st.harmless + st.undetected) || 1;
+    var mal = st.malicious || 0;
+    var col = mal >= 5 ? "var(--crit)" : mal >= 1 ? "var(--warn)" : "var(--ok)";
+    var verdict = mal >= 5 ? "crit" : mal >= 1 ? "warn" : "ok";
+    var circ = 2 * Math.PI * 48, ratio = mal / total;
+    $("#vt-ring").innerHTML = '<svg width="108" height="108" viewBox="0 0 108 108"><circle cx="54" cy="54" r="48" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="54" cy="54" r="48" fill="none" stroke="' + col + '" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + circ + '" stroke-dashoffset="' + (circ * (1 - Math.max(ratio, mal ? 0.06 : 0))) + '"/></svg><div class="num" style="color:' + col + '; font-size:1.2rem">' + mal + '/' + total + '</div>';
+    var v = $("#vt-verdict"); v.textContent = mal >= 5 ? mal + "/" + total + " cảnh báo độc hại" : mal >= 1 ? mal + "/" + total + " nghi ngờ" : "Sạch (0 phát hiện)"; v.className = "badge b-" + verdict;
+    $("#vt-stats").innerHTML = flagRows([
+      ["Độc hại (malicious)", mal, mal ? "var(--crit)" : "var(--fg)"],
+      ["Nghi ngờ (suspicious)", st.suspicious || 0, "var(--warn)"],
+      ["An toàn (harmless)", st.harmless || 0, "var(--ok)"],
+      ["Chưa phát hiện", st.undetected || 0, "var(--muted)"]
+    ]);
+    $("#vt-engines").innerHTML = (engines.length ? engines : []).map(function (e) {
+      var bad = e.category === "malicious" || e.category === "suspicious";
+      return '<tr><td style="font-weight:600">' + e.name + '</td><td><span class="badge b-' + (bad ? "crit" : "ok") + '">' + (bad ? "⚠ " + (e.result || e.category) : "✓ clean") + '</span></td><td style="color:var(--muted)">' + e.category + '</td></tr>';
+    }).join("") || '<tr><td colspan="3" style="color:var(--faint)">Không có chi tiết engine.</td></tr>';
+    $("#vt-link").href = "https://www.virustotal.com/gui/domain/" + encodeURIComponent(dom);
+    badge(live);
+  }
+  function renderVTMock(dom) {
+    var total = 90 + (hash(dom) % 6), sus = isSuspicious(dom), base = rnd(dom + "vt");
+    var mal = sus ? 6 + Math.round(base * 12) : Math.round(base * 3); if (mal > total) mal = total;
+    var names = ["Google Safebrowsing", "Kaspersky", "BitDefender", "Fortinet", "ESET", "Sophos", "Phishtank", "CRDF", "Emsisoft", "Avira", "Cyren", "Spamhaus", "OpenPhish", "Webroot", "Forcepoint"];
+    var engines = names.map(function (n, i) { var bad = i < mal && (rnd(dom + n) > 0.15 || i < Math.min(mal, 4)); return { name: n, category: bad ? "malicious" : "harmless", result: bad ? (/phish|safebrows|openphish/i.test(n) ? "phishing" : "malicious") : "clean" }; });
+    renderVT(dom, { malicious: mal, suspicious: sus ? 2 : 0, harmless: total - mal - (sus ? 2 : 0), undetected: sus ? 2 : 0, total: total }, engines, false);
+  }
+  $("#vt-run").addEventListener("click", runVT);
+
+  /* ================= SAFE BROWSING ================= */
+  async function runSB() {
+    var dom = ($("#sb-dom").value || "").trim().replace(/^https?:\/\//, "").split("/")[0] || "brand-verify.vn";
+    var flagged = isSuspicious(dom) || rnd(dom + "sb") > 0.5, live = false, threats = [];
+    if (API_UP && FEATURES.sb) {
+      try { var d = await getJSON("/api/safebrowsing?url=" + encodeURIComponent("http://" + dom)); if (d && d.enabled && !d.error) { flagged = d.flagged; threats = d.threats || []; live = true; } } catch (e) {}
+    }
+    var v = $("#sb-verdict"); v.textContent = flagged ? 'Cờ đỏ: "Deceptive site ahead"' : "Không bị gắn cờ"; v.className = "badge b-" + (flagged ? "crit" : "ok");
+    $("#sb-stats").innerHTML = flagRows([
+      ["Social engineering", flagged && (!threats.length || threats.indexOf("SOCIAL_ENGINEERING") > -1) ? "Có" : "Không", flagged ? "var(--crit)" : "var(--ok)"],
+      ["Malware", threats.indexOf("MALWARE") > -1 ? "Có" : "Không", "var(--fg)"],
+      ["Unwanted software", threats.indexOf("UNWANTED_SOFTWARE") > -1 ? "Có" : "Không"],
+      ["Thời gian xét duyệt lại", "4–24 giờ"]
+    ]);
+    $("#sb-toappeal").onclick = function () { $("#dp-dom").value = dom; $("#dp-target").value = "google"; renderDispute(); navigate("dispute"); };
+    badge(live);
+  }
+  $("#sb-run").addEventListener("click", runSB);
+
+  /* ================= SPAMHAUS ================= */
+  async function runSH() {
+    var dom = ($("#sh-dom").value || "").trim().replace(/^https?:\/\//, "").split("/")[0] || "brand-verify.vn";
+    var dbl = isSuspicious(dom) || rnd(dom + "dbl") > 0.5, sbl = rnd(dom + "sbl") > 0.7, zen = rnd(dom + "zen") > 0.6, live = false;
+    if (API_UP) { try { var d = await getJSON("/api/spamhaus?domain=" + encodeURIComponent(dom)); if (d && !d.error) { dbl = d.dbl; zen = d.zen; sbl = d.zen; live = true; } } catch (e) {} }
+    var lists = [["DBL", "Domain Block List", dbl], ["SBL", "Spamhaus Block List", sbl], ["ZEN", "Combined zone", zen]];
+    $("#sh-lists").innerHTML = lists.map(function (l) { return '<div class="stat"><div class="k">' + l[0] + ' · ' + l[1] + '</div><div style="margin-top:8px"><span class="badge b-' + (l[2] ? "crit" : "ok") + '">' + (l[2] ? "Listed" : "Not listed") + '</span></div></div>'; }).join("");
+    $("#sh-link").href = "https://check.spamhaus.org/results?query=" + encodeURIComponent(dom);
+    $("#sh-toappeal").onclick = function () { $("#dp-dom").value = dom; $("#dp-target").value = "spamhaus"; renderDispute(); navigate("dispute"); };
+    badge(live);
+  }
+  $("#sh-run").addEventListener("click", runSH);
+
+  /* ================= URLHAUS ================= */
+  async function runUH() {
+    var raw = ($("#uh-dom").value || "").trim(); var dom = raw.replace(/^https?:\/\//, "").split("/")[0] || "brand-verify.vn";
+    var bad = isSuspicious(raw) || rnd(raw + "uh") > 0.55, tags = "phishing", last = (1 + hash(raw) % 20) + " giờ trước", live = false;
+    if (API_UP && FEATURES.urlhaus) {
+      try { var d = await getJSON("/api/urlhaus?domain=" + encodeURIComponent(dom)); if (d && d.enabled && !d.error) { bad = !!(d.found && d.online); tags = (d.tags || []).join(", ") || "—"; live = true; } } catch (e) {}
+    }
+    var v = $("#uh-verdict"); v.textContent = bad ? "Độc hại (có trong URLhaus)" : "Chưa ghi nhận"; v.className = "badge b-" + (bad ? "crit" : "ok");
+    $("#uh-stats").innerHTML = flagRows([
+      ["Trạng thái", bad ? "online" : "không rõ", bad ? "var(--crit)" : "var(--muted)"],
+      ["Loại đe doạ", bad ? "phishing / credential" : "—", bad ? "var(--crit)" : "var(--muted)"],
+      ["Tags", bad ? tags : "—"],
+      ["Lần thấy gần nhất", bad ? last : "—"]
+    ]);
+    $("#uh-letter").value = bad
+      ? "URLHAUS SUBMISSION\n------------------\nURL: " + raw + "\nThreat: phishing\nReason: Trang giả mạo thương hiệu, thu thập thông tin đăng nhập người dùng.\nReference: ảnh chụp, so sánh với trang gốc.\nReporter: (địa chỉ của bạn)"
+      : "URL chưa bị ghi nhận là độc hại. Nếu bạn có bằng chứng, bổ sung link ảnh chụp trước khi gửi.";
+    $("#uh-link").href = "https://urlhaus.abuse.ch/browse.php?search=" + encodeURIComponent(dom);
+    badge(live);
+  }
+  $("#uh-run").addEventListener("click", runUH);
+  $("#uh-copy").addEventListener("click", function () { copy($("#uh-letter").value, "Đã sao chép báo cáo URLhaus"); });
+
+  /* ================= TRIAGE (mock — nối sandbox API khi cần) ================= */
+  function runTR() {
+    var raw = ($("#tr-dom").value || "").trim() || "https://brand-verify.vn/login";
+    var dom = raw.replace(/^https?:\/\//, "").split("/")[0], sus = isSuspicious(raw);
+    var score = Math.min(99, 25 + Math.round(rnd(raw + "tr") * 30) + (sus ? 35 : 0));
+    var level = score >= 70 ? "crit" : score >= 45 ? "warn" : "ok", col = levelColor(level);
+    $("#tr-ring").innerHTML = ringSvg(score, col);
+    var vv = $("#tr-verdict"); vv.textContent = level === "crit" ? "Nguy hiểm" : level === "warn" ? "Đáng ngờ" : "Sạch"; vv.className = "badge b-" + level;
+    $("#tr-meta").innerHTML = flagRows([
+      ["Chuyển hướng", sus ? (2 + hash(raw) % 3) + " lần" : "0"],
+      ["Form nhập liệu", sus ? "Có (password)" : "Không", sus ? "var(--crit)" : "var(--fg)"],
+      ["Tải file", rnd(raw + "f") > 0.7 ? "Có (.exe)" : "Không"],
+      ["Thương hiệu bắt chước", sus ? dom.split(/[-.]/)[0] : "—"]
+    ]);
+    var log = ["[00.0s] Mở " + raw, "[00.4s] DNS → " + (104 + hash(dom) % 20) + ".x.x.x", "[00.9s] Tải trang, " + (sus ? "logo + CSS giống thương hiệu gốc" : "nội dung thông thường")];
+    if (sus) log.push("[01.6s] ⚠ Form POST tới /collect — thu thập user/password", "[02.3s] ⚠ Chuyển hướng cổng thanh toán giả", "[02.8s] Kết luận: PHISHING KIT");
+    else log.push("[01.5s] Không thấy hành vi thu thập thông tin", "[02.0s] Kết luận: không rõ dấu hiệu");
+    $("#tr-log").textContent = log.join("\n");
+  }
+  $("#tr-run").addEventListener("click", runTR);
+
+  /* ================= REPORT ================= */
+  function reportLetter(dom, target, brand, ev) {
+    var reg = regFor(dom);
+    var recv = target === "registrar" ? (reg.name + " (" + reg.abuse + ")") : (TARGETS[target] ? TARGETS[target].name : "Nhà cung cấp");
+    return "ĐƠN BÁO CÁO VI PHẠM / ABUSE REPORT\n------------------------------------\nKính gửi: " + recv + "\nNgày: " + new Date().toLocaleDateString("vi-VN") +
+      "\n\nTên miền vi phạm: " + dom + "\nThương hiệu bị giả mạo: " + brand +
+      "\n\nNội dung:\nTên miền trên đang mạo nhận thương hiệu \"" + brand + "\" của chúng tôi, gây nhầm lẫn cho khách hàng và có dấu hiệu lừa đảo (phishing). Chúng tôi là chủ sở hữu hợp pháp của thương hiệu/tên miền gốc." +
+      "\n\nBằng chứng kèm theo: " + ev + "\n\nĐề nghị: kiểm tra và tạm ngừng/gỡ bỏ tên miền vi phạm theo chính sách chống lạm dụng.\n\nTrân trọng,\n(Người đại diện chủ thương hiệu)";
+  }
+  function renderReport() {
+    var dom = ($("#rp-dom").value || "").trim() || "brand-verify.vn", target = $("#rp-target").value;
+    var brand = ($("#rp-brand").value || "").trim() || "Brand Official", ev = ($("#rp-ev").value || "").trim() || "(đính kèm ảnh chụp, so sánh)";
+    $("#rp-letter").value = reportLetter(dom, target, brand, ev);
+    var reg = regFor(dom);
+    var t = target === "registrar" ? { name: reg.name, abuse: reg.abuse, portal: reg.portal } : TARGETS[target];
+    $("#rp-portal").href = t.portal;
+    $("#rp-info").innerHTML = '<dt>Đơn vị</dt><dd>' + t.name + '</dd><dt>Abuse</dt><dd>' + (t.abuse || "—") + '</dd><dt>Cổng</dt><dd style="color:var(--accent)">' + t.portal.replace(/^https?:\/\//, "").slice(0, 34) + '…</dd>';
+    // nút gửi email (tạo một lần)
+    if (!$("#rp-sendmail")) {
+      var btn = document.createElement("button");
+      btn.id = "rp-sendmail"; btn.className = "btn"; btn.innerHTML = "✉ Gửi email trực tiếp";
+      btn.addEventListener("click", sendReportEmail);
+      $("#rp-copy").parentNode.insertBefore(btn, $("#rp-copy").nextSibling);
+    }
+  }
+  async function sendReportEmail() {
+    var target = $("#rp-target").value, reg = regFor(($("#rp-dom").value || "").trim());
+    var to = target === "registrar" ? reg.abuse : (TARGETS[target] && TARGETS[target].abuse);
+    if (!to || to.indexOf("@") < 0) { toast("Kênh này phải gửi qua cổng web, không có email"); return; }
+    if (!API_UP || !FEATURES.smtp) { toast("Cần cấu hình SMTP ở backend để gửi email"); return; }
+    var r = await postJSON("/api/report/email", { to: to, subject: "Abuse report: " + ($("#rp-dom").value || "").trim(), body: $("#rp-letter").value });
+    toast(r.ok ? ("Đã gửi email tới " + to) : ("Gửi lỗi: " + (r.reason || r.error || "?")));
+  }
+  ["#rp-dom", "#rp-target", "#rp-brand", "#rp-ev"].forEach(function (s) { $(s).addEventListener("input", renderReport); $(s).addEventListener("change", renderReport); });
+  $("#rp-copy").addEventListener("click", function () { copy($("#rp-letter").value, "Đã sao chép đơn báo cáo"); });
+
+  /* ================= DISPUTE ================= */
+  var APPEAL = {
+    cloudflare: "KÍNH GỬI CLOUDFLARE TRUST & SAFETY,\n\nTên miền: {D}\nNgày: {DATE}\n\nChúng tôi khiếu nại việc gắn cờ cảnh báo đối với {D} (False Positive).\n- Đây là dịch vụ hợp pháp thuộc sở hữu của chúng tôi, không phishing, không mã độc.\n- Toàn bộ mã nguồn đã được rà soát sạch.\n- Bằng chứng: {EV}\n\nĐề nghị kiểm tra lại và gỡ cờ cảnh báo.\n\nTrân trọng,\nBộ phận Pháp lý & Bảo mật",
+    google: "KÍNH GỬI GOOGLE SAFE BROWSING,\n\nĐề nghị xem xét lại (Request a Review) cảnh báo đối với: {D}\n- {D} là website chính thức của chúng tôi.\n- Đã quét toàn diện qua Search Console Security Issues (0 threats).\n- Bằng chứng: {EV}\n\nYêu cầu gỡ cảnh báo trên Chrome / Safe Browsing.\n\nTrân trọng,\nWebmaster",
+    spamhaus: "KÍNH GỬI SPAMHAUS (DELIST),\n\nTên miền: {D}\n- Không gửi spam, không liên quan botnet.\n- Đã cấu hình SPF, DKIM, DMARC p=reject.\n- Bằng chứng: {EV}\n\nĐề nghị kiểm tra và gỡ khỏi DBL.\n\nXin cảm ơn.",
+    registrar: "KÍNH GỬI BỘ PHẬN ABUSE CỦA REGISTRAR,\n\nV/v: kháng nghị thông báo tạm dừng đối với: {D}\n- Tên miền thuộc sở hữu hợp pháp, tuân thủ ToS.\n- Khiếu nại trước đó là sai sự thật.\n- Hồ sơ: {EV}\n\nĐề nghị giữ nguyên trạng thái Active.",
+    urlhaus: "KÍNH GỬI URLHAUS / ABUSE.CH,\n\nYêu cầu phản hồi False Positive cho: {D}\n- File/URL là hợp pháp, không chứa chữ ký độc hại.\n- Bằng chứng: {EV}\n\nĐề nghị gỡ nhãn khỏi cơ sở dữ liệu."
+  };
+  function renderDispute() {
+    var dom = ($("#dp-dom").value || "").trim() || "myshop-official.com", tk = $("#dp-target").value, ev = ($("#dp-ev").value || "").trim() || "Giấy phép kinh doanh, WHOIS verified";
+    $("#dp-letter").value = (APPEAL[tk] || APPEAL.cloudflare).replace(/{D}/g, dom).replace(/{DATE}/g, new Date().toISOString().split("T")[0]).replace(/{EV}/g, ev);
+    var t = APPEAL_TARGETS[tk]; $("#dp-portal").href = t.portal;
+    $("#dp-info").innerHTML = '<dt>Đơn vị</dt><dd>' + t.name + '</dd><dt>Cổng</dt><dd style="color:var(--accent)">' + t.portal.replace(/^https?:\/\//, "") + '</dd><dt>Thời gian xử lý</dt><dd>' + (tk === "google" ? "4–24 giờ" : tk === "spamhaus" ? "1–3 ngày" : "vài ngày") + '</dd>';
+  }
+  ["#dp-dom", "#dp-target", "#dp-ev"].forEach(function (s) { $(s).addEventListener("input", renderDispute); $(s).addEventListener("change", renderDispute); });
+  $("#dp-regen").addEventListener("click", function () { renderDispute(); toast("Đã soạn lại thư"); });
+  $("#dp-copy").addEventListener("click", function () { copy($("#dp-letter").value, "Đã sao chép thư kháng cáo"); });
+  $("#dp-new").addEventListener("click", function () { $("#dp-dom").value = ""; $("#dp-ev").value = ""; renderDispute(); $("#dp-dom").focus(); });
+  var disputeCases = [
+    ["#DISP-081", "myshop-official.com", "Google Safe Browsing", "2026-10-02 08:30", "warn", "Đang xét duyệt"],
+    ["#DISP-079", "shop-sale-vn.info", "Namecheap Abuse", "2026-10-01 15:10", "ok", "Đã gỡ cờ"],
+    ["#DISP-075", "gateway-store.net", "Spamhaus DBL", "2026-09-28 09:40", "ok", "Đã gỡ cờ"]
+  ];
+  function renderCases() {
+    $("#dp-rows").innerHTML = disputeCases.map(function (c) { return '<tr><td class="mono" style="color:var(--accent); font-weight:700">' + c[0] + '</td><td style="font-weight:600">' + c[1] + '</td><td>' + c[2] + '</td><td style="color:var(--muted)">' + c[3] + '</td><td><span class="badge b-' + c[4] + '">' + c[5] + '</span></td></tr>'; }).join("");
+  }
+  $("#dp-save").addEventListener("click", function () {
+    var n = "#DISP-" + String(82 + disputeCases.length).padStart(3, "0"), tk = $("#dp-target").value;
+    disputeCases.unshift([n, ($("#dp-dom").value || "").trim() || "—", APPEAL_TARGETS[tk].name, new Date().toISOString().slice(0, 16).replace("T", " "), "warn", "Chờ gửi"]);
+    renderCases(); toast("Đã lưu case " + n);
+  });
+
+  /* ================= BATCH ================= */
+  var batchData = [];
+  async function runBatch() {
+    var doms = (($("#bt-list").value || "").match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi) || []);
+    doms = doms.filter(function (d, i) { return doms.indexOf(d) === i; }).slice(0, 25);
+    if (!doms.length) { toast("Dán ít nhất một tên miền"); return; }
+    toast("Đang quét " + doms.length + " tên miền...");
+    var rows = null;
+    if (API_UP) { try { var d = await postJSON("/api/batch", { domains: doms }); if (d && d.rows) rows = d.rows; } catch (e) {} }
+    if (!rows) rows = doms.map(function (dm) {
+      var reg = regFor(dm), r = rnd(dm + "b"), age = 1 + hash(dm + "age") % 400, mx = rnd(dm + "mx") > 0.4, listed = rnd(dm + "bl") > 0.45;
+      var s = Math.min(99, 20 + Math.round(r * 30) + (age < 30 ? 28 : age < 90 ? 14 : 0) + (mx ? 14 : 0) + (listed ? 16 : 0) + (isSuspicious(dm) ? 10 : 0));
+      return { domain: dm, score: s, level: s >= 70 ? "crit" : s >= 45 ? "warn" : "ok", registrar: reg.name, abuse: reg.abuse, via: "Email", channel: s >= 70 ? "Registrar + Safe Browsing" : s >= 45 ? "Registrar" : "Theo dõi" };
+    });
+    batchData = rows;
+    var crit = rows.filter(function (x) { return x.level === "crit"; }).length;
+    var mail = rows.filter(function (x) { return x.via === "Email"; }).length;
+    $("#bt-tiles").hidden = false;
+    $("#bt-tiles").innerHTML = '<div class="stat"><div class="k">Tổng tên miền</div><div class="v tnum">' + rows.length + '</div></div><div class="stat"><div class="k">Nguy cơ cao</div><div class="v tnum" style="color:var(--crit)">' + crit + '</div></div><div class="stat"><div class="k">Gửi được qua email</div><div class="v tnum" style="color:var(--ok)">' + mail + '</div></div>';
+    $("#bt-resultpanel").hidden = false; $("#bt-count").textContent = rows.length;
+    $("#bt-rows").innerHTML = rows.map(function (x, i) {
+      var col = levelColor(x.level || "ok");
+      return '<tr><td class="mono" style="font-weight:600">' + x.domain + '</td><td><span style="font-weight:700; color:' + col + '">' + (x.score != null ? x.score : "—") + '</span></td><td>' + (x.registrar || "—") + '</td><td style="color:var(--muted)">' + (x.channel || "—") + '</td><td><span class="badge b-' + (x.via === "Email" ? "ok" : "info") + '">' + (x.via || "—") + '</span></td><td style="text-align:right"><button class="lnk" data-i="' + i + '">Mở đơn →</button></td></tr>';
+    }).join("");
+    badge(API_UP && rows[0] && rows[0].abuse !== undefined && !rows[0].error);
+  }
+  $("#bt-run").addEventListener("click", runBatch);
+  $("#bt-rows").addEventListener("click", function (e) { var b = e.target.closest(".lnk"); if (!b) return; var x = batchData[+b.getAttribute("data-i")]; $("#rp-dom").value = x.domain; $("#rp-target").value = "registrar"; renderReport(); navigate("report"); });
+  $("#bt-csv").addEventListener("click", function () {
+    if (!batchData.length) { toast("Quét trước đã"); return; }
+    var csv = "domain,risk,registrar,abuse,channel,via\n" + batchData.map(function (x) { return [x.domain, x.score, x.registrar, x.abuse, x.channel, x.via].join(","); }).join("\n");
+    copy(csv, "Đã sao chép CSV kết quả");
+  });
+  $("#bt-sendmail").addEventListener("click", async function () {
+    var targets = batchData.filter(function (x) { return x.via === "Email" && x.abuse && x.level !== "ok"; });
+    if (!targets.length) { toast("Không có tên miền cần gửi email"); return; }
+    if (!API_UP || !FEATURES.smtp) { toast("Cần cấu hình SMTP ở backend (" + targets.length + " email chờ gửi)"); return; }
+    toast("Đang gửi " + targets.length + " email...");
+    var ok = 0;
+    for (var i = 0; i < targets.length; i++) {
+      var x = targets[i];
+      var body = reportLetter(x.domain, "registrar", "(thương hiệu của chúng tôi)", "(đính kèm bằng chứng)");
+      var r = await postJSON("/api/report/email", { to: x.abuse, subject: "Abuse report: " + x.domain, body: body });
+      if (r.ok) ok++;
+    }
+    toast("Đã gửi " + ok + "/" + targets.length + " email");
+  });
+  $("#bt-queue").addEventListener("click", function () { var n = batchData.filter(function (x) { return x.via === "Cổng web"; }).length; toast("Đã xếp hàng " + n + " tên miền để duyệt thủ công"); });
+
+  /* ================= TELEGRAM ================= */
+  try { var tg = JSON.parse(localStorage.getItem("raccoon_tg") || "{}"); if (tg.token) $("#tg-token").value = tg.token; if (tg.chat) $("#tg-chat").value = tg.chat; } catch (e) {}
+  $("#tg-save").addEventListener("click", function () { try { localStorage.setItem("raccoon_tg", JSON.stringify({ token: $("#tg-token").value, chat: $("#tg-chat").value })); } catch (e) {} toast("Đã lưu cấu hình Telegram"); });
+  $("#tg-test").addEventListener("click", function () { toast("Cần backend để gửi Telegram thật"); });
+
+  /* ================= ASSISTANT ================= */
+  $("#t-sample").addEventListener("click", function () { $("#ai-input").value = "Các site đang giả mạo thương hiệu của tôi:\nbrand-verify.vn\nfake-brand-login.com\n\nHãy tra nhà cung cấp và soạn đơn báo cáo phù hợp."; });
+  $("#t-run").addEventListener("click", function () {
+    var txt = ($("#ai-input").value || "").trim(); if (!txt) { toast("Nhập tên miền hoặc nội dung trước"); return; }
+    var doms = (txt.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi) || []).slice(0, 6); if (!doms.length) doms = ["brand-verify.vn"];
+    var plan = $("#ai-plan"); plan.hidden = false;
+    var cards = doms.map(function (dm) { var reg = regFor(dm); return '<div class="target"><div class="t-dom">' + dm + '</div><dl class="kv"><dt>Registrar</dt><dd>' + reg.name + '</dd><dt>Abuse</dt><dd>' + reg.abuse + '</dd><dt>Đề xuất</dt><dd>Báo cáo registrar + Safe Browsing</dd></dl></div>'; }).join("");
+    plan.innerHTML = '<div class="bubble-u">' + txt.replace(/</g, "&lt;") + '</div><div class="bubble-b"><div class="rb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 8V4M9 2h6M9 14h.01M15 14h.01"/></svg></div><div class="body"><div><h4 style="font-size:.92rem">Kế hoạch báo cáo</h4><p style="color:var(--muted); font-size:.78rem; margin:4px 0 0">Đã phân tích ' + doms.length + ' tên miền.</p></div>' + cards + '<button class="btn primary" id="ai-go" style="justify-content:center">Quét hàng loạt →</button></div></div>';
+    plan.scrollIntoView({ behavior: "smooth" });
+    $("#ai-go").addEventListener("click", function () { $("#bt-list").value = doms.join("\n"); navigate("batch"); runBatch(); });
+  });
+  $("#brand-add").addEventListener("click", function () { $("#b-camp").textContent = (+$("#b-camp").textContent + 1); toast("Đã thêm chiến dịch giám sát"); });
+  var brandRows = [
+    ["login-brand-vn.com", "Google SERP", "crit", "Đang hoạt động"], ["brand-verify.vn", "DNS scan", "crit", "Đang hoạt động"],
+    ["brand-khuyenmai.top", "Google SERP", "warn", "Theo dõi"], ["brandofficial.shop", "DNS scan", "warn", "Theo dõi"], ["my-brand-pay.net", "Ảnh báo cáo", "crit", "Đã report"]
+  ];
+  $("#brand-rows").innerHTML = brandRows.map(function (b) { return '<tr><td class="mono" style="font-weight:600">' + b[0] + '</td><td style="color:var(--muted)">' + b[1] + '</td><td><span class="badge b-' + b[2] + '">' + (b[2] === "crit" ? "Cao" : "TB") + '</span></td><td>' + b[3] + '</td><td style="text-align:right"><button class="lnk" data-d="' + b[0] + '">Báo cáo →</button></td></tr>'; }).join("");
+  $("#brand-rows").addEventListener("click", function (e) { var b = e.target.closest(".lnk"); if (!b) return; $("#rp-dom").value = b.getAttribute("data-d"); renderReport(); navigate("report"); });
+
+  /* ---------- status badge (live vs sample) ---------- */
+  var pill = $(".pill");
+  function badge(live) {
+    if (!pill) return;
+    if (live) { pill.innerHTML = '<span class="dot"></span>Dữ liệu trực tiếp'; pill.style.color = "var(--ok)"; }
+  }
+
+  /* ---------- boot ---------- */
+  async function boot() {
+    try { var h = await getJSON("/api/health"); API_UP = !!(h && h.ok); FEATURES = h.features || FEATURES; } catch (e) { API_UP = false; }
+    if (pill) {
+      if (!API_UP) pill.innerHTML = '<span class="dot" style="background:var(--warn)"></span>Dữ liệu mẫu (API offline)';
+      else pill.innerHTML = '<span class="dot"></span>Backend online · VT:' + (FEATURES.vt ? "✓" : "–") + ' SB:' + (FEATURES.sb ? "✓" : "–") + ' SMTP:' + (FEATURES.smtp ? "✓" : "–");
+    }
+    runRecon(); runVT(); runUH(); runSB(); runSH(); runTR(); renderReport(); renderDispute(); renderCases();
+  }
+  boot();
+})();
