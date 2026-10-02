@@ -1,11 +1,22 @@
 const { fetchWithTimeout } = require("../util");
 
 // Tra RDAP (WHOIS hiện đại) qua rdap.org — tự điều hướng tới RDAP có thẩm quyền.
-// Trả: registrar, ngày tạo, tuổi (ngày), email abuse, trạng thái.
+// Trả đầy đủ: registrar, ngày tạo/cập nhật/hết hạn, tuổi, abuse email/phone,
+// name servers, trạng thái, chủ thể đăng ký (nếu công khai).
 async function lookupRdap(domain) {
   const out = {
-    registrar: null, createdAt: null, ageDays: null,
-    abuseEmail: null, status: [], source: "rdap.org", ok: false,
+    domain: domain,
+    handle: null,
+    registrar: null,
+    registrarIana: null,
+    createdAt: null, updatedAt: null, expiresAt: null,
+    ageDays: null,
+    abuseEmail: null, abusePhone: null,
+    registrantOrg: null, registrantCountry: null,
+    nameServers: [],
+    status: [],
+    dnssec: null,
+    source: "rdap.org", ok: false,
   };
   try {
     const res = await fetchWithTimeout(
@@ -15,27 +26,51 @@ async function lookupRdap(domain) {
     if (!res.ok) { out.error = "rdap_http_" + res.status; return out; }
     const j = await res.json();
     out.ok = true;
+    out.handle = j.handle || null;
     out.status = Array.isArray(j.status) ? j.status : [];
+    if (j.secureDNS) out.dnssec = !!j.secureDNS.delegationSigned;
 
-    // Ngày đăng ký
+    // Name servers
+    if (Array.isArray(j.nameservers)) {
+      out.nameServers = j.nameservers.map((n) => (n.ldhName || n.unicodeName || "")).filter(Boolean);
+    }
+
+    // Các mốc thời gian
     if (Array.isArray(j.events)) {
-      const reg = j.events.find((e) => e.eventAction === "registration");
-      if (reg && reg.eventDate) {
-        out.createdAt = reg.eventDate;
-        out.ageDays = Math.max(0, Math.floor((Date.now() - new Date(reg.eventDate).getTime()) / 86400000));
+      const pick = (action) => {
+        const e = j.events.find((x) => x.eventAction === action);
+        return e && e.eventDate ? e.eventDate : null;
+      };
+      out.createdAt = pick("registration");
+      out.updatedAt = pick("last changed") || pick("last update of RDAP database");
+      out.expiresAt = pick("expiration");
+      if (out.createdAt) {
+        out.ageDays = Math.max(0, Math.floor((Date.now() - new Date(out.createdAt).getTime()) / 86400000));
       }
     }
 
-    // Duyệt entities tìm registrar + email abuse
+    // Duyệt entities: registrar, abuse, registrant
     const walk = (entities) => {
       if (!Array.isArray(entities)) return;
       for (const ent of entities) {
         const roles = ent.roles || [];
-        const name = vcardValue(ent.vcardArray, "fn");
-        if (roles.includes("registrar") && name && !out.registrar) out.registrar = name;
+        if (roles.includes("registrar")) {
+          if (!out.registrar) out.registrar = vcardValue(ent.vcardArray, "fn") || vcardValue(ent.vcardArray, "org");
+          if (!out.registrarIana && Array.isArray(ent.publicIds)) {
+            const iana = ent.publicIds.find((p) => /iana/i.test(p.type || ""));
+            if (iana) out.registrarIana = iana.identifier;
+          }
+        }
         if (roles.includes("abuse")) {
-          const email = vcardValue(ent.vcardArray, "email");
-          if (email && !out.abuseEmail) out.abuseEmail = email;
+          if (!out.abuseEmail) out.abuseEmail = vcardValue(ent.vcardArray, "email");
+          if (!out.abusePhone) out.abusePhone = vcardValue(ent.vcardArray, "tel");
+        }
+        if (roles.includes("registrant")) {
+          if (!out.registrantOrg) out.registrantOrg = vcardValue(ent.vcardArray, "org") || vcardValue(ent.vcardArray, "fn");
+          if (!out.registrantCountry) {
+            const adr = vcardRaw(ent.vcardArray, "adr");
+            if (adr && Array.isArray(adr) && adr.length) out.registrantCountry = adr[adr.length - 1] || null;
+          }
         }
         if (ent.entities) walk(ent.entities);
       }
@@ -48,8 +83,17 @@ async function lookupRdap(domain) {
   }
 }
 
-// Lấy giá trị từ vcardArray của RDAP (jCard)
+// Lấy giá trị text từ vcardArray (jCard)
 function vcardValue(vcardArray, key) {
+  try {
+    const props = vcardArray && vcardArray[1];
+    if (!Array.isArray(props)) return null;
+    const row = props.find((p) => p[0] === key);
+    if (!row) return null;
+    return Array.isArray(row[3]) ? row[3].filter(Boolean).join(", ") : row[3];
+  } catch (e) { return null; }
+}
+function vcardRaw(vcardArray, key) {
   try {
     const props = vcardArray && vcardArray[1];
     if (!Array.isArray(props)) return null;

@@ -1,23 +1,50 @@
 // Soạn nội dung đơn báo cáo abuse & đơn kháng cáo (bằng tiếng Việt).
+// Nội dung được soạn RIÊNG theo từng loại nhà cung cấp tiếp nhận.
 
-function reportLetter({ domain, brand, evidence, receiver }) {
+function viDate() { return new Date().toLocaleDateString("vi-VN"); }
+
+// Mỗi nhà cung cấp có trọng tâm khác nhau → thân đơn khác nhau.
+const REPORT_BODY = {
+  registrar: (d, b) =>
+    "Chúng tôi là chủ sở hữu hợp pháp của thương hiệu \"" + b + "\". Tên miền " + d +
+    " đang được dùng để mạo danh thương hiệu/tên miền gốc của chúng tôi nhằm lừa đảo người dùng (phishing), vi phạm chính sách chống lạm dụng của quý Registrar và các điều khoản của ICANN.\n\n" +
+    "Đề nghị: xác minh và TẠM NGỪNG/THU HỒI (suspend) tên miền vi phạm, hoặc chuyển hồ sơ tới chủ thể đăng ký để xử lý.",
+  host: (d, b) =>
+    "Website đặt tại hạ tầng của quý nhà cung cấp, tên miền " + d +
+    ", đang giả mạo thương hiệu \"" + b + "\" của chúng tôi để thu thập thông tin đăng nhập/thanh toán của người dùng (phishing).\n\n" +
+    "Đề nghị: gỡ bỏ nội dung vi phạm hoặc tạm ngừng dịch vụ lưu trữ (hosting) đối với tên miền này theo chính sách AUP/abuse.",
+  cloudflare: (d, b) =>
+    "Tên miền " + d + " sử dụng dịch vụ của Cloudflare và đang mạo danh thương hiệu \"" + b +
+    "\" của chúng tôi để lừa đảo (phishing). Chúng tôi gửi báo cáo theo biểu mẫu Trust & Safety của Cloudflare.\n\n" +
+    "Đề nghị: chuyển tiếp báo cáo tới nhà cung cấp hạ tầng phía sau (origin host) và registrar, đồng thời áp dụng biện pháp cảnh báo phù hợp.",
+  google: (d, b) =>
+    "Trang " + d + " giả mạo thương hiệu \"" + b +
+    "\" của chúng tôi, lừa người dùng cung cấp thông tin đăng nhập/thanh toán. Chúng tôi báo cáo trang lừa đảo qua Google Safe Browsing.\n\n" +
+    "Đề nghị: đưa trang vào danh sách cảnh báo \"Deceptive site\" trên Chrome/Safe Browsing.",
+  spamhaus: (d, b) =>
+    "Tên miền " + d + " phục vụ hạ tầng lừa đảo/mạo danh thương hiệu \"" + b +
+    "\" của chúng tôi. Chúng tôi đề nghị đưa tên miền vào danh sách DBL.\n\n" +
+    "Đề nghị: đánh giá và niêm yết tên miền vào Domain Block List (DBL).",
+};
+
+function reportLetter({ domain, brand, evidence, receiver, target }) {
+  const b = brand || "(thương hiệu của chúng tôi)";
+  const bodyFn = REPORT_BODY[target] || REPORT_BODY.registrar;
   return [
     "ĐƠN BÁO CÁO VI PHẠM / ABUSE REPORT",
     "------------------------------------",
-    "Kính gửi: " + (receiver || "Nhà cung cấp"),
-    "Ngày: " + new Date().toLocaleDateString("vi-VN"),
+    "Kính gửi: " + (receiver || "Bộ phận tiếp nhận vi phạm"),
+    "Ngày: " + viDate(),
     "",
     "Tên miền vi phạm: " + domain,
-    "Thương hiệu bị giả mạo: " + (brand || "(thương hiệu của chúng tôi)"),
+    "Thương hiệu bị giả mạo: " + b,
     "",
     "Nội dung:",
-    'Tên miền trên đang mạo nhận thương hiệu "' + (brand || "của chúng tôi") +
-      '", gây nhầm lẫn cho khách hàng và có dấu hiệu lừa đảo (phishing). ' +
-      "Chúng tôi là chủ sở hữu hợp pháp của thương hiệu/tên miền gốc.",
+    bodyFn(domain, b),
     "",
-    "Bằng chứng kèm theo: " + (evidence || "(ảnh chụp, so sánh với trang gốc, WHOIS)"),
+    "Bằng chứng kèm theo: " + (evidence || "(ảnh chụp trang giả mạo, so sánh với trang gốc, bản ghi WHOIS/DNS)"),
     "",
-    "Đề nghị: kiểm tra và tạm ngừng/gỡ bỏ tên miền vi phạm theo chính sách chống lạm dụng.",
+    "Thông tin liên hệ: (tên, chức danh, email, điện thoại của người đại diện)",
     "",
     "Trân trọng,",
     "(Người đại diện chủ thương hiệu)",

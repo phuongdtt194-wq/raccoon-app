@@ -9,6 +9,7 @@ const { vtDomain } = require("../services/virustotal");
 const { sbLookup } = require("../services/safebrowsing");
 const { spamhausCheck } = require("../services/spamhaus");
 const { urlhausHost, urlhausSubmit } = require("../services/urlhaus");
+const { triageUrl } = require("../services/urlscan");
 const { sendAbuseEmail, verify: verifySmtp } = require("../services/mailer");
 const { riskScore, suspiciousName } = require("../services/score");
 const { reportLetter, appealLetter } = require("../services/letters");
@@ -88,10 +89,17 @@ router.post("/urlhaus/report", async (req, res) => {
   res.json(await urlhausSubmit({ url, threat, tags, anonymous }));
 });
 
+// ---- Triage sandbox (urlscan.io) ----
+router.get("/triage", async (req, res) => {
+  const url = cleanUrl(req.query.url || req.query.domain);
+  if (!url) return res.status(400).json({ error: "URL không hợp lệ" });
+  res.json(await triageUrl(url));
+});
+
 // ---- Soạn đơn (không gửi) ----
 router.post("/letter/report", (req, res) => {
-  const { domain, brand, evidence, receiver } = req.body || {};
-  res.json({ text: reportLetter({ domain: cleanDomain(domain), brand, evidence, receiver }) });
+  const { domain, brand, evidence, receiver, target } = req.body || {};
+  res.json({ text: reportLetter({ domain: cleanDomain(domain), brand, evidence, receiver, target }) });
 });
 router.post("/letter/appeal", (req, res) => {
   const { domain, target, evidence } = req.body || {};

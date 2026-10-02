@@ -4,7 +4,7 @@
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
 
   /* ---------- API (same-origin) ---------- */
-  var FEATURES = { vt: false, sb: false, urlhaus: false, smtp: false };
+  var FEATURES = { vt: false, sb: false, urlhaus: false, urlscan: false, smtp: false };
   var API_UP = false;
   async function getJSON(path) {
     var res = await fetch(path, { headers: { accept: "application/json" } });
@@ -83,7 +83,7 @@
     var level = score >= 70 ? "crit" : score >= 45 ? "warn" : "ok";
     return {
       dns: { a: ["104." + (hash(dom) % 90 + 10) + "." + (hash(dom + "2") % 250) + "." + (hash(dom + "3") % 250)], ns: ["ns1." + reg.name.toLowerCase().replace(/[^a-z]/g, "") + ".com"], mx: hasMX ? [{ exchange: "mx.protection.mail" }] : [], hasMX: hasMX },
-      rdap: { registrar: reg.name, abuseEmail: reg.abuse, ageDays: ageDays, status: [listed ? "listed" : "clientTransferProhibited"] },
+      rdap: { registrar: reg.name, registrarIana: "" + (900 + hash(dom) % 99), abuseEmail: reg.abuse, abusePhone: "+1." + (1000000000 + hash(dom + "ph") % 899999999), ageDays: ageDays, createdAt: new Date(Date.now() - ageDays * 86400000).toISOString(), updatedAt: new Date(Date.now() - (hash(dom + "u") % 200) * 86400000).toISOString(), expiresAt: new Date(Date.now() + (365 - hash(dom + "e") % 300) * 86400000).toISOString(), nameServers: ["ns1." + reg.name.toLowerCase().replace(/[^a-z]/g, "") + ".com", "ns2." + reg.name.toLowerCase().replace(/[^a-z]/g, "") + ".com"], dnssec: false, registrantOrg: null, registrantCountry: combo ? "VN" : "US", status: [listed ? "listed" : "clientTransferProhibited"] },
       registrar: { name: reg.name, abuse: reg.abuse, portal: reg.portal },
       spamhaus: { dbl: listed, zen: false },
       risk: { score: score, level: level, flags: [
@@ -94,20 +94,38 @@
       ] }
     };
   }
+  function fmtDate(s) { if (!s) return "—"; try { return new Date(s).toISOString().slice(0, 10); } catch (e) { return s; } }
   function renderRecon(dom, d, live) {
     var reg = d.registrar || {};
-    var mx = (d.dns.mx && d.dns.mx.length) ? d.dns.mx[0].exchange : "— (không có)";
+    var rd = d.rdap || {};
+    var mx = (d.dns.mx && d.dns.mx.length) ? d.dns.mx.map(function (m) { return m.exchange; }).join(", ") : "— (không có)";
+    var ns = (rd.nameServers && rd.nameServers.length) ? rd.nameServers : (d.dns.ns || []);
     $("#recon-dns").innerHTML = [
-      ["A record (IPv4)", (d.dns.a && d.dns.a[0]) || "—"],
-      ["Name servers", (d.dns.ns && d.dns.ns[0]) || "—"],
+      ["A record (IPv4)", (d.dns.a && d.dns.a.join(", ")) || "—"],
+      ["Name servers", (ns && ns.join(", ")) || "—"],
       ["MX (mail)", mx],
       ["Registrar", reg.name || "—"]
-    ].map(function (p) { return '<div><div style="color:var(--faint); font-size:.72rem; margin-bottom:4px">' + p[0] + '</div><div class="mono" style="font-size:.78rem; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:6px 9px">' + p[1] + '</div></div>'; }).join("");
-    $("#recon-whois").textContent =
-      "Domain Name: " + dom.toUpperCase() + "\nRegistrar: " + (reg.name || "—") +
-      "\nRegistrar Abuse Contact: " + (reg.abuse || "—") +
-      "\nCreation: " + (d.rdap.ageDays != null ? d.rdap.ageDays + " ngày trước" : "—") +
-      "\nStatus: " + ((d.rdap.status || []).join(", ") || "—");
+    ].map(function (p) { return '<div style="min-width:0"><div style="color:var(--faint); font-size:.72rem; margin-bottom:4px">' + p[0] + '</div><div class="mono" style="font-size:.78rem; background:var(--bg); border:1px solid var(--line); border-radius:7px; padding:6px 9px; word-break:break-all">' + p[1] + '</div></div>'; }).join("");
+    // Khối WHOIS đầy đủ
+    var lines = [
+      ["Domain Name", dom.toUpperCase()],
+      ["Registrar", reg.name || "—"],
+      ["Registrar IANA ID", rd.registrarIana || "—"],
+      ["Creation Date", fmtDate(rd.createdAt) + (rd.ageDays != null ? "  (" + rd.ageDays + " ngày trước)" : "")],
+      ["Updated Date", fmtDate(rd.updatedAt)],
+      ["Expiry Date", fmtDate(rd.expiresAt)],
+      ["Domain Status", (rd.status || []).join(", ") || "—"],
+      ["Name Server", (ns && ns.join("\n                 ")) || "—"],
+      ["DNSSEC", rd.dnssec == null ? "—" : (rd.dnssec ? "signed" : "unsigned")],
+      ["Registrant Org", rd.registrantOrg || "(ẩn theo chính sách GDPR)"],
+      ["Registrant Country", rd.registrantCountry || "—"],
+      ["Abuse Contact Email", reg.abuse || rd.abuseEmail || "—"],
+      ["Abuse Contact Phone", rd.abusePhone || "—"]
+    ];
+    $("#recon-whois").textContent = lines.map(function (l) {
+      var pad = "                 ".slice(0, Math.max(0, 17 - l[0].length));
+      return l[0] + ":" + pad + " " + l[1];
+    }).join("\n");
     var col = levelColor(d.risk.level);
     $("#recon-ring").innerHTML = ringSvg(d.risk.score, col);
     var lv = $("#recon-level"); lv.textContent = d.risk.level === "crit" ? "Nguy cơ cao (nghi phishing)" : d.risk.level === "warn" ? "Cần theo dõi" : "Rủi ro thấp"; lv.className = "badge b-" + d.risk.level;
@@ -216,8 +234,48 @@
   $("#uh-copy").addEventListener("click", function () { copy($("#uh-letter").value, "Đã sao chép báo cáo URLhaus"); });
 
   /* ================= TRIAGE (mock — nối sandbox API khi cần) ================= */
-  function runTR() {
+  async function runTR() {
     var raw = ($("#tr-dom").value || "").trim() || "https://brand-verify.vn/login";
+    if (!/^https?:\/\//i.test(raw)) raw = "http://" + raw;
+    if (API_UP && FEATURES.urlscan) {
+      var vv0 = $("#tr-verdict"); vv0.textContent = "Đang quét (urlscan)..."; vv0.className = "badge b-info";
+      $("#tr-log").textContent = "[..] Đang nộp URL tới urlscan.io và chờ kết quả (~15-25s)...";
+      try {
+        var d = await getJSON("/api/triage?url=" + encodeURIComponent(raw));
+        if (d && d.enabled && !d.error && !d.pending) return renderTRLive(raw, d);
+        if (d && d.pending) { renderTRMock(raw); $("#tr-log").textContent += "\n[i] urlscan đang quét, mở link kết quả sau: " + (d.resultUrl || ""); return; }
+        if (d && d.error) { toast("urlscan: " + (d.message || d.error)); }
+      } catch (e) {}
+    }
+    renderTRMock(raw);
+  }
+  function renderTRLive(raw, d) {
+    // urlscan score: ~0..100+ ; chuẩn hoá về 0..99 để vẽ vòng
+    var score = Math.max(0, Math.min(99, Math.round((d.score || 0))));
+    if (d.malicious && score < 70) score = 80;
+    var level = d.malicious || score >= 70 ? "crit" : score >= 30 ? "warn" : "ok", col = levelColor(level);
+    $("#tr-ring").innerHTML = ringSvg(score, col);
+    var vv = $("#tr-verdict"); vv.textContent = d.malicious ? "Nguy hiểm" : score >= 30 ? "Đáng ngờ" : "Sạch"; vv.className = "badge b-" + level;
+    $("#tr-meta").innerHTML = flagRows([
+      ["Thương hiệu bắt chước", (d.brands && d.brands.length) ? d.brands.join(", ") : "—", (d.brands && d.brands.length) ? "var(--crit)" : "var(--fg)"],
+      ["Phân loại", (d.categories && d.categories.length) ? d.categories.join(", ") : "—"],
+      ["Domain liên hệ", d.domainsContacted != null ? d.domainsContacted : "—"],
+      ["IP liên hệ", d.ipsContacted != null ? d.ipsContacted : "—"],
+      ["Máy chủ / Quốc gia", (d.ip || "—") + (d.country ? " / " + d.country : "")]
+    ]);
+    var log = [
+      "[urlscan] URL cuối: " + (d.finalUrl || raw),
+      "[urlscan] IP: " + (d.ip || "—") + (d.server ? " · server: " + d.server : ""),
+      "[urlscan] TLS: " + (d.tlsIssuer || "—"),
+      "[urlscan] Số domain/IP liên hệ: " + (d.domainsContacted || 0) + " / " + (d.ipsContacted || 0),
+      "[urlscan] Điểm: " + (d.score || 0) + (d.malicious ? "  ⚠ ĐÁNH GIÁ: ĐỘC HẠI" : ""),
+      (d.brands && d.brands.length ? "[urlscan] ⚠ Giả mạo thương hiệu: " + d.brands.join(", ") : "[urlscan] Không phát hiện giả mạo thương hiệu rõ ràng"),
+      "[urlscan] Báo cáo đầy đủ: " + (d.resultUrl || "")
+    ];
+    $("#tr-log").textContent = log.join("\n");
+    badge(true);
+  }
+  function renderTRMock(raw) {
     var dom = raw.replace(/^https?:\/\//, "").split("/")[0], sus = isSuspicious(raw);
     var score = Math.min(99, 25 + Math.round(rnd(raw + "tr") * 30) + (sus ? 35 : 0));
     var level = score >= 70 ? "crit" : score >= 45 ? "warn" : "ok", col = levelColor(level);
@@ -229,21 +287,31 @@
       ["Tải file", rnd(raw + "f") > 0.7 ? "Có (.exe)" : "Không"],
       ["Thương hiệu bắt chước", sus ? dom.split(/[-.]/)[0] : "—"]
     ]);
-    var log = ["[00.0s] Mở " + raw, "[00.4s] DNS → " + (104 + hash(dom) % 20) + ".x.x.x", "[00.9s] Tải trang, " + (sus ? "logo + CSS giống thương hiệu gốc" : "nội dung thông thường")];
+    var log = ["[mô phỏng] Mở " + raw, "[00.4s] DNS → " + (104 + hash(dom) % 20) + ".x.x.x", "[00.9s] Tải trang, " + (sus ? "logo + CSS giống thương hiệu gốc" : "nội dung thông thường")];
     if (sus) log.push("[01.6s] ⚠ Form POST tới /collect — thu thập user/password", "[02.3s] ⚠ Chuyển hướng cổng thanh toán giả", "[02.8s] Kết luận: PHISHING KIT");
     else log.push("[01.5s] Không thấy hành vi thu thập thông tin", "[02.0s] Kết luận: không rõ dấu hiệu");
+    log.push("[i] Chưa cấu hình URLSCAN_API_KEY — đây là dữ liệu mô phỏng.");
     $("#tr-log").textContent = log.join("\n");
   }
   $("#tr-run").addEventListener("click", runTR);
 
   /* ================= REPORT ================= */
+  var REPORT_BODY = {
+    registrar: function (d, b) { return "Chúng tôi là chủ sở hữu hợp pháp của thương hiệu \"" + b + "\". Tên miền " + d + " đang được dùng để mạo danh thương hiệu/tên miền gốc của chúng tôi nhằm lừa đảo người dùng (phishing), vi phạm chính sách chống lạm dụng của quý Registrar và điều khoản của ICANN.\n\nĐề nghị: xác minh và TẠM NGỪNG/THU HỒI (suspend) tên miền vi phạm, hoặc chuyển hồ sơ tới chủ thể đăng ký để xử lý."; },
+    host: function (d, b) { return "Website đặt tại hạ tầng của quý nhà cung cấp, tên miền " + d + ", đang giả mạo thương hiệu \"" + b + "\" của chúng tôi để thu thập thông tin đăng nhập/thanh toán của người dùng (phishing).\n\nĐề nghị: gỡ bỏ nội dung vi phạm hoặc tạm ngừng dịch vụ lưu trữ (hosting) đối với tên miền này theo chính sách AUP/abuse."; },
+    cloudflare: function (d, b) { return "Tên miền " + d + " sử dụng dịch vụ Cloudflare và đang mạo danh thương hiệu \"" + b + "\" của chúng tôi để lừa đảo (phishing). Chúng tôi gửi báo cáo theo biểu mẫu Trust & Safety.\n\nĐề nghị: chuyển tiếp báo cáo tới nhà cung cấp hạ tầng phía sau (origin host) và registrar, áp dụng cảnh báo phù hợp."; },
+    google: function (d, b) { return "Trang " + d + " giả mạo thương hiệu \"" + b + "\" của chúng tôi, lừa người dùng cung cấp thông tin đăng nhập/thanh toán. Chúng tôi báo cáo trang lừa đảo qua Google Safe Browsing.\n\nĐề nghị: đưa trang vào danh sách cảnh báo \"Deceptive site\" trên Chrome / Safe Browsing."; },
+    spamhaus: function (d, b) { return "Tên miền " + d + " phục vụ hạ tầng lừa đảo/mạo danh thương hiệu \"" + b + "\" của chúng tôi.\n\nĐề nghị: đánh giá và niêm yết tên miền vào Domain Block List (DBL)."; }
+  };
   function reportLetter(dom, target, brand, ev) {
     var reg = regFor(dom);
-    var recv = target === "registrar" ? (reg.name + " (" + reg.abuse + ")") : (TARGETS[target] ? TARGETS[target].name : "Nhà cung cấp");
+    var recv = target === "registrar" ? (reg.name + " (" + reg.abuse + ")") : (TARGETS[target] ? TARGETS[target].name : "Bộ phận tiếp nhận vi phạm");
+    var bodyFn = REPORT_BODY[target] || REPORT_BODY.registrar;
     return "ĐƠN BÁO CÁO VI PHẠM / ABUSE REPORT\n------------------------------------\nKính gửi: " + recv + "\nNgày: " + new Date().toLocaleDateString("vi-VN") +
       "\n\nTên miền vi phạm: " + dom + "\nThương hiệu bị giả mạo: " + brand +
-      "\n\nNội dung:\nTên miền trên đang mạo nhận thương hiệu \"" + brand + "\" của chúng tôi, gây nhầm lẫn cho khách hàng và có dấu hiệu lừa đảo (phishing). Chúng tôi là chủ sở hữu hợp pháp của thương hiệu/tên miền gốc." +
-      "\n\nBằng chứng kèm theo: " + ev + "\n\nĐề nghị: kiểm tra và tạm ngừng/gỡ bỏ tên miền vi phạm theo chính sách chống lạm dụng.\n\nTrân trọng,\n(Người đại diện chủ thương hiệu)";
+      "\n\nNội dung:\n" + bodyFn(dom, brand) +
+      "\n\nBằng chứng kèm theo: " + ev +
+      "\n\nThông tin liên hệ: (tên, chức danh, email, điện thoại của người đại diện)\n\nTrân trọng,\n(Người đại diện chủ thương hiệu)";
   }
   function renderReport() {
     var dom = ($("#rp-dom").value || "").trim() || "brand-verify.vn", target = $("#rp-target").value;
@@ -389,7 +457,7 @@
     try { var h = await getJSON("/api/health"); API_UP = !!(h && h.ok); FEATURES = h.features || FEATURES; } catch (e) { API_UP = false; }
     if (pill) {
       if (!API_UP) pill.innerHTML = '<span class="dot" style="background:var(--warn)"></span>Dữ liệu mẫu (API offline)';
-      else pill.innerHTML = '<span class="dot"></span>Backend online · VT:' + (FEATURES.vt ? "✓" : "–") + ' SB:' + (FEATURES.sb ? "✓" : "–") + ' SMTP:' + (FEATURES.smtp ? "✓" : "–");
+      else pill.innerHTML = '<span class="dot"></span>Backend online · VT:' + (FEATURES.vt ? "✓" : "–") + ' SB:' + (FEATURES.sb ? "✓" : "–") + ' US:' + (FEATURES.urlscan ? "✓" : "–") + ' SMTP:' + (FEATURES.smtp ? "✓" : "–");
     }
     runRecon(); runVT(); runUH(); runSB(); runSH(); runTR(); renderReport(); renderDispute(); renderCases();
   }
