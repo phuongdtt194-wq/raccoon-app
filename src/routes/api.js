@@ -43,21 +43,30 @@ router.post("/auth/logout", (req, res) => {
   res.clearCookie(auth.COOKIE);
   res.json({ ok: true });
 });
+// Tự đăng ký bằng email -> tạo tài khoản rồi đăng nhập luôn
+router.post("/auth/register", async (req, res) => {
+  const { email, password, name } = req.body || {};
+  const r = await auth.register({ email, password, name });
+  if (!r.ok) return res.status(400).json(r);
+  const token = auth.signToken(r.user.username);
+  res.cookie(auth.COOKIE, token, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 7 * 24 * 3600 * 1000 });
+  res.json(r);
+});
 router.get("/auth/me", (req, res) => {
-  res.json({ enabled: auth.authEnabled(), user: auth.publicUser(req.user) });
+  res.json({ enabled: auth.authEnabled(), user: auth.publicUser(req.user), signup: auth.signupInfo() });
 });
 // Người dùng tự đặt SMTP riêng để gửi báo cáo bằng hòm thư của mình
-router.post("/auth/smtp", (req, res) => {
+router.post("/auth/smtp", async (req, res) => {
   if (auth.authEnabled() && !req.user) return res.status(401).json({ error: "Chưa đăng nhập" });
   if (!req.user) return res.status(400).json({ error: "Cần bật đăng nhập để dùng SMTP cá nhân" });
-  res.json(auth.setOwnSmtp(req.user.username, req.body && req.body.smtp));
+  res.json(await auth.setOwnSmtp(req.user.username, req.body && req.body.smtp));
 });
 
 // ===== Quản lý user (chỉ admin) =====
 router.get("/users", auth.requireAdmin, (req, res) => res.json({ users: auth.listUsers() }));
-router.post("/users", auth.requireAdmin, (req, res) => res.json(auth.addOrUpdateUser(req.body || {})));
-router.delete("/users/:username", auth.requireAdmin, (req, res) => {
-  const ok = auth.removeUser(req.params.username);
+router.post("/users", auth.requireAdmin, async (req, res) => res.json(await auth.addOrUpdateUser(req.body || {})));
+router.delete("/users/:username", auth.requireAdmin, async (req, res) => {
+  const ok = await auth.removeUser(req.params.username);
   res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: "Không tìm thấy user" });
 });
 

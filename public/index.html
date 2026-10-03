@@ -725,14 +725,33 @@ my-brand-pay.net</textarea>
 
 <!-- ============ ĐĂNG NHẬP ============ -->
 <div id="login-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:var(--bg); align-items:center; justify-content:center">
-  <div class="panel" style="width:360px; max-width:92vw">
+  <div class="panel" style="width:380px; max-width:92vw">
     <div class="pbody">
-      <h2 style="font-size:1.1rem; margin-bottom:4px">Raccoon — Đăng nhập</h2>
-      <p style="color:var(--muted); font-size:.85rem; margin-bottom:16px">Nhập tài khoản để tiếp tục.</p>
-      <label class="fld"><span>Tài khoản</span><input class="inp" id="login-user" autocomplete="username"></label>
-      <label class="fld"><span>Mật khẩu</span><input class="inp" id="login-pass" type="password" autocomplete="current-password"></label>
-      <div id="login-err" style="color:var(--crit); font-size:.82rem; min-height:18px; margin:4px 0"></div>
-      <button class="btn primary" id="login-btn" style="width:100%; justify-content:center">Đăng nhập</button>
+      <!-- ĐĂNG NHẬP -->
+      <div id="login-box">
+        <h2 style="font-size:1.1rem; margin-bottom:4px">Raccoon — Đăng nhập</h2>
+        <p style="color:var(--muted); font-size:.85rem; margin-bottom:16px">Nhập email & mật khẩu để tiếp tục.</p>
+        <label class="fld"><span>Email / Tài khoản</span><input class="inp" id="login-user" autocomplete="username"></label>
+        <label class="fld"><span>Mật khẩu</span><input class="inp" id="login-pass" type="password" autocomplete="current-password"></label>
+        <div id="login-err" style="color:var(--crit); font-size:.82rem; min-height:18px; margin:4px 0"></div>
+        <button class="btn primary" id="login-btn" style="width:100%; justify-content:center">Đăng nhập</button>
+        <div style="text-align:center; margin-top:14px; font-size:.85rem">
+          <a href="#" id="to-reg" style="color:var(--accent)">Chưa có tài khoản? Đăng ký</a>
+        </div>
+      </div>
+      <!-- ĐĂNG KÝ -->
+      <div id="reg-box" hidden>
+        <h2 style="font-size:1.1rem; margin-bottom:4px">Raccoon — Đăng ký</h2>
+        <p style="color:var(--muted); font-size:.85rem; margin-bottom:16px">Tạo tài khoản bằng email của bạn.</p>
+        <label class="fld"><span>Email</span><input class="inp" id="reg-email" autocomplete="email" placeholder="ban@congty.com"></label>
+        <label class="fld"><span>Tên hiển thị</span><input class="inp" id="reg-name"></label>
+        <label class="fld"><span>Mật khẩu (tối thiểu 6 ký tự)</span><input class="inp" id="reg-pass" type="password" autocomplete="new-password"></label>
+        <div id="reg-err" style="color:var(--crit); font-size:.82rem; min-height:18px; margin:4px 0"></div>
+        <button class="btn primary" id="reg-btn" style="width:100%; justify-content:center">Đăng ký & vào</button>
+        <div style="text-align:center; margin-top:14px; font-size:.85rem">
+          <a href="#" id="to-login" style="color:var(--accent)">Đã có tài khoản? Đăng nhập</a>
+        </div>
+      </div>
     </div>
   </div>
 </div>

@@ -7,6 +7,21 @@
 const config = require("../config");
 const { cleanDomain, fetchWithTimeout } = require("../util");
 
+// Để kết quả SerpAPI GIỐNG như tra trên Google tại nước đó.
+const GOOGLE_DOMAIN = {
+  vn: "google.com.vn", us: "google.com", th: "google.co.th", sg: "google.com.sg",
+  my: "google.com.my", id: "google.co.id", ph: "google.com.ph", kh: "google.com.kh",
+  la: "google.la", jp: "google.co.jp", kr: "google.co.kr", tw: "google.com.tw",
+  cn: "google.com", in: "google.co.in", au: "google.com.au", gb: "google.co.uk",
+  de: "google.de", fr: "google.fr", ru: "google.ru",
+};
+const LOCATION = {
+  vn: "Vietnam", us: "United States", th: "Thailand", sg: "Singapore", my: "Malaysia",
+  id: "Indonesia", ph: "Philippines", kh: "Cambodia", la: "Laos", jp: "Japan",
+  kr: "South Korea", tw: "Taiwan", in: "India", au: "Australia", gb: "United Kingdom",
+  de: "Germany", fr: "France", ru: "Russia",
+};
+
 function hostToDomain(url) {
   try { return cleanDomain(new URL(url).hostname); } catch (e) { return ""; }
 }
@@ -32,7 +47,11 @@ async function viaSerpApi(keyword, gl, hl) {
   u.searchParams.set("q", keyword);
   u.searchParams.set("num", "10");
   u.searchParams.set("api_key", config.serpapiKey);
-  if (gl) u.searchParams.set("gl", gl);
+  if (gl) {
+    u.searchParams.set("gl", gl);
+    if (GOOGLE_DOMAIN[gl]) u.searchParams.set("google_domain", GOOGLE_DOMAIN[gl]);
+    if (LOCATION[gl]) u.searchParams.set("location", LOCATION[gl]); // tra như đang ở nước đó
+  }
   if (hl) u.searchParams.set("hl", hl);
   const res = await fetchWithTimeout(u.href, { headers: { accept: "application/json" } }, 20000);
   const data = await res.json();

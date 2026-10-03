@@ -27,7 +27,11 @@ const config = {
   monitorIntervalMin: parseInt(process.env.MONITOR_INTERVAL_MIN || "60", 10),
   // --- Đăng nhập nhiều người ---
   sessionSecret: process.env.SESSION_SECRET || "",
-  authUsers: process.env.AUTH_USERS || "", // JSON mảng user seed
+  authUsers: process.env.AUTH_USERS || "", // user seed (JSON hoặc user|pass|name|email|role)
+  databaseUrl: process.env.DATABASE_URL || "", // Postgres (Neon) để lưu tài khoản bền
+  // Cho phép tự đăng ký; giới hạn theo tên miền email (phân tách bằng dấu phẩy). Trống = cho mọi email.
+  signupOpen: String(process.env.SIGNUP_OPEN || "true") !== "false",
+  signupDomains: (process.env.SIGNUP_DOMAINS || "").split(",").map((s) => s.trim().toLowerCase().replace(/^@/, "")).filter(Boolean),
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: parseInt(process.env.SMTP_PORT || "465", 10),
@@ -52,6 +56,7 @@ config.has = {
   googleCse: !!(config.googleCseKey && config.googleCseCx),
   serp: !!((config.googleCseKey && config.googleCseCx) || config.serpapiKey),
   telegram: !!(config.telegramBotToken && config.telegramChatId),
+  db: !!config.databaseUrl,
 };
 
 module.exports = config;

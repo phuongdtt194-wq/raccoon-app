@@ -36,8 +36,8 @@ app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
 store.load();
-authSvc.load();
 
+authSvc.load().catch((e) => console.error("auth.load lỗi:", e.message)).finally(() => {
 app.listen(config.port, () => {
   console.log(`\n  Raccoon chạy tại  http://localhost:${config.port}`);
   console.log("  Tính năng đã bật:", JSON.stringify(config.has));
@@ -60,4 +60,5 @@ app.listen(config.port, () => {
     console.log("  (đặt PUBLIC_URL để bật nút Duyệt&gửi trên Telegram)");
   }
   console.log("");
+});
 });

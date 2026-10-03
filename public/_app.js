@@ -728,6 +728,21 @@
   }
   if ($("#login-btn")) $("#login-btn").addEventListener("click", doLogin);
   if ($("#login-pass")) $("#login-pass").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
+  // Chuyển qua lại Đăng nhập / Đăng ký
+  if ($("#to-reg")) $("#to-reg").addEventListener("click", function (e) { e.preventDefault(); show("#login-box", false); show("#reg-box", true, "block"); });
+  if ($("#to-login")) $("#to-login").addEventListener("click", function (e) { e.preventDefault(); show("#reg-box", false); show("#login-box", true, "block"); });
+  async function doRegister() {
+    var email = ($("#reg-email").value || "").trim(), name = ($("#reg-name").value || "").trim(), pass = $("#reg-pass").value || "";
+    $("#reg-err").textContent = "";
+    if (!email || !pass) { $("#reg-err").textContent = "Nhập email và mật khẩu"; return; }
+    try {
+      var r = await postJSON("/api/auth/register", { email: email, name: name, password: pass });
+      if (r && r.ok) { location.reload(); }
+      else $("#reg-err").textContent = (r && r.reason) || "Đăng ký thất bại";
+    } catch (e) { $("#reg-err").textContent = "Lỗi mạng"; }
+  }
+  if ($("#reg-btn")) $("#reg-btn").addEventListener("click", doRegister);
+  if ($("#reg-pass")) $("#reg-pass").addEventListener("keydown", function (e) { if (e.key === "Enter") doRegister(); });
   if ($("#logout-btn")) $("#logout-btn").addEventListener("click", async function () { try { await postJSON("/api/auth/logout", {}); } catch (e) {} location.reload(); });
 
   // ----- Tài khoản modal -----
