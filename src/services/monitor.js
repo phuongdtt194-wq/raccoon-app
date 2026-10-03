@@ -288,21 +288,35 @@ async function handleMessage(update) {
   if (!msg || !msg.text) return { ok: false };
   const chatId = msg.chat && msg.chat.id;
   const text = String(msg.text).trim();
-  // Chat lạ -> im lặng (không rò rỉ thông tin / không phản hồi).
-  if (!chatId || !isAllowedChat(chatId)) return { ok: false };
-
+  if (!chatId) return { ok: false };
   const m = text.match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?\s*([\s\S]*)$/);
   if (!m) return { ok: false };
   const cmd = m[1].toLowerCase();
   const arg = (m[2] || "").trim();
   const reply = (t) => sendTelegram(t, chatId).catch(() => {});
+  const allowed = isAllowedChat(chatId);
+
+  // /id (và /start với chat chưa đăng ký): trả về Chat ID của CHÍNH chat đó để dán vào Raccoon.
+  // Chỉ tiết lộ id của người hỏi -> không rò rỉ dữ liệu chiến dịch.
+  if (cmd === "id" || cmd === "myid" || (cmd === "start" && !allowed)) {
+    const kind = msg.chat.type === "private" ? "cá nhân" : "nhóm";
+    await reply(
+      "🦝 Chat ID " + kind + " của bạn: <code>" + chatId + "</code>\n" +
+      "Dán số này vào ô “Telegram Chat ID riêng” của chiến dịch trong Raccoon để nhận cảnh báo tại đây." +
+      (allowed ? "" : "\n(Chat này chưa được gắn chiến dịch nào nên chưa ra lệnh được.)")
+    );
+    return { ok: true };
+  }
+  // Chat lạ -> im lặng với mọi lệnh khác (không rò rỉ thông tin).
+  if (!allowed) return { ok: false };
 
   if (cmd === "help" || cmd === "start" || cmd === "menu") {
     await reply(
       "🦝 <b>Raccoon — lệnh Telegram</b>\n" +
       "/quet [tên] — quét chiến dịch (bỏ trống = tất cả)\n" +
       "/baocao [tên] — gửi báo cáo cho các domain lạ mới\n" +
-      "/ds — liệt kê chiến dịch & số domain mới\n\n" +
+      "/ds — liệt kê chiến dịch & số domain mới\n" +
+      "/id — xem Chat ID của chat này\n\n" +
       "Ví dụ: <code>/quet na888</code> &nbsp; <code>/baocao</code>"
     );
     return { ok: true };
