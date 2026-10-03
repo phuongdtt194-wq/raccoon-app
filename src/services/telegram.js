@@ -57,4 +57,14 @@ async function setCommands() {
   ] });
 }
 
-module.exports = { sendTelegram, answerCallback, editMessageText, setWebhook, setCommands };
+// Thông tin bot (username) để hiển thị cho người dùng biết nhắn cho bot nào. Cache 10 phút.
+let meCache = null, meAt = 0;
+async function getBotInfo() {
+  if (!config.telegramBotToken) return { ok: false, reason: "Chưa cấu hình TELEGRAM_BOT_TOKEN" };
+  if (meCache && Date.now() - meAt < 600000) return meCache;
+  const r = await tg("getMe", {});
+  if (r.ok) { meCache = { ok: true, username: r.result.username, name: r.result.first_name }; meAt = Date.now(); return meCache; }
+  return r;
+}
+
+module.exports = { sendTelegram, answerCallback, editMessageText, setWebhook, setCommands, getBotInfo };

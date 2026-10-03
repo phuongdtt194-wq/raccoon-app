@@ -18,6 +18,7 @@ const { aiDraft } = require("../services/ai");
 const store = require("../services/store");
 const { runCampaign, handleCallback, handleMessage, testTelegram } = require("../services/monitor");
 const { provider: serpProvider } = require("../services/serp");
+const { getBotInfo } = require("../services/telegram");
 const auth = require("../services/auth");
 const { lookupRegistrar, PORTALS } = require("../registrars");
 
@@ -346,6 +347,12 @@ router.post("/campaigns/:id/finding", (req, res) => {
 });
 
 // Webhook Telegram nhận lệnh bấm nút (Duyệt & gửi). Xác thực bằng secret token.
+// Bot Telegram đang dùng (để trang hướng dẫn hiển thị @username). Không trả token.
+router.get("/telegram/info", async (req, res) => {
+  const r = await getBotInfo();
+  res.json(r.ok ? { ok: true, username: r.username, name: r.name, webhook: !!config.publicUrl } : { ok: false, reason: r.reason });
+});
+
 router.post("/telegram/webhook", async (req, res) => {
   if (config.telegramWebhookSecret) {
     const got = req.get("x-telegram-bot-api-secret-token");

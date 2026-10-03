@@ -159,6 +159,26 @@
     "Việt Nam": "Vietnam", "Hoa Kỳ (US)": "United States", "Thái Lan": "Thailand", "Campuchia": "Cambodia",
     "Lào": "Laos", "Nhật Bản": "Japan", "Hàn Quốc": "South Korea", "Đài Loan": "Taiwan", "Trung Quốc": "China",
     "Ấn Độ": "India", "Úc": "Australia", "Anh (UK)": "United Kingdom", "Đức": "Germany", "Pháp": "France", "Nga": "Russia",
+    // hướng dẫn Telegram
+    "Nhận cảnh báo domain lạ và điều khiển Raccoon ngay trong Telegram.": "Get unknown-domain alerts and control Raccoon right inside Telegram.",
+    "Đang kiểm tra bot…": "Checking bot…", "Bot đang dùng:": "Bot in use:", "Mở bot ↗": "Open bot ↗",
+    "Đây là bot gửi cảnh báo và nhận lệnh. Mở bot, bấm Start rồi gõ /help để bắt đầu.": "This bot sends alerts and takes commands. Open it, tap Start, then type /help.",
+    "Chưa kết nối được bot Telegram — kiểm tra TELEGRAM_BOT_TOKEN trên server.": "Can't reach the Telegram bot — check TELEGRAM_BOT_TOKEN on the server.",
+    "1. Nhận cảnh báo": "1. Receive alerts", "2. Chọn nơi nhận cảnh báo": "2. Choose where alerts go", "3. Ra lệnh cho bot": "3. Command the bot",
+    "Hệ thống quét các chiến dịch theo chu kỳ. Khi có domain lạ lọt trang 1, bot gửi tin cảnh báo kèm 2 nút:": "Campaigns are scanned on a schedule. When an unknown domain reaches page 1, the bot sends an alert with 2 buttons:",
+    "Duyệt & gửi tất cả": "Approve & send all", "(gửi đồng loạt báo cáo) và": "(sends all reports at once) and", "Bỏ qua tất cả": "Ignore all",
+    "Mặc định: cảnh báo gửi về chat chính đã cấu hình trên server.": "By default, alerts go to the main chat configured on the server.",
+    "Muốn mỗi chiến dịch về một nhóm riêng: thêm bot vào nhóm Telegram đó.": "To send a campaign to its own group: add the bot to that Telegram group.",
+    "Lấy Chat ID của nhóm (dạng -100…), ví dụ thêm bot @getidsbot vào nhóm để xem.": "Get the group's Chat ID (looks like -100…), e.g. add @getidsbot to the group to see it.",
+    "Dán Chat ID vào ô “Telegram Chat ID riêng” của chiến dịch, lưu, rồi bấm “Test Telegram” để kiểm tra.": "Paste the Chat ID into the campaign's “Custom Telegram Chat ID” field, save, then click “Test Telegram”.",
+    "Nhắn cho bot (hoặc gõ trong nhóm đã gắn chiến dịch). Gõ dấu / để hiện menu lệnh.": "Message the bot (or type in a group linked to a campaign). Type / to show the command menu.",
+    "Lệnh": "Command", "Tác dụng": "What it does",
+    "Quét chiến dịch theo tên; bỏ trống = quét tất cả": "Scan a campaign by name; leave empty = scan all",
+    "Gửi đồng loạt báo cáo cho các domain lạ mới": "Send reports for all new unknown domains at once",
+    "Danh sách chiến dịch và số domain mới": "List campaigns and their new-domain counts", "Xem hướng dẫn lệnh": "Show command help",
+    "Ví dụ: /quet na888. Nếu nhóm có nhiều bot, gõ kèm tên bot, vd /quet@TenBot.": "Example: /quet na888. If the group has several bots, add the bot name, e.g. /quet@BotName.",
+    "Bảo mật: bot chỉ nghe lệnh từ chat chính và các nhóm đã gắn vào chiến dịch; mỗi nhóm chỉ điều khiển chiến dịch của nhóm đó. Chat lạ gõ lệnh, bot sẽ im lặng. Cùng một domain không bị báo lại cho cùng một hòm abuse trong 7 ngày để tránh bị coi là spam.":
+      "Security: the bot only obeys the main chat and groups linked to a campaign; each group controls only its own campaigns. Commands from unknown chats are ignored. The same domain is not re-reported to the same abuse inbox within 7 days, to avoid being flagged as spam.",
     // toasts thường gặp
     "Nhập tên miền trước": "Enter a domain first", "Cần backend online": "Backend must be online",
     "Lỗi mạng khi gửi đồng loạt": "Network error during blast", "Soạn AI lỗi mạng": "AI draft network error",
@@ -249,6 +269,7 @@
     $$(".nav-item").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-view") === v); });
     $(".scroll").scrollTop = 0;
     if (v === "brand" && typeof loadCampaigns === "function") loadCampaigns();
+    if (v === "telegram") loadTgStatus();
     applyI18n();
   }
   $("#nav").addEventListener("click", function (e) { var b = e.target.closest(".nav-item"); if (b) navigate(b.getAttribute("data-view")); });
@@ -809,9 +830,20 @@
   $("#bt-queue").addEventListener("click", function () { var n = batchData.filter(function (x) { return x.via === "Cổng web"; }).length; toast("Đã xếp hàng " + n + " tên miền để duyệt thủ công"); });
 
   /* ================= TELEGRAM ================= */
-  try { var tg = JSON.parse(localStorage.getItem("raccoon_tg") || "{}"); if (tg.token) $("#tg-token").value = tg.token; if (tg.chat) $("#tg-chat").value = tg.chat; } catch (e) {}
-  $("#tg-save").addEventListener("click", function () { try { localStorage.setItem("raccoon_tg", JSON.stringify({ token: $("#tg-token").value, chat: $("#tg-chat").value })); } catch (e) {} toast("Đã lưu cấu hình Telegram"); });
-  $("#tg-test").addEventListener("click", function () { toast("Cần backend để gửi Telegram thật"); });
+
+  // Hiển thị bot Telegram thật đang dùng (lấy từ server), để người dùng biết nhắn cho bot nào.
+  async function loadTgStatus() {
+    var box = $("#tg-status"); if (!box) return;
+    var r = null;
+    try { r = await getJSON("/api/telegram/info"); } catch (e) {}
+    if (r && r.ok && r.username) {
+      box.innerHTML = '<div>' + t("Bot đang dùng:") + ' <b>@' + esc(r.username) + '</b> &nbsp;<a href="https://t.me/' + encodeURIComponent(r.username) +
+        '" target="_blank" rel="noopener">' + t("Mở bot ↗") + '</a><br><span style="color:var(--muted); font-size:.8rem">' +
+        t("Đây là bot gửi cảnh báo và nhận lệnh. Mở bot, bấm Start rồi gõ /help để bắt đầu.") + '</span></div>';
+    } else {
+      box.innerHTML = '<div>' + t("Chưa kết nối được bot Telegram — kiểm tra TELEGRAM_BOT_TOKEN trên server.") + '</div>';
+    }
+  }
 
   /* ================= ASSISTANT ================= */
   $("#t-sample").addEventListener("click", function () { $("#ai-input").value = "Các site đang giả mạo thương hiệu của tôi:\nbrand-verify.vn\nfake-brand-login.com\n\nHãy tra nhà cung cấp và soạn đơn báo cáo phù hợp."; });

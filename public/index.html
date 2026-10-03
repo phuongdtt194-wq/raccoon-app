@@ -710,17 +710,43 @@ my-brand-pay.net</textarea>
     <!-- ============ TELEGRAM ============ -->
     <section id="view-telegram" class="page" hidden>
       <div class="panel">
-        <div class="phead"><div><h2>Thông báo Telegram</h2><p>Nhận cảnh báo khi phát hiện domain mạo danh mới hoặc khi trạng thái case thay đổi.</p></div></div>
-        <div class="pbody" style="display:flex; flex-direction:column; gap:14px">
-          <label class="fld"><span>Bot Token</span><input class="inp mono" id="tg-token" placeholder="123456:AA..."></label>
-          <label class="fld"><span>Chat ID / Channel ID</span><input class="inp mono" id="tg-chat" placeholder="-100..."></label>
-          <div style="display:flex; gap:9px">
-            <button class="btn primary" id="tg-save">Lưu cấu hình</button>
-            <button class="btn" id="tg-test">Gửi tin nhắn test</button>
+        <div class="phead"><div><h2>Thông báo Telegram</h2><p>Nhận cảnh báo domain lạ và điều khiển Raccoon ngay trong Telegram.</p></div></div>
+        <div class="pbody" style="display:flex; flex-direction:column; gap:16px">
+          <div class="note" id="tg-status"><div>Đang kiểm tra bot…</div></div>
+
+          <div>
+            <h3 style="font-size:.92rem; margin-bottom:8px">1. Nhận cảnh báo</h3>
+            <p style="color:var(--muted); font-size:.84rem; margin:0">Hệ thống quét các chiến dịch theo chu kỳ. Khi có domain lạ lọt trang 1, bot gửi tin cảnh báo kèm 2 nút: <b>Duyệt &amp; gửi tất cả</b> (gửi đồng loạt báo cáo) và <b>Bỏ qua tất cả</b>.</p>
           </div>
+
+          <div>
+            <h3 style="font-size:.92rem; margin-bottom:8px">2. Chọn nơi nhận cảnh báo</h3>
+            <ol style="color:var(--muted); font-size:.84rem; margin:0; padding-left:20px; display:flex; flex-direction:column; gap:4px">
+              <li><span>Mặc định: cảnh báo gửi về chat chính đã cấu hình trên server.</span></li>
+              <li><span>Muốn mỗi chiến dịch về một nhóm riêng: thêm bot vào nhóm Telegram đó.</span></li>
+              <li><span>Lấy Chat ID của nhóm (dạng -100…), ví dụ thêm bot @getidsbot vào nhóm để xem.</span></li>
+              <li><span>Dán Chat ID vào ô “Telegram Chat ID riêng” của chiến dịch, lưu, rồi bấm “Test Telegram” để kiểm tra.</span></li>
+            </ol>
+          </div>
+
+          <div>
+            <h3 style="font-size:.92rem; margin-bottom:8px">3. Ra lệnh cho bot</h3>
+            <p style="color:var(--muted); font-size:.84rem; margin:0 0 8px">Nhắn cho bot (hoặc gõ trong nhóm đã gắn chiến dịch). Gõ dấu / để hiện menu lệnh.</p>
+            <div class="tbl-wrap"><table>
+              <thead><tr><th>Lệnh</th><th>Tác dụng</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">/quet [tên]</td><td><span>Quét chiến dịch theo tên; bỏ trống = quét tất cả</span></td></tr>
+                <tr><td class="mono">/baocao [tên]</td><td><span>Gửi đồng loạt báo cáo cho các domain lạ mới</span></td></tr>
+                <tr><td class="mono">/ds</td><td><span>Danh sách chiến dịch và số domain mới</span></td></tr>
+                <tr><td class="mono">/help</td><td><span>Xem hướng dẫn lệnh</span></td></tr>
+              </tbody>
+            </table></div>
+            <p style="color:var(--muted); font-size:.8rem; margin:8px 0 0"><span>Ví dụ: /quet na888. Nếu nhóm có nhiều bot, gõ kèm tên bot, vd /quet@TenBot.</span></p>
+          </div>
+
           <div class="note">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-            <div>Token lưu tại trình duyệt của bạn. Việc gửi tin Telegram thật cần một backend nhỏ gọi Bot API (artifact không gọi ra ngoài được).</div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+            <div><span>Bảo mật: bot chỉ nghe lệnh từ chat chính và các nhóm đã gắn vào chiến dịch; mỗi nhóm chỉ điều khiển chiến dịch của nhóm đó. Chat lạ gõ lệnh, bot sẽ im lặng. Cùng một domain không bị báo lại cho cùng một hòm abuse trong 7 ngày để tránh bị coi là spam.</span></div>
           </div>
         </div>
       </div>
