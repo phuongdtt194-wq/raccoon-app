@@ -73,7 +73,7 @@ async function submitNetcraft(url, reporterEmail, reason) {
 // XẾP HẠNG theo sức mạnh thu hồi:
 //   tier "takedown" (thu hồi tận gốc): registrar (khoá tên miền) + hosting/IP (gỡ nội dung) + CDN.
 //   tier "blocklist" (chặn/cảnh báo nhanh, không thu hồi): APWG, VirusTotal, Netcraft...
-async function resolveTargets(domain) {
+async function resolveTargets(domain, en) {
   const emails = []; // { email, label, tier }
   const seen = new Set();
   const add = (email, label, tier) => {
@@ -91,8 +91,10 @@ async function resolveTargets(domain) {
   try { rdap = await lookupRdap(domain); } catch (e) {}
   const reg = lookupRegistrar(rdap && rdap.registrar);
   registrar = (rdap && rdap.registrar) || (reg && reg.name) || "registrar";
-  add(rdap && rdap.abuseEmail, "Registrar " + registrar + " — đề nghị KHOÁ/suspend tên miền", "takedown");
-  if (reg && reg.abuse) add(reg.abuse, "Registrar " + registrar + " (abuse) — KHOÁ/suspend tên miền", "takedown");
+  const regLabel = en ? ("Registrar " + registrar + " — request to LOCK/suspend the domain")
+    : ("Registrar " + registrar + " — đề nghị KHOÁ/suspend tên miền");
+  add(rdap && rdap.abuseEmail, regLabel, "takedown");
+  if (reg && reg.abuse) add(reg.abuse, regLabel, "takedown");
 
   // Hosting/IP — đòn thu hồi mạnh thứ 2 (gỡ nội dung / tạm ngừng dịch vụ).
   try {
@@ -106,46 +108,83 @@ async function resolveTargets(domain) {
       if (/cloudflare/i.test(hostOrg || "")) behindCloudflare = true;
       if (ipr && ipr.abuseEmail) {
         const label = behindCloudflare
-          ? "Cloudflare (CDN che host thật) — chuyển tới host gốc"
-          : ("Hosting " + (hostOrg || ip) + " — đề nghị GỠ nội dung/tạm ngừng");
+          ? (en ? "Cloudflare (CDN hiding the real host) — forward to origin" : "Cloudflare (CDN che host thật) — chuyển tới host gốc")
+          : (en ? ("Hosting " + (hostOrg || ip) + " — request to REMOVE content/suspend") : ("Hosting " + (hostOrg || ip) + " — đề nghị GỠ nội dung/tạm ngừng"));
         add(ipr.abuseEmail, label, "takedown");
       }
     }
   } catch (e) {}
 
   // APWG — blocklist trình duyệt (bảo vệ người dùng nhanh, KHÔNG thu hồi domain).
-  add(APWG_EMAIL, "APWG — đưa vào blocklist trình duyệt", "blocklist");
+  add(APWG_EMAIL, en ? "APWG — add to browser blocklist" : "APWG — đưa vào blocklist trình duyệt", "blocklist");
 
   return { emails, behindCloudflare, ip, hostOrg, registrar };
 }
 
 // Cổng web bắt buộc điền tay — form có CAPTCHA/đăng nhập nên KHÔNG nền tảng nào
 // (kể cả dịch vụ thương mại) gửi tự động qua API công khai được. Mục tùy chọn.
-function webPortals(url, behindCloudflare) {
+function webPortals(url, behindCloudflare, en) {
+  const captcha = en ? "has CAPTCHA" : "form có CAPTCHA";
+  const login = en ? "needs login" : "cần đăng nhập";
   const list = [
-    { platform: "Google Safe Browsing", url: "https://safebrowsing.google.com/safebrowsing/report_phish/?url=" + encodeURIComponent(url), note: "form có CAPTCHA", tier: "blocklist" },
-    { platform: "Microsoft SmartScreen", url: "https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site", note: "form có CAPTCHA", tier: "blocklist" },
-    { platform: "PhishTank", url: "https://www.phishtank.com/add_web_phish.php", note: "cần đăng nhập", tier: "blocklist" },
+    { platform: "Google Safe Browsing", url: "https://safebrowsing.google.com/safebrowsing/report_phish/?url=" + encodeURIComponent(url), note: captcha, tier: "blocklist" },
+    { platform: "Microsoft SmartScreen", url: "https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site", note: captcha, tier: "blocklist" },
+    { platform: "PhishTank", url: "https://www.phishtank.com/add_web_phish.php", note: login, tier: "blocklist" },
   ];
   // Cloudflare abuse: ưu tiên lên đầu nếu site nấp sau Cloudflare (giúp lộ/chuyển host gốc).
   list.unshift({
     platform: "Cloudflare Abuse",
     url: "https://abuse.cloudflare.com/",
-    note: behindCloudflare ? "⚠ site đang nấp sau Cloudflare — báo để lộ/chuyển host gốc" : "chỉ cần nếu site dùng Cloudflare",
+    note: behindCloudflare
+      ? (en ? "⚠ site hides behind Cloudflare — report to expose/forward origin" : "⚠ site đang nấp sau Cloudflare — báo để lộ/chuyển host gốc")
+      : (en ? "only if the site uses Cloudflare" : "chỉ cần nếu site dùng Cloudflare"),
     tier: behindCloudflare ? "takedown" : "blocklist",
   });
   return list;
 }
 
+// Lá đơn tiếng Anh gọn cho blast (khi UI đang ở EN).
+function englishLetter(d, brand, evidence, target) {
+  const gambling = target === "scam";
+  const lines = [
+    "ABUSE REPORT",
+    "",
+    "Reported domain: " + d,
+  ];
+  if (brand && !gambling) lines.push("Impersonated brand: " + brand);
+  lines.push("");
+  if (gambling) {
+    lines.push("The website at " + d + " is operating/promoting ILLEGAL GAMBLING and/or SCAM activity to defraud users.");
+    lines.push("This violates the law and your Acceptable Use Policy.");
+    lines.push("");
+    lines.push("Requested action: please verify and REMOVE / SUSPEND the site, or LOCK the domain, urgently — users risk losing money while it stays online.");
+  } else {
+    lines.push("The website at " + d + " is impersonating our brand \"" + (brand || "our brand") + "\" to deceive users and collect their credentials/payments (phishing).");
+    lines.push("");
+    lines.push("Requested action: please verify and remove the content / suspend the service / lock the domain.");
+  }
+  lines.push("");
+  lines.push("Evidence: " + (evidence || "(screenshots of the violating page vs the original; WHOIS/DNS records)"));
+  lines.push("");
+  lines.push("Contact: ____  (name / title / email / phone)");
+  lines.push("");
+  lines.push("Regards,");
+  lines.push("(Brand owner's representative)");
+  return lines.join("\n");
+}
+
 // user: { email, smtp } của người đang đăng nhập (gửi bằng danh tính của họ nếu có).
-async function blast({ domain, brand, evidence, target, user }) {
+async function blast({ domain, brand, evidence, target, user, lang }) {
+  const en = lang === "en";
   const d = cleanDomain(domain);
   const url = toUrl(domain);
   const results = [];
-  const letter = reportLetter({ domain: d, brand: brand || "(thương hiệu của chúng tôi)", evidence: evidence || "(đính kèm ảnh chụp màn hình trang vi phạm và trang gốc)", target: target || "scam" });
+  const letter = en
+    ? englishLetter(d, brand, evidence, target || "scam")
+    : reportLetter({ domain: d, brand: brand || "(thương hiệu của chúng tôi)", evidence: evidence || "(đính kèm ảnh chụp màn hình trang vi phạm và trang gốc)", target: target || "scam" });
 
   // Tra đích + ưu tiên kênh THU HỒI (registrar/host) trước kênh blocklist.
-  const t = await resolveTargets(d);
+  const t = await resolveTargets(d, en);
   const rank = (x) => (x.tier === "takedown" ? 0 : 1);
   const ordered = t.emails.slice().sort((a, b) => rank(a) - rank(b));
 
@@ -173,7 +212,7 @@ async function blast({ domain, brand, evidence, target, user }) {
   return {
     ok: true, domain: d, letter,
     host: { ip: t.ip, org: t.hostOrg, registrar: t.registrar, behindCloudflare: t.behindCloudflare },
-    results, portals: webPortals(url, t.behindCloudflare),
+    results, portals: webPortals(url, t.behindCloudflare, en),
   };
 }
 

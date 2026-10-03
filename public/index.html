@@ -233,6 +233,7 @@
     </div>
     <div class="spacer"></div>
     <span class="pill"><span class="dot"></span>Nguồn dữ liệu: Trực tuyến</span>
+    <button class="btn ghost" id="lang-toggle" title="Switch language" style="padding:6px 11px; margin-left:8px; font-weight:700">EN</button>
     <div id="user-chip" style="display:none; align-items:center; gap:8px; margin-left:10px">
       <button class="btn" id="acct-btn" style="padding:6px 12px"><span id="acct-name">—</span></button>
       <button class="btn ghost" id="logout-btn" style="padding:6px 10px">Đăng xuất</button>
@@ -607,6 +608,7 @@ my-brand-pay.net</textarea>
                 <label class="fld"><span>Thương hiệu bị giả mạo</span><input class="inp" id="rp-brand" value="Brand Official"></label>
               </div>
               <label class="fld"><span>Bằng chứng (link ảnh chụp, so sánh, WHOIS…)</span><input class="inp" id="rp-ev" value="https://brand.vn/official, ảnh chụp trang giả mạo"></label>
+              <label class="fld"><span>Hướng dẫn thêm cho AI (tuỳ chọn — giọng văn, điểm cần nhấn, độ dài…)</span><textarea class="inp" id="rp-instr" rows="2" placeholder="VD: viết thật ngắn gọn, nhấn tính khẩn cấp, yêu cầu phản hồi trong 24h, giọng cứng rắn…"></textarea></label>
               <label class="fld"><span>Nội dung đơn (tự soạn, bạn chỉnh được)</span><textarea class="inp mono" id="rp-letter" rows="10"></textarea></label>
               <div style="display:flex; gap:9px; flex-wrap:wrap">
                 <button class="btn" id="rp-copy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Sao chép đơn</button>
@@ -615,8 +617,8 @@ my-brand-pay.net</textarea>
             </div>
             <div style="display:flex; flex-direction:column; gap:14px">
               <div class="panel" style="background:var(--bg)"><div class="pbody">
-                <h4 style="font-size:.84rem; margin-bottom:10px">Địa chỉ tiếp nhận</h4>
-                <dl class="kv" id="rp-info"></dl>
+                <h4 style="font-size:.84rem; margin-bottom:10px">Nơi gửi báo cáo</h4>
+                <div id="rp-info"></div>
               </div></div>
               <div class="note">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
@@ -662,6 +664,7 @@ my-brand-pay.net</textarea>
                 </label>
               </div>
               <label class="fld"><span>Bằng chứng tính hợp pháp</span><input class="inp" id="dp-ev" value="https://myshop-official.com/legal/business-license.pdf, WHOIS verified"></label>
+              <label class="fld"><span>Hướng dẫn thêm cho AI (tuỳ chọn)</span><textarea class="inp" id="dp-instr" rows="2" placeholder="VD: giọng hợp tác, nêu rõ đã khắc phục, xin phản hồi sớm…"></textarea></label>
               <label class="fld">
                 <span style="display:flex; justify-content:space-between; align-items:center">Thư giải trình
                   <button class="lnk" id="dp-regen"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px"><path d="M5 3v4M3 5h4M13 2l2.5 6.5L22 11l-6.5 2.5L13 20l-2.5-6.5L4 11l6.5-2.5Z"/></svg> Soạn lại</button>

@@ -158,10 +158,10 @@ router.post("/letter/appeal", (req, res) => {
 });
 // ---- Soạn đơn bằng AI (tuỳ chọn; mỗi lần một bản khác nhau) ----
 router.post("/letter/ai", async (req, res) => {
-  const { kind, domain, brand, evidence, receiver, target } = req.body || {};
+  const { kind, domain, brand, evidence, receiver, target, instructions, lang } = req.body || {};
   const d = cleanDomain(domain);
   if (!isValidDomain(d)) return badDomain(res);
-  const r = await aiDraft({ kind, domain: d, brand, evidence, receiver, target });
+  const r = await aiDraft({ kind, domain: d, brand, evidence, receiver, target, instructions, lang });
   res.status(r.ok ? 200 : 400).json(r);
 });
 
@@ -181,10 +181,10 @@ router.get("/smtp/verify", async (req, res) => { res.json(await verifySmtp()); }
 
 // ---- Báo cáo ĐỒNG LOẠT tới nhiều nền tảng (VirusTotal + Netcraft + email abuse desk) ----
 router.post("/report/blast", async (req, res) => {
-  const { domain, brand, evidence, target } = req.body || {};
+  const { domain, brand, evidence, target, lang } = req.body || {};
   const d = cleanDomain(domain);
   if (!isValidDomain(d)) return badDomain(res);
-  const r = await blast({ domain: d, brand, evidence, target, user: req.user });
+  const r = await blast({ domain: d, brand, evidence, target, lang, user: req.user });
   res.json(r);
 });
 

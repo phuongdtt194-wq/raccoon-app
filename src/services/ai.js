@@ -27,9 +27,23 @@ function pickProvider() {
   return null;
 }
 
-function buildPrompt({ kind, domain, brand, evidence, receiver, target }) {
-  const label = TARGET_LABEL[target] || receiver || "bộ phận tiếp nhận vi phạm";
-  const common =
+// Quy tắc hệ thống theo ngôn ngữ xuất (vi / en).
+function commonRules(lang) {
+  if (lang === "en") {
+    return (
+      "You are a legal & cybersecurity specialist writing to an abuse desk. Write in ENGLISH.\n" +
+      "The reader is a very busy abuse handler — they skim and only act when the report is SHORT, CLEAR, EVIDENCE-BASED and states a SPECIFIC request.\n" +
+      "MANDATORY RULES:\n" +
+      "- Professional, direct, decisive tone. No fluff, no rambling, no repetition.\n" +
+      "- Total length 150–250 words. One idea per sentence. Use bullet points for facts and for the request.\n" +
+      "- Use ONLY the information provided; NEVER invent facts, figures, laws, names or unfounded accusations.\n" +
+      "- State the specific violation and a SPECIFIC requested action (remove / suspend / lock the domain) and ask for prompt handling.\n" +
+      "- Leave blanks like ____ for the sender's contact details. Do NOT fabricate name/email/phone.\n" +
+      "- Vary the wording each time (avoid a rigid template that gets spam-filtered) while keeping all needed elements.\n" +
+      "- Output PLAIN TEXT, NO markdown, NO preamble or explanation beyond the letter itself."
+    );
+  }
+  return (
     "Bạn là chuyên viên pháp lý & an ninh mạng, soạn văn bản TIẾNG VIỆT gửi bộ phận tiếp nhận vi phạm (abuse desk).\n" +
     "Người đọc là nhân viên xử lý abuse RẤT BẬN — họ lướt nhanh và chỉ hành động khi đơn NGẮN, RÕ, CÓ CĂN CỨ và NÊU ĐÚNG ĐỀ NGHỊ.\n" +
     "QUY TẮC BẮT BUỘC:\n" +
@@ -39,18 +53,36 @@ function buildPrompt({ kind, domain, brand, evidence, receiver, target }) {
     "- Nêu RÕ hành vi vi phạm cụ thể và ĐỀ NGHỊ XỬ LÝ cụ thể (gỡ bỏ / tạm ngừng / khoá tên miền) kèm mong muốn xử lý sớm.\n" +
     "- Chừa chỗ trống dạng ____ cho thông tin liên hệ người gửi tự điền. KHÔNG bịa tên/email/điện thoại.\n" +
     "- Diễn đạt KHÁC NHAU mỗi lần (tránh trùng khuôn mẫu dễ bị lọc spam) nhưng vẫn đủ ý.\n" +
-    "- Xuất VĂN BẢN THUẦN (plain text), KHÔNG markdown, KHÔNG lời dẫn hay giải thích ngoài nội dung lá đơn.";
+    "- Xuất VĂN BẢN THUẦN (plain text), KHÔNG markdown, KHÔNG lời dẫn hay giải thích ngoài nội dung lá đơn."
+  );
+}
+
+// Khối hướng dẫn thêm do NGƯỜI DÙNG tự nhập (tuỳ chọn) — ưu tiên cao, ghi đè giọng mặc định.
+function instructionsBlock(instructions, lang) {
+  const txt = String(instructions || "").trim();
+  if (!txt) return "";
+  const head = lang === "en"
+    ? "\n\nADDITIONAL USER INSTRUCTIONS (follow these closely; they override default tone where they conflict):\n"
+    : "\n\nHƯỚNG DẪN THÊM TỪ NGƯỜI DÙNG (bám sát; ưu tiên hơn giọng mặc định nếu mâu thuẫn):\n";
+  return head + txt;
+}
+
+function buildPrompt({ kind, domain, brand, evidence, receiver, target, instructions, lang }) {
+  const en = lang === "en";
+  const label = TARGET_LABEL[target] || receiver || (en ? "the abuse/complaints team" : "bộ phận tiếp nhận vi phạm");
+  const common = commonRules(lang);
+  const extra = instructionsBlock(instructions, lang);
 
   if (kind === "appeal") {
     const appealBrief = APPEAL_BRIEF[target] || APPEAL_BRIEF._default;
     return {
       system: common,
       user:
-        "Soạn THƯ KHÁNG CÁO / yêu cầu gỡ cờ sai (false positive) gửi " + label + ".\n" +
-        "Tên miền/website: " + domain + "\n" +
-        (brand ? "Chủ sở hữu/thương hiệu: " + brand + "\n" : "") +
-        "Bằng chứng kèm theo: " + (evidence || "(giấy tờ sở hữu hợp pháp, kết quả rà soát sạch)") + "\n\n" +
-        "YÊU CẦU RIÊNG CHO KÊNH NÀY:\n" + appealBrief,
+        (en ? "Write an APPEAL / false-positive removal request to " : "Soạn THƯ KHÁNG CÁO / yêu cầu gỡ cờ sai (false positive) gửi ") + label + ".\n" +
+        (en ? "Domain/website: " : "Tên miền/website: ") + domain + "\n" +
+        (brand ? ((en ? "Owner/brand: " : "Chủ sở hữu/thương hiệu: ") + brand + "\n") : "") +
+        (en ? "Attached evidence: " : "Bằng chứng kèm theo: ") + (evidence || (en ? "(proof of legal ownership, clean scan results)" : "(giấy tờ sở hữu hợp pháp, kết quả rà soát sạch)")) + "\n\n" +
+        (en ? "CHANNEL-SPECIFIC REQUIREMENTS:\n" : "YÊU CẦU RIÊNG CHO KÊNH NÀY:\n") + appealBrief + extra,
     };
   }
 
@@ -59,11 +91,11 @@ function buildPrompt({ kind, domain, brand, evidence, receiver, target }) {
   return {
     system: common,
     user:
-      "Soạn ĐƠN BÁO CÁO VI PHẠM gửi " + label + ".\n" +
-      "Tên miền/website vi phạm: " + domain + "\n" +
-      (brand ? "Thương hiệu bị giả mạo (nếu có): " + brand + "\n" : "") +
-      "Bằng chứng kèm theo: " + (evidence || "(ảnh chụp trang vi phạm, so sánh trang gốc, bản ghi WHOIS/DNS)") + "\n\n" +
-      "YÊU CẦU RIÊNG CHO LOẠI BÁO CÁO NÀY (phải bám sát, viết đúng trọng tâm & văn phong của loại này):\n" + brief,
+      (en ? "Write an ABUSE REPORT to " : "Soạn ĐƠN BÁO CÁO VI PHẠM gửi ") + label + ".\n" +
+      (en ? "Violating domain/website: " : "Tên miền/website vi phạm: ") + domain + "\n" +
+      (brand ? ((en ? "Impersonated brand (if any): " : "Thương hiệu bị giả mạo (nếu có): ") + brand + "\n") : "") +
+      (en ? "Attached evidence: " : "Bằng chứng kèm theo: ") + (evidence || (en ? "(screenshots of the violating page vs the original, WHOIS/DNS records)" : "(ảnh chụp trang vi phạm, so sánh trang gốc, bản ghi WHOIS/DNS)")) + "\n\n" +
+      (en ? "REQUIREMENTS FOR THIS REPORT TYPE (follow closely — correct focus & tone for this type):\n" : "YÊU CẦU RIÊNG CHO LOẠI BÁO CÁO NÀY (phải bám sát, viết đúng trọng tâm & văn phong của loại này):\n") + brief + extra,
   };
 }
 
@@ -193,12 +225,12 @@ async function callOpenAI({ system, user }) {
   }
 }
 
-// kind: "report" | "appeal"
-async function aiDraft({ kind, domain, brand, evidence, receiver, target }) {
+// kind: "report" | "appeal"; lang: "vi" | "en"; instructions: hướng dẫn thêm do người dùng nhập
+async function aiDraft({ kind, domain, brand, evidence, receiver, target, instructions, lang }) {
   if (!domain) return { ok: false, reason: "Thiếu tên miền" };
   const provider = pickProvider();
   if (!provider) return { ok: false, reason: "Chưa cấu hình AI key (ANTHROPIC_API_KEY hoặc OPENAI_API_KEY) ở backend" };
-  const prompt = buildPrompt({ kind: kind === "appeal" ? "appeal" : "report", domain, brand, evidence, receiver, target });
+  const prompt = buildPrompt({ kind: kind === "appeal" ? "appeal" : "report", domain, brand, evidence, receiver, target, instructions, lang: lang === "en" ? "en" : "vi" });
   return provider === "anthropic" ? callAnthropic(prompt) : callOpenAI(prompt);
 }
 

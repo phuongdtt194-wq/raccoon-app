@@ -3,6 +3,171 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
 
+  /* ================= SONG NGỮ (VI/EN) ================= */
+  var LANG = "vi";
+  try { LANG = localStorage.getItem("rc_lang") || "vi"; } catch (e) {}
+  // Từ điển Việt -> Anh. Chuỗi không có trong bảng sẽ giữ nguyên tiếng Việt.
+  var EN = {
+    // nav + header
+    "Phát hiện": "Detection", "Trợ lý": "Assistant", "Tra cứu tên miền": "Domain lookup",
+    "Kiểm tra VirusTotal": "VirusTotal check", "Báo cáo URLhaus": "URLhaus report",
+    "Kiểm tra Spamhaus": "Spamhaus check", "Quản lý thương hiệu": "Brand monitoring",
+    "Xử lý": "Actions", "Xử lý hàng loạt": "Bulk processing", "Báo cáo vi phạm": "Abuse report",
+    "Kháng cáo domain": "Domain appeal", "Hệ thống": "System", "Thông báo Telegram": "Telegram alerts",
+    "Chủ thương hiệu": "Brand owner", "Đăng xuất": "Log out",
+    "Tìm trang, tác vụ, cài đặt...": "Search pages, tasks, settings...",
+    "Nguồn dữ liệu: Trực tuyến": "Data source: Live",
+    // assistant
+    "Hôm nay bạn muốn xử lý gì?": "What do you want to handle today?",
+    "Dán tên miền nghi vấn — Raccoon tra cứu nhà cung cấp, chấm điểm rủi ro và soạn sẵn đơn báo cáo tới registrar/host phù hợp để bạn rà lại rồi gửi.":
+      "Paste a suspicious domain — Raccoon looks up its providers, scores the risk and drafts a ready report to the right registrar/host for you to review and send.",
+    "Dán mẫu": "Paste sample", "Tra cứu domain": "Domain lookup", "Soạn đơn báo cáo": "Draft report", "Phân tích": "Analyze",
+    // recon
+    "Tra cứu thông tin tên miền": "Domain information lookup",
+    "Tra cứu WHOIS, DNS, MX và chấm điểm rủi ro theo thời gian thực (qua RDAP). Thông tin WHOIS đầy đủ hiển thị ngay bên dưới.":
+      "Look up WHOIS, DNS, MX and score risk in real time (via RDAP). Full WHOIS is shown below.",
+    "Tra cứu": "Look up", "DNS & định tuyến": "DNS & routing", "Tóm tắt WHOIS": "WHOIS summary",
+    "Xem bản gốc trên RDAP": "View original on RDAP", "Đánh giá nguy cơ": "Risk assessment", "Chuyển sang báo cáo": "Go to report",
+    // virustotal
+    "Đối chiếu tên miền / URL với hàng chục bộ máy antivirus và nguồn threat-intel. Kết quả dưới đây là dữ liệu mẫu — bấm “Mở trên VirusTotal” để xem báo cáo thật.":
+      "Check the domain / URL against dozens of antivirus engines and threat-intel sources. Results below are sample data — click “Open on VirusTotal” for the real report.",
+    "Kiểm tra": "Check", "Kết quả phát hiện": "Detection results", "Mở trên VirusTotal": "Open on VirusTotal",
+    "Chi tiết theo bộ máy": "Per-engine details", "Bộ máy (engine)": "Engine", "Kết quả": "Result", "Loại": "Type",
+    // urlhaus
+    "Kiểm tra & báo cáo URLhaus": "URLhaus check & report",
+    "Nội dung báo cáo (nếu độc hại)": "Report content (if malicious)", "Sao chép báo cáo": "Copy report",
+    "Mở URLhaus": "Open URLhaus", "Trạng thái": "Status",
+    // safe browsing
+    "Hành động": "Actions", "Báo trang lừa đảo (site của người khác)": "Report a phishing site (someone else's)",
+    "Xin xét duyệt lại (site của bạn bị nhầm)": "Request a review (your own site flagged)",
+    "Soạn thư kháng cáo →": "Draft appeal letter →",
+    // spamhaus
+    "Tra trên Spamhaus": "Look up on Spamhaus", "Soạn đơn gỡ niêm yết →": "Draft delisting request →",
+    // triage
+    "Điểm đe doạ": "Threat score", "Nhật ký hành vi": "Behavior log",
+    // brand monitoring
+    "Giám sát thương hiệu": "Brand monitoring",
+    "Mỗi chiến dịch theo dõi một brand với nhiều từ khoá. Hệ thống quét trang 1 kết quả tìm kiếm theo chu kỳ; nếu có domain lạ (ngoài whitelist) lọt trang 1 → báo Telegram và tự soạn sẵn đơn báo cáo.":
+      "Each campaign tracks one brand with multiple keywords. The system scans page 1 of search results on a schedule; if an unknown domain (outside your whitelist) appears on page 1 → it alerts Telegram and auto-drafts a report.",
+    "+ Thêm chiến dịch": "+ Add campaign", "Chiến dịch": "Campaigns", "Từ khoá giám sát": "Monitored keywords",
+    "Domain lạ đã phát hiện": "Unknown domains found", "Chiến dịch mới": "New campaign",
+    "Tên brand / chiến dịch": "Brand / campaign name", "Kênh báo cáo khi phát hiện": "Report channel on detection",
+    "Registrar của tên miền": "Domain registrar", "Nhà cung cấp hosting": "Hosting provider",
+    "Web cờ bạc/lừa đảo phạm pháp": "Illegal gambling/scam site", "Quốc gia tìm kiếm (SERP)": "Search country (SERP)",
+    "Từ khoá giám sát (mỗi dòng hoặc ngăn cách bằng dấu phẩy)": "Monitored keywords (one per line or comma-separated)",
+    "Từ khoá nhận diện brand (chỉ gắn cờ khi domain HOẶC tiêu đề chứa các từ này; để trống = dùng tên chiến dịch)":
+      "Brand-identifying terms (flag only when the domain OR title contains these; empty = use campaign name)",
+    "Domain nhà — các website HỢP LỆ của bạn (sẽ luôn bỏ qua)": "House domains — your LEGITIMATE sites (always ignored)",
+    "Domain loại trừ thêm (mạng xã hội, sàn TMĐT… đã tự loại sẵn Facebook/YouTube/TikTok/Zalo… — thêm ở đây nếu cần)":
+      "Extra excluded domains (social/marketplaces — Facebook/YouTube/TikTok/Zalo already auto-excluded — add more here)",
+    "Telegram Chat ID riêng (tuỳ chọn — để trống dùng mặc định)": "Custom Telegram Chat ID (optional — empty uses default)",
+    "Lưu chiến dịch": "Save campaign", "Huỷ": "Cancel",
+    // bulk
+    "Dán danh sách tên miền giả mạo → quét một lượt (rủi ro + nhà cung cấp + kênh báo cáo) → soạn toàn bộ đơn. Kênh email gửi thẳng được qua backend; kênh cổng web xếp hàng để bạn duyệt.":
+      "Paste a list of impersonating domains → scan all at once (risk + provider + report channel) → draft every letter. Email channels send directly via backend; web-portal channels are queued for your review.",
+    "Danh sách tên miền (mỗi dòng một tên)": "Domain list (one per line)", "Sao chép CSV": "Copy CSV",
+    "Tên miền": "Domain", "Rủi ro": "Risk", "Nhà cung cấp": "Provider", "Kênh báo cáo": "Report channel",
+    "Cách gửi": "Send via", "Đơn": "Letter", "Xếp hàng cổng web để duyệt": "Queue web portals for review",
+    "Gửi email tới registrar/host": "Email registrar/host",
+    // report
+    "Báo cáo vi phạm tới nhà cung cấp": "Report abuse to the provider",
+    "Soạn đơn khiếu nại abuse gửi tới registrar / hosting / CDN của tên miền giả mạo. Raccoon chuẩn bị nội dung và mở cổng chính thức — bạn kiểm tra rồi tự gửi.":
+      "Draft an abuse complaint to the registrar / hosting / CDN of the fake domain. Raccoon prepares the content and opens the official portal — you review and send.",
+    "Tên miền vi phạm": "Violating domain", "Gửi tới": "Send to", "Cloudflare Abuse": "Cloudflare Abuse",
+    "DMCA (gỡ bản quyền)": "DMCA (copyright takedown)", "Thương hiệu bị giả mạo": "Impersonated brand",
+    "Bằng chứng (link ảnh chụp, so sánh, WHOIS…)": "Evidence (screenshot links, comparison, WHOIS…)",
+    "Hướng dẫn thêm cho AI (tuỳ chọn — giọng văn, điểm cần nhấn, độ dài…)": "Extra instructions for AI (optional — tone, key points, length…)",
+    "Nội dung đơn (tự soạn, bạn chỉnh được)": "Letter content (auto-drafted, you can edit)",
+    "Sao chép đơn": "Copy letter", "Mở cổng báo cáo chính thức": "Open official report portal",
+    "Địa chỉ tiếp nhận": "Recipient", "Nơi gửi báo cáo": "Report destinations", "✨ Soạn bằng AI": "✨ Draft with AI", "✉ Gửi email trực tiếp": "✉ Send email directly",
+    "🚀 Báo cáo đồng loạt": "🚀 Blast report",
+    "🎯 Thu hồi tận gốc — khoá tên miền / gỡ nội dung (nhanh nhất, tự động qua email)":
+      "🎯 Full takedown — lock the domain / remove content (fastest, auto via email)",
+    "Không tra được abuse desk của registrar/host cho domain này.": "Could not resolve the registrar/host abuse desk for this domain.",
+    "🛡 Cảnh báo & chặn người dùng — blocklist/trình duyệt (tự động)": "🛡 Warn & block users — blocklists/browsers (automatic)",
+    "Tuỳ chọn — form có CAPTCHA/đăng nhập, không gửi tự động được (nội dung đơn đã soạn sẵn ở ô trên):":
+      "Optional — these forms have CAPTCHA/login and can't be auto-submitted (the letter above is ready to paste):",
+    "🎯 Thu hồi tận gốc": "🎯 Full takedown", "🛡 Chặn & cảnh báo": "🛡 Block & warn",
+    "tự tra WHOIS": "auto via WHOIS", "tự tra theo IP": "auto via IP",
+    "nếu site dùng Cloudflare": "if the site uses Cloudflare", "form": "web form",
+    "Bấm 🚀 Báo cáo đồng loạt để gửi tự động tới mọi kênh có thể (email + API). Kết quả từng kênh hiện bên dưới ô đơn.":
+      "Click 🚀 Blast report to auto-send to every possible channel (email + API). Per-channel results appear below the letter box.",
+    // dispute
+    "Kháng cáo domain bị gắn cờ nhầm": "Appeal a wrongly-flagged domain",
+    "Tên miền cần kháng cáo": "Domain to appeal", "Đơn vị cần kháng cáo": "Appeal to", "Loại website": "Website type",
+    "Thương mại điện tử": "E-commerce", "Thanh toán / tài chính": "Payments / finance", "Tin tức / nội dung": "News / content",
+    "Bằng chứng tính hợp pháp": "Proof of legitimacy", "Hướng dẫn thêm cho AI (tuỳ chọn)": "Extra instructions for AI (optional)",
+    "Thư giải trình": "Explanation letter", "Soạn lại": "Regenerate", "Sao chép thư": "Copy letter",
+    "Mở cổng kháng cáo": "Open appeal portal", "Lưu vào nhật ký": "Save to log", "Cổng tiếp nhận": "Portal",
+    "Nhật ký case kháng cáo": "Appeal case log", "Mã case": "Case ID", "Thời gian": "Time", "Đơn vị": "Party", "+ Case mới": "+ New case",
+    // telegram
+    "Nhận cảnh báo khi phát hiện domain mạo danh mới hoặc khi trạng thái case thay đổi.":
+      "Get alerts when a new impersonating domain is found or a case status changes.",
+    "Lưu cấu hình": "Save config", "Gửi tin nhắn test": "Send test message",
+    // login / register
+    "Raccoon — Đăng nhập": "Raccoon — Sign in", "Nhập email & mật khẩu để tiếp tục.": "Enter email & password to continue.",
+    "Email / Tài khoản": "Email / Username", "Mật khẩu": "Password", "Đăng nhập": "Sign in",
+    "Chưa có tài khoản? Đăng ký": "No account? Sign up", "Raccoon — Đăng ký": "Raccoon — Sign up",
+    "Tạo tài khoản bằng email của bạn.": "Create an account with your email.", "Tên hiển thị": "Display name",
+    "Mật khẩu (tối thiểu 6 ký tự)": "Password (at least 6 characters)", "Đăng ký & vào": "Sign up & enter",
+    "Đã có tài khoản? Đăng nhập": "Already have an account? Sign in",
+    // account modal
+    "Tài khoản": "Account", "Đóng": "Close", "Email gửi báo cáo của bạn": "Your report sender email",
+    "SMTP user (email của bạn)": "SMTP user (your email)", "SMTP pass (app password)": "SMTP pass (app password)",
+    "Tên hiển thị người gửi (From)": "Sender display name (From)", "Lưu SMTP cá nhân": "Save personal SMTP",
+    "Xoá (dùng SMTP chung)": "Clear (use shared SMTP)", "Quản lý người dùng (admin)": "User management (admin)",
+    "Thêm / cập nhật user": "Add / update user", "Lưu user": "Save user", "Quyền": "Role",
+    // toasts thường gặp
+    "Nhập tên miền trước": "Enter a domain first", "Cần backend online": "Backend must be online",
+    "Lỗi mạng khi gửi đồng loạt": "Network error during blast", "Soạn AI lỗi mạng": "AI draft network error",
+    "Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này": "Configure an AI key (Anthropic/OpenAI) on the backend to use this feature",
+    "Đã sao chép đơn báo cáo": "Report letter copied", "Đã sao chép thư kháng cáo": "Appeal letter copied",
+    "Đã sao chép": "Copied", "Nhập tài khoản và mật khẩu": "Enter username and password",
+    "Đăng nhập thất bại": "Sign-in failed", "Lỗi mạng": "Network error", "Nhập email và mật khẩu": "Enter email and password",
+    "Đăng ký thất bại": "Sign-up failed", "Cần cấu hình SMTP ở backend để gửi email": "Configure SMTP on the backend to send email",
+    "Cần host + user + pass": "Need host + user + pass", "Đã lưu SMTP cá nhân": "Personal SMTP saved",
+    "Đã xoá SMTP cá nhân (dùng SMTP chung)": "Personal SMTP cleared (using shared SMTP)",
+    "Cần backend online để tạo chiến dịch": "Backend must be online to create a campaign",
+    "Nhập tên brand/chiến dịch": "Enter a brand/campaign name", "Đã tạo chiến dịch": "Campaign created",
+    "Đã lưu thay đổi": "Changes saved", "Đã xoá": "Deleted", "Lỗi mạng khi lưu": "Network error while saving",
+    "Chưa cấu hình nguồn tìm kiếm (Google CSE / SerpAPI) ở backend": "No search source configured (Google CSE / SerpAPI) on the backend",
+    "Lỗi mạng khi quét": "Network error while scanning", "Lỗi mạng": "Network error",
+    "Đang quét...": "Scanning...", "Đang gửi...": "Sending...",
+  };
+  function t(vi) { return (LANG === "en" && EN[vi]) ? EN[vi] : vi; }
+  function applyI18n() {
+    try { document.documentElement.lang = LANG; } catch (e) {}
+    // Chỉ CACHE bản gốc khi thực sự dịch (en), và chỉ KHÔI PHỤC node từng dịch (có __vi)
+    // -> không đụng vào các node JS cập nhật động (tên user, số liệu…).
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+    var nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var cur = node.nodeValue || "";
+      var key = cur.trim();
+      if (LANG === "en") {
+        if (key && EN[key]) { node.__vi = cur; node.nodeValue = cur.replace(key, EN[key]); }
+      } else if (node.__vi !== undefined) {
+        node.nodeValue = node.__vi; node.__vi = undefined;
+      }
+    });
+    $$("[placeholder]").forEach(function (el) {
+      var cur = el.getAttribute("placeholder") || "";
+      var key = cur.trim();
+      if (LANG === "en") {
+        if (key && EN[key]) { el.__viPh = cur; el.setAttribute("placeholder", EN[key]); }
+      } else if (el.__viPh !== undefined) {
+        el.setAttribute("placeholder", el.__viPh); el.__viPh = undefined;
+      }
+    });
+    var lt = $("#lang-toggle"); if (lt) lt.textContent = LANG === "en" ? "VI" : "EN";
+  }
+  function setLang(l) {
+    LANG = l === "en" ? "en" : "vi";
+    try { localStorage.setItem("rc_lang", LANG); } catch (e) {}
+    applyI18n();
+  }
+
   /* ---------- API (same-origin) ---------- */
   var FEATURES = { vt: false, sb: false, urlhaus: false, urlscan: false, smtp: false, ai: false };
   var API_UP = false;
@@ -26,7 +191,7 @@
 
   /* ---------- toast ---------- */
   var toastEl = $("#toast"), tt;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { toastEl.classList.remove("show"); }, 2300); }
+  function toast(m) { toastEl.textContent = t(m); toastEl.classList.add("show"); clearTimeout(tt); tt = setTimeout(function () { toastEl.classList.remove("show"); }, 2300); }
   function copy(text, msg) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(text).then(function () { toast(msg || "Đã sao chép"); }).catch(function () { toast("Hãy chọn và nhấn Ctrl/Cmd+C"); });
@@ -40,6 +205,7 @@
     $$(".nav-item").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-view") === v); });
     $(".scroll").scrollTop = 0;
     if (v === "brand" && typeof loadCampaigns === "function") loadCampaigns();
+    applyI18n();
   }
   $("#nav").addEventListener("click", function (e) { var b = e.target.closest(".nav-item"); if (b) navigate(b.getAttribute("data-view")); });
 
@@ -351,14 +517,31 @@
       "\n\nBằng chứng kèm theo: " + ev +
       "\n\nThông tin liên hệ: (tên, chức danh, email, điện thoại của người đại diện)\n\nTrân trọng,\n(Người đại diện chủ thương hiệu)";
   }
+  function reportDestinationsHtml() {
+    function row(icon, name, note) {
+      return '<div class="flag"><span>' + icon + ' ' + esc(name) + '</span><span style="color:var(--muted); font-size:.72rem">' + esc(note) + '</span></div>';
+    }
+    return '<div style="font-size:.78rem; color:var(--crit); font-weight:700; margin:2px 0 6px">' + t("🎯 Thu hồi tận gốc") + '</div>' +
+      row("✉", "Registrar abuse", t("tự tra WHOIS")) +
+      row("✉", "Hosting / IP abuse", t("tự tra theo IP")) +
+      row("🌐", "Cloudflare", t("nếu site dùng Cloudflare")) +
+      '<div style="font-size:.78rem; font-weight:700; margin:12px 0 6px">' + t("🛡 Chặn & cảnh báo") + '</div>' +
+      row("🛡", "VirusTotal", "API") +
+      row("🛡", "Netcraft", "API") +
+      row("✉", "APWG", "email") +
+      row("🌐", "Google Safe Browsing", t("form")) +
+      row("🌐", "Microsoft SmartScreen", t("form")) +
+      row("🌐", "PhishTank", t("form")) +
+      '<div class="note" style="margin-top:12px; font-size:.75rem">' + t("Bấm 🚀 Báo cáo đồng loạt để gửi tự động tới mọi kênh có thể (email + API). Kết quả từng kênh hiện bên dưới ô đơn.") + '</div>';
+  }
   function renderReport() {
     var dom = ($("#rp-dom").value || "").trim() || "brand-verify.vn", target = $("#rp-target").value;
     var brand = ($("#rp-brand").value || "").trim() || "Brand Official", ev = ($("#rp-ev").value || "").trim() || "(đính kèm ảnh chụp, so sánh)";
     $("#rp-letter").value = reportLetter(dom, target, brand, ev);
     var reg = regFor(dom);
-    var t = (target === "registrar" || target === "scam") ? { name: reg.name, abuse: reg.abuse, portal: reg.portal } : TARGETS[target];
-    $("#rp-portal").href = t.portal;
-    $("#rp-info").innerHTML = '<dt>Đơn vị</dt><dd>' + t.name + '</dd><dt>Abuse</dt><dd>' + (t.abuse || "—") + '</dd><dt>Cổng</dt><dd style="color:var(--accent)">' + t.portal.replace(/^https?:\/\//, "").slice(0, 34) + '…</dd>';
+    var tg = (target === "registrar" || target === "scam") ? { name: reg.name, abuse: reg.abuse, portal: reg.portal } : TARGETS[target];
+    $("#rp-portal").href = tg.portal;
+    $("#rp-info").innerHTML = reportDestinationsHtml();
     // nút gửi email (tạo một lần)
     if (!$("#rp-sendmail")) {
       var btn = document.createElement("button");
@@ -381,6 +564,7 @@
       bb.addEventListener("click", blastReport);
       $("#rp-copy").parentNode.insertBefore(bb, $("#rp-copy"));
     }
+    applyI18n();
   }
   async function blastReport() {
     if (!API_UP) { toast("Cần backend online"); return; }
@@ -388,7 +572,7 @@
     var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim();
     var bb = $("#rp-blast"); bb.disabled = true; var old = bb.innerHTML; bb.innerHTML = "🚀 Đang gửi đồng loạt...";
     try {
-      var r = await postJSON("/api/report/blast", { domain: dom, brand: brand, evidence: ev, target: target });
+      var r = await postJSON("/api/report/blast", { domain: dom, brand: brand, evidence: ev, target: target, lang: LANG });
       renderBlastResult(r);
       var sent = (r && r.results || []).filter(function (x) { return x.ok; }).length;
       toast(sent ? ("Đã gửi tự động " + sent + " kênh ✓") : "Không gửi được kênh nào — kiểm tra cấu hình");
@@ -425,21 +609,22 @@
     box.innerHTML =
       '<div class="panel" style="background:var(--bg)"><div class="pbody">' +
       hostLine +
-      '<h4 style="font-size:.9rem; margin-bottom:8px; color:var(--crit)">🎯 Thu hồi tận gốc — khoá tên miền / gỡ nội dung (nhanh nhất, tự động qua email)</h4>' +
-      (td.map(rowOf).join("") || '<div class="note">Không tra được abuse desk của registrar/host cho domain này.</div>') +
+      '<h4 style="font-size:.9rem; margin-bottom:8px; color:var(--crit)">' + t("🎯 Thu hồi tận gốc — khoá tên miền / gỡ nội dung (nhanh nhất, tự động qua email)") + '</h4>' +
+      (td.map(rowOf).join("") || '<div class="note">' + t("Không tra được abuse desk của registrar/host cho domain này.") + '</div>') +
       (pTd.length ? ('<div style="margin-top:8px">' + pTd.map(portalOf).join("") + '</div>') : '') +
-      '<h4 style="font-size:.9rem; margin:16px 0 8px">🛡 Cảnh báo & chặn người dùng — blocklist/trình duyệt (tự động)</h4>' +
+      '<h4 style="font-size:.9rem; margin:16px 0 8px">' + t("🛡 Cảnh báo & chặn người dùng — blocklist/trình duyệt (tự động)") + '</h4>' +
       bl.map(rowOf).join("") +
-      (pBl.length ? ('<h4 style="font-size:.82rem; margin:12px 0 6px; color:var(--muted)">Tuỳ chọn — form có CAPTCHA/đăng nhập, không gửi tự động được (nội dung đơn đã soạn sẵn ở ô trên):</h4><div>' + pBl.map(portalOf).join("") + '</div>') : '') +
+      (pBl.length ? ('<h4 style="font-size:.82rem; margin:12px 0 6px; color:var(--muted)">' + t("Tuỳ chọn — form có CAPTCHA/đăng nhập, không gửi tự động được (nội dung đơn đã soạn sẵn ở ô trên):") + '</h4><div>' + pBl.map(portalOf).join("") + '</div>') : '') +
       '</div></div>';
   }
   async function aiDraftReport() {
     if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }
     var dom = ($("#rp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
     var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim();
+    var instr = ($("#rp-instr") && $("#rp-instr").value || "").trim();
     var aib = $("#rp-ai"); aib.disabled = true; var old = aib.innerHTML; aib.innerHTML = "✨ Đang soạn...";
     try {
-      var r = await postJSON("/api/letter/ai", { kind: "report", domain: dom, brand: brand, evidence: ev, target: target });
+      var r = await postJSON("/api/letter/ai", { kind: "report", domain: dom, brand: brand, evidence: ev, target: target, instructions: instr, lang: LANG });
       if (r && r.ok && r.text) { $("#rp-letter").value = r.text; toast("AI đã soạn đơn (" + (r.provider || "") + ")"); }
       else toast("Soạn AI lỗi: " + ((r && (r.reason || r.error)) || "?"));
     } catch (e) { toast("Soạn AI lỗi mạng"); }
@@ -480,9 +665,10 @@
     if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }
     var dom = ($("#dp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
     var tk = $("#dp-target").value, ev = ($("#dp-ev").value || "").trim();
+    var instr = ($("#dp-instr") && $("#dp-instr").value || "").trim();
     var aib = $("#dp-ai"); aib.disabled = true; var old = aib.innerHTML; aib.innerHTML = "✨ Đang soạn...";
     try {
-      var r = await postJSON("/api/letter/ai", { kind: "appeal", domain: dom, evidence: ev, target: tk });
+      var r = await postJSON("/api/letter/ai", { kind: "appeal", domain: dom, evidence: ev, target: tk, instructions: instr, lang: LANG });
       if (r && r.ok && r.text) { $("#dp-letter").value = r.text; toast("AI đã soạn thư (" + (r.provider || "") + ")"); }
       else toast("Soạn AI lỗi: " + ((r && (r.reason || r.error)) || "?"));
     } catch (e) { toast("Soạn AI lỗi mạng"); }
@@ -847,6 +1033,9 @@
     if (r && r.ok) { toast("Đã lưu user"); $("#nu-user").value = ""; $("#nu-name").value = ""; $("#nu-email").value = ""; $("#nu-pass").value = ""; loadUsers(); }
     else toast("Lỗi: " + ((r && (r.reason || r.error)) || "?"));
   });
+
+  if ($("#lang-toggle")) $("#lang-toggle").addEventListener("click", function () { setLang(LANG === "en" ? "vi" : "en"); });
+  applyI18n();
 
   initAuth();
 })();
