@@ -25,9 +25,54 @@ const REPORT_BODY = {
     "Tên miền " + d + " phục vụ hạ tầng lừa đảo/mạo danh thương hiệu \"" + b +
     "\" của chúng tôi. Chúng tôi đề nghị đưa tên miền vào danh sách DBL.\n\n" +
     "Đề nghị: đánh giá và niêm yết tên miền vào Domain Block List (DBL).",
+  scam: (d) =>
+    "Website tại " + d + " đang tổ chức/quảng bá CỜ BẠC TRÁI PHÉP và/hoặc có dấu hiệu " +
+    "LỪA ĐẢO chiếm đoạt tài sản, vi phạm pháp luật Việt Nam (tổ chức đánh bạc, lừa đảo) " +
+    "và vi phạm chính sách chống lạm dụng (AUP) của quý nhà cung cấp.\n\n" +
+    "Đề nghị: kiểm tra và gỡ bỏ/tạm ngừng dịch vụ đối với website/tên miền vi phạm. " +
+    "Vụ việc cũng đã/đang được trình báo tới cơ quan chức năng có thẩm quyền.",
 };
 
+// Thông báo gỡ bỏ theo DMCA (17 U.S.C. §512) — kèm các tuyên bố bắt buộc.
+function dmcaLetter({ domain, brand, evidence, receiver }) {
+  const b = brand || "(tác phẩm/website của chúng tôi)";
+  return [
+    "THÔNG BÁO GỠ BỎ THEO DMCA / DMCA TAKEDOWN NOTICE",
+    "------------------------------------------------",
+    "Kính gửi / To: " + (receiver || "DMCA Designated Agent / Copyright Agent"),
+    "Ngày / Date: " + viDate(),
+    "",
+    "1. Tác phẩm có bản quyền bị xâm phạm / Copyrighted work:",
+    "   " + b + " (nội dung/giao diện/hình ảnh gốc của chúng tôi).",
+    "",
+    "2. Nội dung vi phạm / Infringing material (URL):",
+    "   " + domain,
+    "",
+    "3. Bằng chứng / Evidence: " + (evidence || "(link bản gốc, ảnh so sánh, ngày xuất bản)"),
+    "",
+    "4. Thông tin liên hệ / Contact information of complaining party:",
+    "   Họ tên / Name: ____________________",
+    "   Tổ chức / Company: ____________________",
+    "   Địa chỉ / Address: ____________________",
+    "   Email: ____________________   Điện thoại / Phone: ____________________",
+    "",
+    "5. Tuyên bố bắt buộc / Required statements:",
+    "   - I have a good faith belief that use of the copyrighted material described",
+    "     above is not authorized by the copyright owner, its agent, or the law.",
+    "   - The information in this notification is accurate, and UNDER PENALTY OF",
+    "     PERJURY, I am the copyright owner or am authorized to act on behalf of the",
+    "     owner of an exclusive right that is allegedly infringed.",
+    "",
+    "Đề nghị / Request: gỡ bỏ hoặc vô hiệu hoá truy cập tới nội dung vi phạm nêu trên.",
+    "Please remove or disable access to the infringing material described above.",
+    "",
+    "Chữ ký điện tử / Electronic signature: /______________________/",
+    "Ngày / Date: " + viDate(),
+  ].join("\n");
+}
+
 function reportLetter({ domain, brand, evidence, receiver, target }) {
+  if (target === "dmca") return dmcaLetter({ domain, brand, evidence, receiver });
   const b = brand || "(thương hiệu của chúng tôi)";
   const bodyFn = REPORT_BODY[target] || REPORT_BODY.registrar;
   return [

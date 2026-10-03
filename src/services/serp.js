@@ -1,0 +1,62 @@
+// Lấy kết quả tìm kiếm TRANG 1 cho một từ khoá.
+// Hỗ trợ 2 nguồn hợp lệ (cắm key của bạn), KHÔNG scrape thẳng Google (vi phạm ToS):
+//   1) Google Programmable Search / Custom Search JSON API (GOOGLE_CSE_KEY + GOOGLE_CSE_CX)
+//   2) SerpAPI (SERPAPI_KEY)
+// Trả về: [{ position, title, url, domain }]  (tối đa 10 = trang 1)
+
+const config = require("../config");
+const { cleanDomain, fetchWithTimeout } = require("../util");
+
+function hostToDomain(url) {
+  try { return cleanDomain(new URL(url).hostname); } catch (e) { return ""; }
+}
+
+async function viaGoogleCse(keyword, gl, hl) {
+  const u = new URL("https://www.googleapis.com/customsearch/v1");
+  u.searchParams.set("key", config.googleCseKey);
+  u.searchParams.set("cx", config.googleCseCx);
+  u.searchParams.set("q", keyword);
+  u.searchParams.set("num", "10");
+  if (gl) u.searchParams.set("gl", gl); // quốc gia, vd "vn"
+  if (hl) u.searchParams.set("hl", hl); // ngôn ngữ, vd "vi"
+  const res = await fetchWithTimeout(u.href, { headers: { accept: "application/json" } }, 15000);
+  const data = await res.json();
+  if (!res.ok) throw new Error((data && data.error && data.error.message) || ("Google CSE HTTP " + res.status));
+  const items = data.items || [];
+  return items.map((it, i) => ({ position: i + 1, title: it.title || "", url: it.link || "", domain: hostToDomain(it.link || "") }));
+}
+
+async function viaSerpApi(keyword, gl, hl) {
+  const u = new URL("https://serpapi.com/search.json");
+  u.searchParams.set("engine", "google");
+  u.searchParams.set("q", keyword);
+  u.searchParams.set("num", "10");
+  u.searchParams.set("api_key", config.serpapiKey);
+  if (gl) u.searchParams.set("gl", gl);
+  if (hl) u.searchParams.set("hl", hl);
+  const res = await fetchWithTimeout(u.href, { headers: { accept: "application/json" } }, 20000);
+  const data = await res.json();
+  if (!res.ok) throw new Error((data && data.error) || ("SerpAPI HTTP " + res.status));
+  const items = data.organic_results || [];
+  return items.slice(0, 10).map((it) => ({ position: it.position || 0, title: it.title || "", url: it.link || "", domain: hostToDomain(it.link || "") }));
+}
+
+function provider() {
+  const p = (config.serpProvider || "").toLowerCase();
+  if (p === "google" && config.has.googleCse) return "google";
+  if (p === "serpapi" && config.serpapiKey) return "serpapi";
+  if (config.has.googleCse) return "google";
+  if (config.serpapiKey) return "serpapi";
+  return null;
+}
+
+// gl/hl mặc định hướng Việt Nam
+async function searchTop(keyword, opts) {
+  opts = opts || {};
+  const gl = opts.gl || "vn", hl = opts.hl || "vi";
+  const pv = provider();
+  if (!pv) throw new Error("Chưa cấu hình nguồn tìm kiếm (GOOGLE_CSE_KEY+GOOGLE_CSE_CX hoặc SERPAPI_KEY)");
+  return pv === "google" ? viaGoogleCse(keyword, gl, hl) : viaSerpApi(keyword, gl, hl);
+}
+
+module.exports = { searchTop, provider };

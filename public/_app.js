@@ -4,7 +4,7 @@
   var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
 
   /* ---------- API (same-origin) ---------- */
-  var FEATURES = { vt: false, sb: false, urlhaus: false, urlscan: false, smtp: false };
+  var FEATURES = { vt: false, sb: false, urlhaus: false, urlscan: false, smtp: false, ai: false };
   var API_UP = false;
   async function getJSON(path) {
     var res = await fetch(path, { headers: { accept: "application/json" } });
@@ -13,6 +13,14 @@
   }
   async function postJSON(path, body) {
     var res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+    return res.json();
+  }
+  async function putJSON(path, body) {
+    var res = await fetch(path, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(body || {}) });
+    return res.json();
+  }
+  async function delJSON(path) {
+    var res = await fetch(path, { method: "DELETE" });
     return res.json();
   }
 
@@ -31,6 +39,7 @@
     VIEWS.forEach(function (x) { var el = $("#view-" + x); if (el) el.hidden = (x !== v); });
     $$(".nav-item").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-view") === v); });
     $(".scroll").scrollTop = 0;
+    if (v === "brand" && typeof loadCampaigns === "function") loadCampaigns();
   }
   $("#nav").addEventListener("click", function (e) { var b = e.target.closest(".nav-item"); if (b) navigate(b.getAttribute("data-view")); });
 
@@ -58,7 +67,8 @@
     cloudflare: { name: "Cloudflare Abuse", abuse: "—", portal: "https://abuse.cloudflare.com/" },
     google: { name: "Google Safe Browsing", abuse: "—", portal: "https://safebrowsing.google.com/safebrowsing/report_phish/" },
     spamhaus: { name: "Spamhaus", abuse: "—", portal: "https://www.spamhaus.org/report/" },
-    host: { name: "Nhà cung cấp hosting", abuse: "abuse@host.example", portal: "https://www.abuseipdb.com/" }
+    host: { name: "Nhà cung cấp hosting", abuse: "abuse@host.example", portal: "https://www.abuseipdb.com/" },
+    dmca: { name: "DMCA Agent / Google DMCA", abuse: "—", portal: "https://support.google.com/legal/troubleshooter/1114905" }
   };
   var APPEAL_TARGETS = {
     cloudflare: { name: "Cloudflare Trust & Safety", portal: "https://abuse.cloudflare.com/" },
@@ -301,11 +311,27 @@
     host: function (d, b) { return "Website đặt tại hạ tầng của quý nhà cung cấp, tên miền " + d + ", đang giả mạo thương hiệu \"" + b + "\" của chúng tôi để thu thập thông tin đăng nhập/thanh toán của người dùng (phishing).\n\nĐề nghị: gỡ bỏ nội dung vi phạm hoặc tạm ngừng dịch vụ lưu trữ (hosting) đối với tên miền này theo chính sách AUP/abuse."; },
     cloudflare: function (d, b) { return "Tên miền " + d + " sử dụng dịch vụ Cloudflare và đang mạo danh thương hiệu \"" + b + "\" của chúng tôi để lừa đảo (phishing). Chúng tôi gửi báo cáo theo biểu mẫu Trust & Safety.\n\nĐề nghị: chuyển tiếp báo cáo tới nhà cung cấp hạ tầng phía sau (origin host) và registrar, áp dụng cảnh báo phù hợp."; },
     google: function (d, b) { return "Trang " + d + " giả mạo thương hiệu \"" + b + "\" của chúng tôi, lừa người dùng cung cấp thông tin đăng nhập/thanh toán. Chúng tôi báo cáo trang lừa đảo qua Google Safe Browsing.\n\nĐề nghị: đưa trang vào danh sách cảnh báo \"Deceptive site\" trên Chrome / Safe Browsing."; },
-    spamhaus: function (d, b) { return "Tên miền " + d + " phục vụ hạ tầng lừa đảo/mạo danh thương hiệu \"" + b + "\" của chúng tôi.\n\nĐề nghị: đánh giá và niêm yết tên miền vào Domain Block List (DBL)."; }
+    spamhaus: function (d, b) { return "Tên miền " + d + " phục vụ hạ tầng lừa đảo/mạo danh thương hiệu \"" + b + "\" của chúng tôi.\n\nĐề nghị: đánh giá và niêm yết tên miền vào Domain Block List (DBL)."; },
+    scam: function (d) { return "Website tại " + d + " đang tổ chức/quảng bá CỜ BẠC TRÁI PHÉP và/hoặc có dấu hiệu LỪA ĐẢO chiếm đoạt tài sản, vi phạm pháp luật Việt Nam (tổ chức đánh bạc, lừa đảo) và vi phạm chính sách chống lạm dụng (AUP) của quý nhà cung cấp.\n\nĐề nghị: kiểm tra và gỡ bỏ/tạm ngừng dịch vụ đối với website/tên miền vi phạm. Vụ việc cũng đã/đang được trình báo tới cơ quan chức năng có thẩm quyền."; }
   };
+  function dmcaLetter(dom, brand, ev, recv) {
+    var b = brand || "(tác phẩm/website của chúng tôi)";
+    return "THÔNG BÁO GỠ BỎ THEO DMCA / DMCA TAKEDOWN NOTICE\n" +
+      "------------------------------------------------\n" +
+      "Kính gửi / To: " + (recv || "DMCA Designated Agent / Copyright Agent") + "\n" +
+      "Ngày / Date: " + new Date().toLocaleDateString("vi-VN") +
+      "\n\n1. Tác phẩm có bản quyền bị xâm phạm / Copyrighted work:\n   " + b + " (nội dung/giao diện/hình ảnh gốc của chúng tôi)." +
+      "\n\n2. Nội dung vi phạm / Infringing material (URL):\n   " + dom +
+      "\n\n3. Bằng chứng / Evidence: " + (ev || "(link bản gốc, ảnh so sánh, ngày xuất bản)") +
+      "\n\n4. Thông tin liên hệ / Contact information:\n   Họ tên / Name: ____________________\n   Tổ chức / Company: ____________________\n   Địa chỉ / Address: ____________________\n   Email: ____________________   Điện thoại / Phone: ____________________" +
+      "\n\n5. Tuyên bố bắt buộc / Required statements:\n   - I have a good faith belief that use of the copyrighted material described\n     above is not authorized by the copyright owner, its agent, or the law.\n   - The information in this notification is accurate, and UNDER PENALTY OF\n     PERJURY, I am the copyright owner or am authorized to act on behalf of the\n     owner of an exclusive right that is allegedly infringed." +
+      "\n\nĐề nghị / Request: gỡ bỏ hoặc vô hiệu hoá truy cập tới nội dung vi phạm nêu trên.\nPlease remove or disable access to the infringing material described above." +
+      "\n\nChữ ký điện tử / Electronic signature: /______________________/\nNgày / Date: " + new Date().toLocaleDateString("vi-VN");
+  }
   function reportLetter(dom, target, brand, ev) {
     var reg = regFor(dom);
-    var recv = target === "registrar" ? (reg.name + " (" + reg.abuse + ")") : (TARGETS[target] ? TARGETS[target].name : "Bộ phận tiếp nhận vi phạm");
+    var recv = (target === "registrar" || target === "scam") ? (reg.name + " (" + reg.abuse + ")") : (TARGETS[target] ? TARGETS[target].name : "Bộ phận tiếp nhận vi phạm");
+    if (target === "dmca") return dmcaLetter(dom, brand, ev, recv);
     var bodyFn = REPORT_BODY[target] || REPORT_BODY.registrar;
     return "ĐƠN BÁO CÁO VI PHẠM / ABUSE REPORT\n------------------------------------\nKính gửi: " + recv + "\nNgày: " + new Date().toLocaleDateString("vi-VN") +
       "\n\nTên miền vi phạm: " + dom + "\nThương hiệu bị giả mạo: " + brand +
@@ -318,7 +344,7 @@
     var brand = ($("#rp-brand").value || "").trim() || "Brand Official", ev = ($("#rp-ev").value || "").trim() || "(đính kèm ảnh chụp, so sánh)";
     $("#rp-letter").value = reportLetter(dom, target, brand, ev);
     var reg = regFor(dom);
-    var t = target === "registrar" ? { name: reg.name, abuse: reg.abuse, portal: reg.portal } : TARGETS[target];
+    var t = (target === "registrar" || target === "scam") ? { name: reg.name, abuse: reg.abuse, portal: reg.portal } : TARGETS[target];
     $("#rp-portal").href = t.portal;
     $("#rp-info").innerHTML = '<dt>Đơn vị</dt><dd>' + t.name + '</dd><dt>Abuse</dt><dd>' + (t.abuse || "—") + '</dd><dt>Cổng</dt><dd style="color:var(--accent)">' + t.portal.replace(/^https?:\/\//, "").slice(0, 34) + '…</dd>';
     // nút gửi email (tạo một lần)
@@ -328,10 +354,29 @@
       btn.addEventListener("click", sendReportEmail);
       $("#rp-copy").parentNode.insertBefore(btn, $("#rp-copy").nextSibling);
     }
+    // nút soạn bằng AI (tạo một lần)
+    if (!$("#rp-ai")) {
+      var aib = document.createElement("button");
+      aib.id = "rp-ai"; aib.className = "btn"; aib.innerHTML = "✨ Soạn bằng AI";
+      aib.addEventListener("click", aiDraftReport);
+      $("#rp-copy").parentNode.insertBefore(aib, $("#rp-copy"));
+    }
+  }
+  async function aiDraftReport() {
+    if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }
+    var dom = ($("#rp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
+    var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim();
+    var aib = $("#rp-ai"); aib.disabled = true; var old = aib.innerHTML; aib.innerHTML = "✨ Đang soạn...";
+    try {
+      var r = await postJSON("/api/letter/ai", { kind: "report", domain: dom, brand: brand, evidence: ev, target: target });
+      if (r && r.ok && r.text) { $("#rp-letter").value = r.text; toast("AI đã soạn đơn (" + (r.provider || "") + ")"); }
+      else toast("Soạn AI lỗi: " + ((r && (r.reason || r.error)) || "?"));
+    } catch (e) { toast("Soạn AI lỗi mạng"); }
+    finally { aib.disabled = false; aib.innerHTML = old; }
   }
   async function sendReportEmail() {
     var target = $("#rp-target").value, reg = regFor(($("#rp-dom").value || "").trim());
-    var to = target === "registrar" ? reg.abuse : (TARGETS[target] && TARGETS[target].abuse);
+    var to = (target === "registrar" || target === "scam") ? reg.abuse : (TARGETS[target] && TARGETS[target].abuse);
     if (!to || to.indexOf("@") < 0) { toast("Kênh này phải gửi qua cổng web, không có email"); return; }
     if (!API_UP || !FEATURES.smtp) { toast("Cần cấu hình SMTP ở backend để gửi email"); return; }
     var r = await postJSON("/api/report/email", { to: to, subject: "Abuse report: " + ($("#rp-dom").value || "").trim(), body: $("#rp-letter").value });
@@ -353,6 +398,24 @@
     $("#dp-letter").value = (APPEAL[tk] || APPEAL.cloudflare).replace(/{D}/g, dom).replace(/{DATE}/g, new Date().toISOString().split("T")[0]).replace(/{EV}/g, ev);
     var t = APPEAL_TARGETS[tk]; $("#dp-portal").href = t.portal;
     $("#dp-info").innerHTML = '<dt>Đơn vị</dt><dd>' + t.name + '</dd><dt>Cổng</dt><dd style="color:var(--accent)">' + t.portal.replace(/^https?:\/\//, "") + '</dd><dt>Thời gian xử lý</dt><dd>' + (tk === "google" ? "4–24 giờ" : tk === "spamhaus" ? "1–3 ngày" : "vài ngày") + '</dd>';
+    if (!$("#dp-ai")) {
+      var aib = document.createElement("button");
+      aib.id = "dp-ai"; aib.className = "btn"; aib.innerHTML = "✨ Soạn bằng AI";
+      aib.addEventListener("click", aiDraftAppeal);
+      $("#dp-copy").parentNode.insertBefore(aib, $("#dp-copy"));
+    }
+  }
+  async function aiDraftAppeal() {
+    if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }
+    var dom = ($("#dp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
+    var tk = $("#dp-target").value, ev = ($("#dp-ev").value || "").trim();
+    var aib = $("#dp-ai"); aib.disabled = true; var old = aib.innerHTML; aib.innerHTML = "✨ Đang soạn...";
+    try {
+      var r = await postJSON("/api/letter/ai", { kind: "appeal", domain: dom, evidence: ev, target: tk });
+      if (r && r.ok && r.text) { $("#dp-letter").value = r.text; toast("AI đã soạn thư (" + (r.provider || "") + ")"); }
+      else toast("Soạn AI lỗi: " + ((r && (r.reason || r.error)) || "?"));
+    } catch (e) { toast("Soạn AI lỗi mạng"); }
+    finally { aib.disabled = false; aib.innerHTML = old; }
   }
   ["#dp-dom", "#dp-target", "#dp-ev"].forEach(function (s) { $(s).addEventListener("input", renderDispute); $(s).addEventListener("change", renderDispute); });
   $("#dp-regen").addEventListener("click", function () { renderDispute(); toast("Đã soạn lại thư"); });
@@ -437,13 +500,164 @@
     plan.scrollIntoView({ behavior: "smooth" });
     $("#ai-go").addEventListener("click", function () { $("#bt-list").value = doms.join("\n"); navigate("batch"); runBatch(); });
   });
-  $("#brand-add").addEventListener("click", function () { $("#b-camp").textContent = (+$("#b-camp").textContent + 1); toast("Đã thêm chiến dịch giám sát"); });
-  var brandRows = [
-    ["login-brand-vn.com", "Google SERP", "crit", "Đang hoạt động"], ["brand-verify.vn", "DNS scan", "crit", "Đang hoạt động"],
-    ["brand-khuyenmai.top", "Google SERP", "warn", "Theo dõi"], ["brandofficial.shop", "DNS scan", "warn", "Theo dõi"], ["my-brand-pay.net", "Ảnh báo cáo", "crit", "Đã report"]
-  ];
-  $("#brand-rows").innerHTML = brandRows.map(function (b) { return '<tr><td class="mono" style="font-weight:600">' + b[0] + '</td><td style="color:var(--muted)">' + b[1] + '</td><td><span class="badge b-' + b[2] + '">' + (b[2] === "crit" ? "Cao" : "TB") + '</span></td><td>' + b[3] + '</td><td style="text-align:right"><button class="lnk" data-d="' + b[0] + '">Báo cáo →</button></td></tr>'; }).join("");
-  $("#brand-rows").addEventListener("click", function (e) { var b = e.target.closest(".lnk"); if (!b) return; $("#rp-dom").value = b.getAttribute("data-d"); renderReport(); navigate("report"); });
+  /* ================= GIÁM SÁT THƯƠNG HIỆU (chiến dịch) ================= */
+  var campaigns = [], brandStatus = {};
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  async function loadCampaigns() {
+    if (!API_UP) { renderBrandOffline(); return; }
+    try {
+      var d = await getJSON("/api/campaigns");
+      campaigns = (d && d.campaigns) || [];
+      brandStatus = (d && d.status) || {};
+      renderBrand();
+    } catch (e) { renderBrandOffline(); }
+  }
+  function renderBrandOffline() {
+    $("#brand-status").innerHTML = "⚠ Cần backend online để quản lý chiến dịch giám sát. (Đang chạy dữ liệu mẫu)";
+    $("#brand-list").innerHTML = "";
+  }
+  function renderBrand() {
+    var s = brandStatus;
+    var bits = [];
+    bits.push("Nguồn tìm kiếm: " + (s.serp ? ("<b style='color:var(--ok)'>" + (s.serpProvider || "đã bật") + "</b>") : "<b style='color:var(--warn)'>chưa cấu hình</b>"));
+    bits.push("Telegram: " + (s.telegram ? "<b style='color:var(--ok)'>đã bật</b>" : "<b style='color:var(--warn)'>chưa cấu hình</b>"));
+    bits.push("AI soạn đơn: " + (s.ai ? "<b style='color:var(--ok)'>đã bật</b>" : "–"));
+    bits.push("Chu kỳ quét: mỗi <b>" + (s.intervalMin || 60) + "</b> phút");
+    $("#brand-status").innerHTML = bits.join(" &nbsp;·&nbsp; ");
+
+    $("#b-camp").textContent = campaigns.length;
+    var kw = 0, fd = 0;
+    campaigns.forEach(function (c) { kw += (c.keywords || []).length; fd += (c.findings || []).length; });
+    $("#b-kw").textContent = kw; $("#b-find").textContent = fd;
+
+    if (!campaigns.length) { $("#brand-list").innerHTML = '<div class="note">Chưa có chiến dịch nào. Bấm “+ Thêm chiến dịch” để bắt đầu.</div>'; return; }
+    $("#brand-list").innerHTML = campaigns.map(campaignCard).join("");
+  }
+  function campaignCard(c) {
+    var findings = (c.findings || []);
+    var head = '<div class="panel" style="background:var(--bg); margin-bottom:14px" data-cmp="' + c.id + '"><div class="pbody">' +
+      '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap">' +
+      '<div><h4 style="font-size:.95rem; margin-bottom:4px">' + esc(c.name) +
+      (c.active === false ? ' <span class="badge b-warn">Tạm tắt</span>' : ' <span class="badge b-ok">Đang theo dõi</span>') +
+      (c.useAI ? ' <span class="badge b-info">AI</span>' : '') + '</h4>' +
+      '<div style="color:var(--muted); font-size:.8rem">' + (c.keywords || []).length + ' từ khoá · ' + (c.whitelist || []).length + ' domain whitelist · ' +
+      (c.lastRun ? ("quét gần nhất: " + new Date(c.lastRun).toLocaleString("vi-VN")) : "chưa quét") + '</div></div>' +
+      '<div style="display:flex; gap:7px; flex-wrap:wrap">' +
+      '<button class="btn" data-act="run" data-id="' + c.id + '">Quét ngay</button>' +
+      '<button class="btn ghost" data-act="edit" data-id="' + c.id + '">Sửa</button>' +
+      '<button class="btn ghost" data-act="del" data-id="' + c.id + '">Xoá</button>' +
+      '</div></div>';
+    var body;
+    if (!findings.length) {
+      body = '<div class="note" style="margin-top:12px">Chưa phát hiện domain lạ nào trên trang 1. ✓</div>';
+    } else {
+      body = '<div class="tbl-wrap" style="margin-top:12px"><table><thead><tr><th>Domain lạ</th><th>Từ khoá</th><th>Vị trí</th><th>Phát hiện</th><th>Trạng thái</th><th style="text-align:right">Thao tác</th></tr></thead><tbody>' +
+        findings.map(function (f) {
+          return '<tr><td class="mono" style="font-weight:600; color:var(--crit)">' + esc(f.domain) + '</td>' +
+            '<td style="color:var(--muted)">' + esc(f.keyword) + '</td>' +
+            '<td class="tnum">#' + (f.position || "?") + '</td>' +
+            '<td style="color:var(--muted); font-size:.8rem">' + (f.firstSeen ? new Date(f.firstSeen).toLocaleDateString("vi-VN") : "—") + '</td>' +
+            '<td><span class="badge b-' + (f.status === "sent" || f.status === "done" ? "ok" : f.status === "ignored" || f.status === "no-email" ? "warn" : "crit") + '">' + (f.status === "sent" ? "Đã gửi" : f.status === "done" ? "Đã xử lý" : f.status === "ignored" ? "Bỏ qua" : f.status === "no-email" ? "Chưa có email" : "Mới") + '</span></td>' +
+            '<td style="text-align:right; white-space:nowrap">' +
+            '<button class="lnk" data-act="draft" data-id="' + c.id + '" data-key="' + encodeURIComponent(f.key) + '">Xem đơn</button> · ' +
+            '<button class="lnk" data-act="ignore" data-id="' + c.id + '" data-key="' + encodeURIComponent(f.key) + '">Bỏ qua</button>' +
+            '</td></tr>' +
+            '<tr class="draft-row" data-key="' + encodeURIComponent(f.key) + '" hidden><td colspan="6"><textarea class="inp mono" rows="10" readonly>' + esc(f.draft || "(chưa soạn được đơn)") + '</textarea>' +
+            '<div style="margin-top:8px"><button class="btn draft-copy">Sao chép đơn</button></div></td></tr>';
+        }).join("") + '</tbody></table></div>';
+    }
+    return head + body + '</div></div>';
+  }
+
+  // Form thêm/sửa
+  function openForm(c) {
+    $("#brand-form").hidden = false;
+    $("#bf-title").textContent = c ? ("Sửa: " + c.name) : "Chiến dịch mới";
+    $("#bf-id").value = c ? c.id : "";
+    $("#bf-name").value = c ? c.name : "";
+    $("#bf-target").value = c ? (c.reportTarget || "registrar") : "registrar";
+    $("#bf-keywords").value = c ? (c.keywords || []).join("\n") : "";
+    $("#bf-brandterms").value = c ? (c.brandTerms || []).join("\n") : "";
+    $("#bf-whitelist").value = c ? (c.whitelist || []).join("\n") : "";
+    $("#bf-exclude").value = c ? (c.excludeDomains || []).join("\n") : "";
+    $("#bf-telegram").value = c ? (c.telegramChatId || "") : "";
+    $("#bf-ai").checked = c ? !!c.useAI : false;
+    $("#bf-active").checked = c ? c.active !== false : true;
+    $("#brand-form").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+  function closeForm() { $("#brand-form").hidden = true; }
+  $("#brand-add").addEventListener("click", function () {
+    if (!API_UP) { toast("Cần backend online để tạo chiến dịch"); return; }
+    openForm(null);
+  });
+  $("#bf-cancel").addEventListener("click", closeForm);
+  $("#bf-save").addEventListener("click", async function () {
+    var name = ($("#bf-name").value || "").trim();
+    if (!name) { toast("Nhập tên brand/chiến dịch"); return; }
+    var payload = {
+      name: name,
+      keywords: $("#bf-keywords").value,
+      brandTerms: $("#bf-brandterms").value,
+      whitelist: $("#bf-whitelist").value,
+      excludeDomains: $("#bf-exclude").value,
+      telegramChatId: ($("#bf-telegram").value || "").trim(),
+      reportTarget: $("#bf-target").value,
+      useAI: $("#bf-ai").checked,
+      active: $("#bf-active").checked,
+    };
+    var id = $("#bf-id").value;
+    try {
+      var r = id ? await putJSON("/api/campaigns/" + id, payload) : await postJSON("/api/campaigns", payload);
+      if (r && (r.ok || r.campaign)) { toast(id ? "Đã lưu thay đổi" : "Đã tạo chiến dịch"); closeForm(); await loadCampaigns(); }
+      else toast("Lỗi: " + ((r && (r.error || r.reason)) || "?"));
+    } catch (e) { toast("Lỗi mạng khi lưu"); }
+  });
+
+  // Uỷ quyền sự kiện cho danh sách chiến dịch
+  $("#brand-list").addEventListener("click", async function (e) {
+    var btn = e.target.closest("[data-act]"); if (!btn) return;
+    var act = btn.getAttribute("data-act"), id = btn.getAttribute("data-id");
+    if (act === "draft-copy") return;
+    if (act === "edit") { var c = campaigns.find(function (x) { return x.id === id; }); if (c) openForm(c); return; }
+    if (act === "del") {
+      var c2 = campaigns.find(function (x) { return x.id === id; });
+      if (!confirm("Xoá chiến dịch “" + (c2 ? c2.name : "") + "”?")) return;
+      try { await delJSON("/api/campaigns/" + id); toast("Đã xoá"); await loadCampaigns(); } catch (er) { toast("Lỗi khi xoá"); }
+      return;
+    }
+    if (act === "run") {
+      if (!brandStatus.serp) { toast("Chưa cấu hình nguồn tìm kiếm (Google CSE / SerpAPI) ở backend"); return; }
+      btn.disabled = true; var old = btn.textContent; btn.textContent = "Đang quét...";
+      try {
+        var r = await postJSON("/api/campaigns/" + id + "/run", {});
+        if (r && r.ok) {
+          var n = (r.result && r.result.newFindings && r.result.newFindings.length) || 0;
+          var er2 = (r.result && r.result.errors && r.result.errors.length) || 0;
+          toast(n ? ("Phát hiện " + n + " domain lạ mới!") : ("Quét xong, không có domain lạ mới" + (er2 ? " (" + er2 + " từ khoá lỗi)" : "")));
+          await loadCampaigns();
+        } else toast("Quét lỗi: " + ((r && r.error) || "?"));
+      } catch (er) { toast("Lỗi mạng khi quét"); }
+      finally { btn.disabled = false; btn.textContent = old; }
+      return;
+    }
+    if (act === "draft") {
+      var card = btn.closest("[data-cmp]"); var key = btn.getAttribute("data-key");
+      var row = card.querySelector('.draft-row[data-key="' + key + '"]');
+      if (row) row.hidden = !row.hidden;
+      return;
+    }
+    if (act === "ignore") {
+      var key2 = decodeURIComponent(btn.getAttribute("data-key"));
+      try { await postJSON("/api/campaigns/" + id + "/finding", { key: key2, status: "ignored" }); await loadCampaigns(); } catch (er) {}
+      return;
+    }
+  });
+  // Nút sao chép đơn trong hàng draft
+  $("#brand-list").addEventListener("click", function (e) {
+    var cp = e.target.closest(".draft-copy"); if (!cp) return;
+    var ta = cp.closest("td").querySelector("textarea"); if (ta) copy(ta.value, "Đã sao chép đơn báo cáo");
+  });
 
   /* ---------- status badge (live vs sample) ---------- */
   var pill = $(".pill");
@@ -457,9 +671,9 @@
     try { var h = await getJSON("/api/health"); API_UP = !!(h && h.ok); FEATURES = h.features || FEATURES; } catch (e) { API_UP = false; }
     if (pill) {
       if (!API_UP) pill.innerHTML = '<span class="dot" style="background:var(--warn)"></span>Dữ liệu mẫu (API offline)';
-      else pill.innerHTML = '<span class="dot"></span>Backend online · VT:' + (FEATURES.vt ? "✓" : "–") + ' SB:' + (FEATURES.sb ? "✓" : "–") + ' US:' + (FEATURES.urlscan ? "✓" : "–") + ' SMTP:' + (FEATURES.smtp ? "✓" : "–");
+      else pill.innerHTML = '<span class="dot"></span>Backend online · VT:' + (FEATURES.vt ? "✓" : "–") + ' SB:' + (FEATURES.sb ? "✓" : "–") + ' US:' + (FEATURES.urlscan ? "✓" : "–") + ' SMTP:' + (FEATURES.smtp ? "✓" : "–") + ' AI:' + (FEATURES.ai ? "✓" : "–");
     }
-    runRecon(); runVT(); runUH(); runSB(); runSH(); runTR(); renderReport(); renderDispute(); renderCases();
+    runRecon(); runVT(); runUH(); runSB(); runSH(); runTR(); renderReport(); renderDispute(); renderCases(); loadCampaigns();
   }
   boot();
 })();

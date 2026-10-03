@@ -460,22 +460,52 @@
         <div class="phead">
           <div>
             <h2>Giám sát thương hiệu</h2>
-            <p>Theo dõi tên miền và kết quả tìm kiếm mạo danh thương hiệu của bạn. Thêm chiến dịch theo từ khoá nhãn hàng.</p>
+            <p>Mỗi chiến dịch theo dõi một brand với nhiều từ khoá. Hệ thống quét trang 1 kết quả tìm kiếm theo chu kỳ; nếu có domain lạ (ngoài whitelist) lọt trang 1 → báo Telegram và tự soạn sẵn đơn báo cáo.</p>
           </div>
           <button class="btn primary" id="brand-add">+ Thêm chiến dịch</button>
         </div>
         <div class="pbody">
+          <div id="brand-status" class="note" style="margin-bottom:16px"></div>
           <div class="grid3" style="margin-bottom:18px">
-            <div class="stat"><div class="k">Chiến dịch theo dõi</div><div class="v tnum" id="b-camp">1</div></div>
-            <div class="stat"><div class="k">Từ khoá giám sát</div><div class="v tnum">32</div></div>
-            <div class="stat"><div class="k">Domain mạo danh đang hoạt động</div><div class="v tnum" style="color:var(--crit)">14</div></div>
+            <div class="stat"><div class="k">Chiến dịch</div><div class="v tnum" id="b-camp">0</div></div>
+            <div class="stat"><div class="k">Từ khoá giám sát</div><div class="v tnum" id="b-kw">0</div></div>
+            <div class="stat"><div class="k">Domain lạ đã phát hiện</div><div class="v tnum" id="b-find" style="color:var(--crit)">0</div></div>
           </div>
-          <div class="tbl-wrap">
-            <table>
-              <thead><tr><th>Tên miền phát hiện</th><th>Nguồn</th><th>Rủi ro</th><th>Trạng thái</th><th style="text-align:right">Thao tác</th></tr></thead>
-              <tbody id="brand-rows"></tbody>
-            </table>
+
+          <!-- Form thêm/sửa chiến dịch (ẩn mặc định) -->
+          <div id="brand-form" class="panel" style="background:var(--bg); margin-bottom:18px" hidden>
+            <div class="pbody">
+              <h4 style="font-size:.9rem; margin-bottom:12px" id="bf-title">Chiến dịch mới</h4>
+              <input type="hidden" id="bf-id">
+              <div class="grid2" style="gap:14px">
+                <label class="fld"><span>Tên brand / chiến dịch</span><input class="inp" id="bf-name" placeholder="VD: NA888"></label>
+                <label class="fld"><span>Kênh báo cáo khi phát hiện</span>
+                  <select class="inp" id="bf-target">
+                    <option value="registrar">Registrar của tên miền</option>
+                    <option value="host">Nhà cung cấp hosting</option>
+                    <option value="scam">Web cờ bạc/lừa đảo phạm pháp</option>
+                    <option value="google">Google Safe Browsing</option>
+                  </select>
+                </label>
+              </div>
+              <label class="fld"><span>Từ khoá giám sát (mỗi dòng hoặc ngăn cách bằng dấu phẩy)</span><textarea class="inp mono" id="bf-keywords" rows="4" placeholder="na888&#10;na888 đăng nhập&#10;nhà cái na888"></textarea></label>
+              <label class="fld"><span>Từ khoá nhận diện brand (chỉ gắn cờ khi domain HOẶC tiêu đề chứa các từ này; để trống = dùng tên chiến dịch)</span><textarea class="inp mono" id="bf-brandterms" rows="2" placeholder="na888&#10;na 888"></textarea></label>
+              <label class="fld"><span>Domain nhà — các website HỢP LỆ của bạn (sẽ luôn bỏ qua)</span><textarea class="inp mono" id="bf-whitelist" rows="3" placeholder="na888.com&#10;na888.net"></textarea></label>
+              <label class="fld"><span>Domain loại trừ thêm (mạng xã hội, sàn TMĐT… đã tự loại sẵn Facebook/YouTube/TikTok/Zalo… — thêm ở đây nếu cần)</span><textarea class="inp mono" id="bf-exclude" rows="2" placeholder="group-fb.com&#10;diendan.com"></textarea></label>
+              <div class="grid2" style="gap:14px">
+                <label class="fld"><span>Telegram Chat ID riêng (tuỳ chọn — để trống dùng mặc định)</span><input class="inp" id="bf-telegram" placeholder="VD: 123456789"></label>
+                <label class="fld" style="justify-content:flex-end"><span style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="bf-ai" style="width:auto"> Dùng AI soạn đơn (nếu đã cấu hình key)</span></label>
+              </div>
+              <label class="fld" style="margin-top:4px"><span style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="bf-active" checked style="width:auto"> Bật giám sát tự động cho chiến dịch này</span></label>
+              <div style="display:flex; gap:9px; flex-wrap:wrap; margin-top:6px">
+                <button class="btn primary" id="bf-save">Lưu chiến dịch</button>
+                <button class="btn ghost" id="bf-cancel">Huỷ</button>
+              </div>
+            </div>
           </div>
+
+          <!-- Danh sách chiến dịch -->
+          <div id="brand-list"></div>
         </div>
       </div>
     </section>
@@ -542,6 +572,8 @@ my-brand-pay.net</textarea>
                     <option value="google">Google Safe Browsing</option>
                     <option value="spamhaus">Spamhaus</option>
                     <option value="host">Nhà cung cấp hosting</option>
+                    <option value="dmca">DMCA (gỡ bản quyền)</option>
+                    <option value="scam">Web cờ bạc/lừa đảo phạm pháp</option>
                   </select>
                 </label>
                 <label class="fld"><span>Thương hiệu bị giả mạo</span><input class="inp" id="rp-brand" value="Brand Official"></label>

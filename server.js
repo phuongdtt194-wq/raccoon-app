@@ -5,6 +5,9 @@ const rateLimit = require("express-rate-limit");
 
 const config = require("./src/config");
 const api = require("./src/routes/api");
+const store = require("./src/services/store");
+const { startScheduler } = require("./src/services/monitor");
+const { setWebhook } = require("./src/services/telegram");
 
 const app = express();
 app.disable("x-powered-by");
@@ -30,10 +33,27 @@ app.use("/api", api);
 app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
+store.load();
+
 app.listen(config.port, () => {
   console.log(`\n  Raccoon chạy tại  http://localhost:${config.port}`);
   console.log("  Tính năng đã bật:", JSON.stringify(config.has));
   if (!config.has.vt) console.log("  (chưa có VT_API_KEY — trang VirusTotal sẽ báo chưa cấu hình)");
   if (!config.has.smtp) console.log("  (chưa cấu hình SMTP — chưa gửi được email báo cáo)");
+  if (config.has.serp) {
+    const ms = startScheduler(config.monitorIntervalMin);
+    console.log("  Giám sát thương hiệu: quét mỗi " + Math.round(ms / 60000) + " phút.");
+  } else {
+    console.log("  (chưa cấu hình nguồn tìm kiếm — giám sát thương hiệu chỉ chạy khi bấm 'Quét ngay')");
+  }
+  // Đăng ký webhook Telegram để nhận lệnh "Duyệt & gửi" từ nút bấm.
+  if (config.telegramBotToken && config.publicUrl) {
+    const hook = config.publicUrl + "/api/telegram/webhook";
+    setWebhook(hook, config.telegramWebhookSecret).then((r) => {
+      console.log(r && r.ok ? ("  Telegram webhook đã đăng ký: " + hook) : ("  Telegram webhook lỗi: " + (r && r.reason)));
+    }).catch(() => {});
+  } else if (config.telegramBotToken) {
+    console.log("  (đặt PUBLIC_URL để bật nút Duyệt&gửi trên Telegram)");
+  }
   console.log("");
 });

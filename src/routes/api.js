@@ -13,6 +13,10 @@ const { triageUrl } = require("../services/urlscan");
 const { sendAbuseEmail, verify: verifySmtp } = require("../services/mailer");
 const { riskScore, suspiciousName } = require("../services/score");
 const { reportLetter, appealLetter } = require("../services/letters");
+const { aiDraft } = require("../services/ai");
+const store = require("../services/store");
+const { runCampaign, handleCallback } = require("../services/monitor");
+const { provider: serpProvider } = require("../services/serp");
 const { lookupRegistrar, PORTALS } = require("../registrars");
 
 // Trạng thái cấu hình — frontend dùng để biết tính năng nào đã bật
@@ -105,6 +109,14 @@ router.post("/letter/appeal", (req, res) => {
   const { domain, target, evidence } = req.body || {};
   res.json({ text: appealLetter({ domain: cleanDomain(domain), target, evidence }) });
 });
+// ---- Soạn đơn bằng AI (tuỳ chọn; mỗi lần một bản khác nhau) ----
+router.post("/letter/ai", async (req, res) => {
+  const { kind, domain, brand, evidence, receiver, target } = req.body || {};
+  const d = cleanDomain(domain);
+  if (!isValidDomain(d)) return badDomain(res);
+  const r = await aiDraft({ kind, domain: d, brand, evidence, receiver, target });
+  res.status(r.ok ? 200 : 400).json(r);
+});
 
 // ---- Gửi email báo cáo abuse (kênh trực tiếp hợp lệ) ----
 router.post("/report/email", async (req, res) => {
@@ -144,6 +156,100 @@ router.post("/batch", async (req, res) => {
     }
   }
   res.json({ count: rows.length, rows, portals: PORTALS });
+});
+
+// ================= GIÁM SÁT THƯƠNG HIỆU (chiến dịch) =================
+function toList(v) {
+  if (Array.isArray(v)) return v.map((s) => String(s).trim()).filter(Boolean);
+  if (typeof v === "string") return v.split(/[\n,]+/).map((s) => s.trim()).filter(Boolean);
+  return [];
+}
+
+router.get("/campaigns", (req, res) => {
+  res.json({
+    campaigns: store.getCampaigns(),
+    status: {
+      serp: config.has.serp, serpProvider: serpProvider(),
+      telegram: config.has.telegram, ai: config.has.ai,
+      intervalMin: config.monitorIntervalMin,
+    },
+  });
+});
+
+router.post("/campaigns", (req, res) => {
+  const b = req.body || {};
+  const name = (b.name || "").trim();
+  if (!name) return res.status(400).json({ error: "Thiếu tên chiến dịch/brand" });
+  const c = store.addCampaign({
+    name,
+    keywords: toList(b.keywords),
+    brandTerms: toList(b.brandTerms),
+    whitelist: toList(b.whitelist).map(cleanDomain).filter(Boolean),
+    excludeDomains: toList(b.excludeDomains).map(cleanDomain).filter(Boolean),
+    telegramChatId: (b.telegramChatId || "").trim(),
+    reportTarget: b.reportTarget || "registrar",
+    useAI: !!b.useAI,
+    active: b.active !== false,
+  });
+  res.json({ ok: true, campaign: c });
+});
+
+router.put("/campaigns/:id", (req, res) => {
+  const b = req.body || {};
+  const patch = {};
+  if (b.name !== undefined) patch.name = String(b.name).trim();
+  if (b.keywords !== undefined) patch.keywords = toList(b.keywords);
+  if (b.brandTerms !== undefined) patch.brandTerms = toList(b.brandTerms);
+  if (b.whitelist !== undefined) patch.whitelist = toList(b.whitelist).map(cleanDomain).filter(Boolean);
+  if (b.excludeDomains !== undefined) patch.excludeDomains = toList(b.excludeDomains).map(cleanDomain).filter(Boolean);
+  if (b.telegramChatId !== undefined) patch.telegramChatId = String(b.telegramChatId).trim();
+  if (b.reportTarget !== undefined) patch.reportTarget = b.reportTarget;
+  if (b.useAI !== undefined) patch.useAI = !!b.useAI;
+  if (b.active !== undefined) patch.active = !!b.active;
+  const c = store.updateCampaign(req.params.id, patch);
+  if (!c) return res.status(404).json({ error: "Không tìm thấy chiến dịch" });
+  res.json({ ok: true, campaign: c });
+});
+
+router.delete("/campaigns/:id", (req, res) => {
+  const ok = store.removeCampaign(req.params.id);
+  res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: "Không tìm thấy chiến dịch" });
+});
+
+// Quét ngay một chiến dịch
+router.post("/campaigns/:id/run", async (req, res) => {
+  const c = store.getCampaign(req.params.id);
+  if (!c) return res.status(404).json({ error: "Không tìm thấy chiến dịch" });
+  if (!serpProvider()) return res.status(400).json({ error: "Chưa cấu hình nguồn tìm kiếm (Google CSE hoặc SerpAPI)" });
+  try {
+    const r = await runCampaign(c);
+    res.json({ ok: true, result: r, campaign: c });
+  } catch (e) {
+    res.status(500).json({ error: String(e && e.message || e) });
+  }
+});
+
+// Bỏ qua / đổi trạng thái một phát hiện
+router.post("/campaigns/:id/finding", (req, res) => {
+  const c = store.getCampaign(req.params.id);
+  if (!c) return res.status(404).json({ error: "Không tìm thấy chiến dịch" });
+  const { key, status, remove } = req.body || {};
+  const idx = c.findings.findIndex((f) => f.key === key);
+  if (idx < 0) return res.status(404).json({ error: "Không tìm thấy mục phát hiện" });
+  if (remove) c.findings.splice(idx, 1);
+  else if (status) c.findings[idx].status = status;
+  store.save();
+  res.json({ ok: true, campaign: c });
+});
+
+// Webhook Telegram nhận lệnh bấm nút (Duyệt & gửi). Xác thực bằng secret token.
+router.post("/telegram/webhook", async (req, res) => {
+  if (config.telegramWebhookSecret) {
+    const got = req.get("x-telegram-bot-api-secret-token");
+    if (got !== config.telegramWebhookSecret) return res.status(401).json({ ok: false });
+  }
+  res.json({ ok: true }); // trả lời nhanh để Telegram không gửi lại
+  try { await handleCallback(req.body || {}); } catch (e) { console.error("telegram webhook:", e.message); }
 });
 
 module.exports = router;

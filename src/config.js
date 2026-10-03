@@ -6,6 +6,25 @@ const config = {
   sbKey: process.env.SAFEBROWSING_API_KEY || "",
   urlhausKey: process.env.URLHAUS_AUTH_KEY || "",
   urlscanKey: process.env.URLSCAN_API_KEY || "",
+  // --- AI soạn đơn (tuỳ chọn) ---
+  aiProvider: (process.env.AI_PROVIDER || "").toLowerCase(), // "anthropic" | "openai" | "" (tự chọn theo key có sẵn)
+  anthropicKey: process.env.ANTHROPIC_API_KEY || "",
+  openaiKey: process.env.OPENAI_API_KEY || "",
+  aiModel: process.env.AI_MODEL || "", // để trống = dùng model mặc định rẻ (haiku / gpt-4o-mini)
+  // --- Giám sát thương hiệu: nguồn tìm kiếm SERP ---
+  serpProvider: (process.env.SERP_PROVIDER || "").toLowerCase(), // "google" | "serpapi" | ""
+  googleCseKey: process.env.GOOGLE_CSE_KEY || "",
+  googleCseCx: process.env.GOOGLE_CSE_CX || "",
+  serpapiKey: process.env.SERPAPI_KEY || "",
+  // --- Telegram bot báo động ---
+  telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || "",
+  telegramChatId: process.env.TELEGRAM_CHAT_ID || "",
+  // URL công khai của app (để đăng ký webhook Telegram), vd https://xxx.ondigitalocean.app
+  publicUrl: (process.env.PUBLIC_URL || "").replace(/\/+$/, ""),
+  // Chuỗi bí mật để xác thực webhook đến từ Telegram (tự đặt một chuỗi ngẫu nhiên)
+  telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  // --- Chu kỳ quét (phút) ---
+  monitorIntervalMin: parseInt(process.env.MONITOR_INTERVAL_MIN || "60", 10),
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: parseInt(process.env.SMTP_PORT || "465", 10),
@@ -26,6 +45,10 @@ config.has = {
   urlhaus: !!config.urlhausKey,
   urlscan: !!config.urlscanKey,
   smtp: !!(config.smtp.host && config.smtp.user && config.smtp.pass),
+  ai: !!(config.anthropicKey || config.openaiKey),
+  googleCse: !!(config.googleCseKey && config.googleCseCx),
+  serp: !!((config.googleCseKey && config.googleCseCx) || config.serpapiKey),
+  telegram: !!(config.telegramBotToken && config.telegramChatId),
 };
 
 module.exports = config;
