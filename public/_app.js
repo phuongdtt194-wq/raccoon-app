@@ -117,6 +117,48 @@
     "Tên hiển thị người gửi (From)": "Sender display name (From)", "Lưu SMTP cá nhân": "Save personal SMTP",
     "Xoá (dùng SMTP chung)": "Clear (use shared SMTP)", "Quản lý người dùng (admin)": "User management (admin)",
     "Thêm / cập nhật user": "Add / update user", "Lưu user": "Save user", "Quyền": "Role",
+    "Tên": "Name", "Thao tác": "Action", "Xoá": "Delete",
+    // mô tả trang phụ
+    "Đối chiếu URL với cơ sở dữ liệu phát tán mã độc của abuse.ch (URLhaus). Nếu là URL độc hại, soạn báo cáo để bạn gửi thủ công.":
+      "Check the URL against abuse.ch's malware-distribution database (URLhaus). If it's malicious, draft a report for you to submit manually.",
+    "Hướng dẫn gửi URLhaus": "URLhaus submit guide",
+    "Kiểm tra URL có đang bị gắn “Deceptive site ahead” trên Chrome không, và mở đúng cổng để báo lừa đảo hoặc xin xét duyệt lại.":
+      "Check whether the URL shows “Deceptive site ahead” in Chrome, and open the right portal to report phishing or request a review.",
+    "Tra tên miền / IP trong các danh sách DBL, SBL, ZEN của Spamhaus. Nếu bị liệt kê nhầm, chuyển sang kháng cáo để xin gỡ.":
+      "Look up the domain / IP in Spamhaus DBL, SBL, ZEN lists. If wrongly listed, switch to appeal to request removal.",
+    "Gửi URL vào sandbox để quan sát hành vi (chuyển hướng, form thu thập thông tin, tải mã độc) trước khi kết luận và báo cáo.":
+      "Send the URL to a sandbox to observe its behavior (redirects, data-collection forms, malware downloads) before concluding and reporting.",
+    "Khi bạn gửi đơn báo cáo, hệ thống dùng email này. Điền SMTP riêng để gửi bằng chính hòm thư của bạn (không bắt buộc — để trống thì dùng SMTP chung, email bạn được đặt ở Reply-To).":
+      "When you send a report, the system uses this email. Enter your own SMTP to send from your own mailbox (optional — leave empty to use the shared SMTP, with your email set as Reply-To).",
+    // ghi chú (có <b> -> dịch theo mảnh)
+    "Raccoon chỉ": "Raccoon only", "soạn sẵn": "prepares",
+    "nội dung. Bạn rà lại và tự gửi qua cổng chính thức để đơn hợp lệ — không gửi tự động bằng bot, không giải captcha hộ.":
+      "the content. You review and send it yourself via the official portal so the report is valid — no bot auto-submit, no CAPTCHA solving.",
+    "Gỡ cờ đỏ / blocklist cho": "Remove the red flag / blocklist for", "tên miền của chính bạn": "your own domain",
+    "bị đánh dấu nhầm bởi Cloudflare, Google Safe Browsing, Spamhaus, URLhaus hoặc registrar. Soạn thư giải trình để bạn gửi.":
+      "wrongly flagged by Cloudflare, Google Safe Browsing, Spamhaus, URLhaus or the registrar. Draft an explanation letter to send.",
+    "Chỉ dùng cho": "Only for", "tên miền bạn sở hữu": "domains you own",
+    "bị gắn cờ nhầm. Hãy quét sạch mã độc trước khi kháng cáo — giải trình đúng sự thật mới được gỡ cờ.":
+      "that were wrongly flagged. Clean any malware before appealing — truthful explanations get the flag removed.",
+    "Token lưu tại trình duyệt của bạn. Việc gửi tin Telegram thật cần một backend nhỏ gọi Bot API (artifact không gọi ra ngoài được).":
+      "The token is stored in your browser. Sending real Telegram messages needs a small backend calling the Bot API.",
+    "Lưu ý: user thêm ở đây lưu tạm trên server; khi deploy lại sẽ mất. User cố định nên khai báo trong biến môi trường":
+      "Note: users added here are stored temporarily on the server and lost on redeploy. Put permanent users in the environment variable",
+    // thẻ chiến dịch (campaign card) + bảng
+    "Đang theo dõi": "Monitoring", "Tạm tắt": "Paused", "Quét ngay": "Scan now", "Sửa": "Edit",
+    "Xem đơn": "View letter", "Bỏ qua": "Ignore", "Sao chép đơn": "Copy letter",
+    "Domain lạ": "Unknown domain", "Từ khoá": "Keyword", "Vị trí": "Position", "Phát hiện": "Found", "Trạng thái": "Status",
+    "Đã gửi": "Sent", "Đã xử lý": "Done", "Chưa có email": "No email", "Mới": "New",
+    "Chưa phát hiện domain lạ nào trên trang 1. ✓": "No unknown domains on page 1 yet. ✓",
+    "Chưa có chiến dịch nào. Bấm “+ Thêm chiến dịch” để bắt đầu.": "No campaigns yet. Click “+ Add campaign” to start.",
+    "✓ đã gửi": "✓ sent", "— bỏ qua": "— skipped", "✕ lỗi": "✕ error",
+    "Hãy chọn và nhấn Ctrl/Cmd+C": "Select the text and press Ctrl/Cmd+C",
+    // bảng xử lý hàng loạt / user
+    "Tài khoản": "Account",
+    // quốc gia SERP
+    "Việt Nam": "Vietnam", "Hoa Kỳ (US)": "United States", "Thái Lan": "Thailand", "Campuchia": "Cambodia",
+    "Lào": "Laos", "Nhật Bản": "Japan", "Hàn Quốc": "South Korea", "Đài Loan": "Taiwan", "Trung Quốc": "China",
+    "Ấn Độ": "India", "Úc": "Australia", "Anh (UK)": "United Kingdom", "Đức": "Germany", "Pháp": "France", "Nga": "Russia",
     // toasts thường gặp
     "Nhập tên miền trước": "Enter a domain first", "Cần backend online": "Backend must be online",
     "Lỗi mạng khi gửi đồng loạt": "Network error during blast", "Soạn AI lỗi mạng": "AI draft network error",
@@ -160,7 +202,9 @@
         el.setAttribute("placeholder", el.__viPh); el.__viPh = undefined;
       }
     });
-    var lt = $("#lang-toggle"); if (lt) lt.textContent = LANG === "en" ? "VI" : "EN";
+    var label = LANG === "en" ? "VI" : "EN";
+    var lt = $("#lang-toggle"); if (lt) lt.textContent = label;
+    var ll = $("#login-lang"); if (ll) ll.textContent = label;
   }
   function setLang(l) {
     LANG = l === "en" ? "en" : "vi";
@@ -588,8 +632,8 @@
     }
     if (!r || !r.results) { box.innerHTML = ""; return; }
     function rowOf(x) {
-      var st = x.ok ? '<span class="badge b-ok">✓ đã gửi</span>'
-        : (x.skipped ? '<span class="badge b-warn">— bỏ qua</span>' : '<span class="badge b-crit">✕ lỗi</span>');
+      var st = x.ok ? '<span class="badge b-ok">' + t("✓ đã gửi") + '</span>'
+        : (x.skipped ? '<span class="badge b-warn">' + t("— bỏ qua") + '</span>' : '<span class="badge b-crit">' + t("✕ lỗi") + '</span>');
       var icon = x.channel === "api" ? "🛡 " : "✉ ";
       var note = (x.reason || x.detail) ? ' <span style="color:var(--muted); font-size:.75rem">' + esc(x.reason || x.detail) + '</span>' : '';
       return '<div class="flag"><span>' + icon + esc(x.platform) + '</span><span>' + st + note + '</span></div>';
@@ -788,8 +832,9 @@
     campaigns.forEach(function (c) { kw += (c.keywords || []).length; fd += (c.findings || []).length; });
     $("#b-kw").textContent = kw; $("#b-find").textContent = fd;
 
-    if (!campaigns.length) { $("#brand-list").innerHTML = '<div class="note">Chưa có chiến dịch nào. Bấm “+ Thêm chiến dịch” để bắt đầu.</div>'; return; }
+    if (!campaigns.length) { $("#brand-list").innerHTML = '<div class="note">' + t("Chưa có chiến dịch nào. Bấm “+ Thêm chiến dịch” để bắt đầu.") + '</div>'; applyI18n(); return; }
     $("#brand-list").innerHTML = campaigns.map(campaignCard).join("");
+    applyI18n();
   }
   function campaignCard(c) {
     var findings = (c.findings || []);
@@ -1019,6 +1064,7 @@
         return '<tr><td class="mono">' + esc(u.username) + '</td><td>' + esc(u.name || "") + '</td><td style="color:var(--muted)">' + esc(u.email || "") + '</td><td>' + esc(u.role) + '</td>' +
           '<td style="text-align:right"><button class="lnk" data-del="' + esc(u.username) + '">Xoá</button></td></tr>';
       }).join("");
+      applyI18n();
     } catch (e) {}
   }
   if ($("#users-rows")) $("#users-rows").addEventListener("click", async function (e) {
@@ -1035,6 +1081,7 @@
   });
 
   if ($("#lang-toggle")) $("#lang-toggle").addEventListener("click", function () { setLang(LANG === "en" ? "vi" : "en"); });
+  if ($("#login-lang")) $("#login-lang").addEventListener("click", function () { setLang(LANG === "en" ? "vi" : "en"); });
   applyI18n();
 
   initAuth();
