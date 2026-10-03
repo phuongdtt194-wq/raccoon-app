@@ -33,41 +33,43 @@ const REPORT_BODY = {
     "Vụ việc cũng đã/đang được trình báo tới cơ quan chức năng có thẩm quyền.",
 };
 
-// Thông báo gỡ bỏ theo DMCA (17 U.S.C. §512) — kèm các tuyên bố bắt buộc.
-function dmcaLetter({ domain, brand, evidence, receiver }) {
+// Soạn nội dung theo FORM "Remove content from Google — DMCA (Search)":
+// https://reportcontent.google.com/forms/dmca_search  (copy từng mục dán vào ô tương ứng)
+function dmcaLetter({ domain, brand, evidence }) {
   const b = brand || "(tác phẩm/website của chúng tôi)";
+  const url = /^https?:\/\//i.test(domain) ? domain : ("https://" + domain);
   return [
-    "THÔNG BÁO GỠ BỎ THEO DMCA / DMCA TAKEDOWN NOTICE",
+    "GỠ NỘI DUNG KHỎI GOOGLE SEARCH — DMCA",
+    "Form: https://reportcontent.google.com/forms/dmca_search",
+    "(Copy từng mục bên dưới dán vào ô tương ứng trên form)",
     "------------------------------------------------",
-    "Kính gửi / To: " + (receiver || "DMCA Designated Agent / Copyright Agent"),
-    "Ngày / Date: " + viDate(),
     "",
-    "1. Tác phẩm có bản quyền bị xâm phạm / Copyrighted work:",
-    "   " + b + " (nội dung/giao diện/hình ảnh gốc của chúng tôi).",
+    "1) THÔNG TIN LIÊN HỆ / Contact information",
+    "   First name (Tên): ____________________",
+    "   Last name (Họ): ____________________",
+    "   Company (Công ty, nếu có): ____________________",
+    "   Email: ____________________",
+    "   Country/Region: Vietnam",
     "",
-    "2. Nội dung vi phạm / Infringing material (URL):",
-    "   " + domain,
+    "2) MÔ TẢ TÁC PHẨM CÓ BẢN QUYỀN / Describe the copyrighted work",
+    "   " + b + " — nội dung/giao diện/hình ảnh/bài viết gốc do chúng tôi sở hữu và chưa cho phép bên thứ ba sử dụng.",
     "",
-    "3. Bằng chứng / Evidence: " + (evidence || "(link bản gốc, ảnh so sánh, ngày xuất bản)"),
+    "3) URL BẢN GỐC HỢP PHÁP / Authorized example (URL)",
+    "   ____________________ (dán link trang gốc hợp pháp của bạn)",
     "",
-    "4. Thông tin liên hệ / Contact information of complaining party:",
-    "   Họ tên / Name: ____________________",
-    "   Tổ chức / Company: ____________________",
-    "   Địa chỉ / Address: ____________________",
-    "   Email: ____________________   Điện thoại / Phone: ____________________",
+    "4) URL VI PHẠM CẦN GỠ / Location of infringing material",
+    "   " + url,
     "",
-    "5. Tuyên bố bắt buộc / Required statements:",
-    "   - I have a good faith belief that use of the copyrighted material described",
-    "     above is not authorized by the copyright owner, its agent, or the law.",
-    "   - The information in this notification is accurate, and UNDER PENALTY OF",
-    "     PERJURY, I am the copyright owner or am authorized to act on behalf of the",
-    "     owner of an exclusive right that is allegedly infringed.",
+    "5) GHI CHÚ / BẰNG CHỨNG (nếu form có ô mô tả thêm):",
+    "   " + (evidence || "(ảnh so sánh trang gốc và trang vi phạm, ngày xuất bản bản gốc)"),
     "",
-    "Đề nghị / Request: gỡ bỏ hoặc vô hiệu hoá truy cập tới nội dung vi phạm nêu trên.",
-    "Please remove or disable access to the infringing material described above.",
+    "6) TUYÊN BỐ BẮT BUỘC — tích vào các ô trên form / Required sworn statements:",
+    "   [ ] I have a good faith belief that the use of the copyrighted material is not authorized by the copyright owner, its agent, or the law.",
+    "   [ ] The information in this notification is accurate.",
+    "   [ ] UNDER PENALTY OF PERJURY, I am the copyright owner or authorized to act on behalf of the owner.",
     "",
-    "Chữ ký điện tử / Electronic signature: /______________________/",
-    "Ngày / Date: " + viDate(),
+    "7) CHỮ KÝ / Signature (gõ họ tên đầy đủ): ____________________",
+    "   Ngày / Date: " + viDate(),
   ].join("\n");
 }
 

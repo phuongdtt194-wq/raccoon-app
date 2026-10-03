@@ -68,7 +68,7 @@
     google: { name: "Google Safe Browsing", abuse: "—", portal: "https://safebrowsing.google.com/safebrowsing/report_phish/" },
     spamhaus: { name: "Spamhaus", abuse: "—", portal: "https://www.spamhaus.org/report/" },
     host: { name: "Nhà cung cấp hosting", abuse: "abuse@host.example", portal: "https://www.abuseipdb.com/" },
-    dmca: { name: "DMCA Agent / Google DMCA", abuse: "—", portal: "https://support.google.com/legal/troubleshooter/1114905" }
+    dmca: { name: "DMCA Agent / Google DMCA", abuse: "—", portal: "https://reportcontent.google.com/forms/dmca_search?authuser=0" }
   };
   var APPEAL_TARGETS = {
     cloudflare: { name: "Cloudflare Trust & Safety", portal: "https://abuse.cloudflare.com/" },
@@ -316,17 +316,29 @@
   };
   function dmcaLetter(dom, brand, ev, recv) {
     var b = brand || "(tác phẩm/website của chúng tôi)";
-    return "THÔNG BÁO GỠ BỎ THEO DMCA / DMCA TAKEDOWN NOTICE\n" +
+    var url = /^https?:\/\//i.test(dom) ? dom : ("https://" + dom);
+    return "GỠ NỘI DUNG KHỎI GOOGLE SEARCH — DMCA\n" +
+      "Form: https://reportcontent.google.com/forms/dmca_search\n" +
+      "(Copy từng mục bên dưới dán vào ô tương ứng trên form)\n" +
       "------------------------------------------------\n" +
-      "Kính gửi / To: " + (recv || "DMCA Designated Agent / Copyright Agent") + "\n" +
-      "Ngày / Date: " + new Date().toLocaleDateString("vi-VN") +
-      "\n\n1. Tác phẩm có bản quyền bị xâm phạm / Copyrighted work:\n   " + b + " (nội dung/giao diện/hình ảnh gốc của chúng tôi)." +
-      "\n\n2. Nội dung vi phạm / Infringing material (URL):\n   " + dom +
-      "\n\n3. Bằng chứng / Evidence: " + (ev || "(link bản gốc, ảnh so sánh, ngày xuất bản)") +
-      "\n\n4. Thông tin liên hệ / Contact information:\n   Họ tên / Name: ____________________\n   Tổ chức / Company: ____________________\n   Địa chỉ / Address: ____________________\n   Email: ____________________   Điện thoại / Phone: ____________________" +
-      "\n\n5. Tuyên bố bắt buộc / Required statements:\n   - I have a good faith belief that use of the copyrighted material described\n     above is not authorized by the copyright owner, its agent, or the law.\n   - The information in this notification is accurate, and UNDER PENALTY OF\n     PERJURY, I am the copyright owner or am authorized to act on behalf of the\n     owner of an exclusive right that is allegedly infringed." +
-      "\n\nĐề nghị / Request: gỡ bỏ hoặc vô hiệu hoá truy cập tới nội dung vi phạm nêu trên.\nPlease remove or disable access to the infringing material described above." +
-      "\n\nChữ ký điện tử / Electronic signature: /______________________/\nNgày / Date: " + new Date().toLocaleDateString("vi-VN");
+      "\n1) THÔNG TIN LIÊN HỆ / Contact information\n" +
+      "   First name (Tên): ____________________\n" +
+      "   Last name (Họ): ____________________\n" +
+      "   Company (Công ty, nếu có): ____________________\n" +
+      "   Email: ____________________\n" +
+      "   Country/Region: Vietnam\n" +
+      "\n2) MÔ TẢ TÁC PHẨM CÓ BẢN QUYỀN / Describe the copyrighted work\n   " +
+      b + " — nội dung/giao diện/hình ảnh/bài viết gốc do chúng tôi sở hữu và chưa cho phép bên thứ ba sử dụng.\n" +
+      "\n3) URL BẢN GỐC HỢP PHÁP / Authorized example (URL)\n   " +
+      "____________________ (dán link trang gốc hợp pháp của bạn)\n" +
+      "\n4) URL VI PHẠM CẦN GỠ / Location of infringing material\n   " + url + "\n" +
+      "\n5) GHI CHÚ / BẰNG CHỨNG (nếu form có ô mô tả thêm):\n   " + (ev || "(ảnh so sánh trang gốc và trang vi phạm, ngày xuất bản bản gốc)") + "\n" +
+      "\n6) TUYÊN BỐ BẮT BUỘC — tích vào các ô trên form / Required sworn statements (check the boxes):\n" +
+      "   ☐ I have a good faith belief that the use of the copyrighted material is not authorized by the copyright owner, its agent, or the law.\n" +
+      "   ☐ The information in this notification is accurate.\n" +
+      "   ☐ UNDER PENALTY OF PERJURY, I am the copyright owner or authorized to act on behalf of the owner.\n" +
+      "\n7) CHỮ KÝ / Signature (gõ họ tên đầy đủ): ____________________\n" +
+      "   Ngày / Date: " + new Date().toLocaleDateString("vi-VN");
   }
   function reportLetter(dom, target, brand, ev) {
     var reg = regFor(dom);
@@ -694,7 +706,8 @@
   async function initAuth() {
     var me = null;
     try { me = await getJSON("/api/auth/me"); } catch (e) {}
-    if (me && me.enabled && !me.user) { show("#login-overlay", true); return; } // cần đăng nhập
+    // Chưa đăng nhập: /auth/me trả 401 {needLogin:true} HOẶC {enabled:true,user:null}
+    if (me && (me.needLogin || (me.enabled && !me.user))) { show("#login-overlay", true); return; }
     CURRENT_USER = me && me.user ? me.user : null;
     if (CURRENT_USER) {
       show("#user-chip", true);
