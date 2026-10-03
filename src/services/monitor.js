@@ -114,7 +114,7 @@ async function runCampaign(campaign) {
   const excludeExtra = normList(campaign.excludeDomains);
   const terms = brandTermsFor(campaign);
   const country = (campaign.country || "vn").toLowerCase();
-  const searchOpts = { gl: country, hl: langFor(country) };
+  const searchOpts = { gl: country, hl: langFor(country), city: campaign.city || "", device: "mobile" };
   const keywords = (campaign.keywords || []).map((k) => String(k).trim()).filter(Boolean);
 
   for (const keyword of keywords) {

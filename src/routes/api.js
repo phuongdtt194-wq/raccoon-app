@@ -249,6 +249,7 @@ router.post("/campaigns", (req, res) => {
     whitelist: toList(b.whitelist).map(cleanDomain).filter(Boolean),
     excludeDomains: toList(b.excludeDomains).map(cleanDomain).filter(Boolean),
     country: (b.country || "vn").trim().toLowerCase(),
+    city: (b.city || "").trim(),
     brandMatchOnly: !!b.brandMatchOnly,
     telegramChatId: (b.telegramChatId || "").trim(),
     reportTarget: b.reportTarget || "registrar",
@@ -267,6 +268,7 @@ router.put("/campaigns/:id", (req, res) => {
   if (b.whitelist !== undefined) patch.whitelist = toList(b.whitelist).map(cleanDomain).filter(Boolean);
   if (b.excludeDomains !== undefined) patch.excludeDomains = toList(b.excludeDomains).map(cleanDomain).filter(Boolean);
   if (b.country !== undefined) patch.country = String(b.country).trim().toLowerCase();
+  if (b.city !== undefined) patch.city = String(b.city).trim();
   if (b.brandMatchOnly !== undefined) patch.brandMatchOnly = !!b.brandMatchOnly;
   if (b.telegramChatId !== undefined) patch.telegramChatId = String(b.telegramChatId).trim();
   if (b.reportTarget !== undefined) patch.reportTarget = b.reportTarget;

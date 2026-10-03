@@ -41,23 +41,49 @@ async function viaGoogleCse(keyword, gl, hl) {
   return items.map((it, i) => ({ position: i + 1, title: it.title || "", url: it.link || "", domain: hostToDomain(it.link || "") }));
 }
 
-async function viaSerpApi(keyword, gl, hl) {
+async function serpApiFetch(keyword, gl, hl, location, device) {
   const u = new URL("https://serpapi.com/search.json");
   u.searchParams.set("engine", "google");
   u.searchParams.set("q", keyword);
-  u.searchParams.set("num", "10");
+  u.searchParams.set("num", "20"); // lấy rộng hơn trang 1 để không sót
   u.searchParams.set("api_key", config.serpapiKey);
+  u.searchParams.set("device", device || "mobile"); // VN tra cờ bạc chủ yếu trên MOBILE -> khớp với cái người dùng thấy
   if (gl) {
     u.searchParams.set("gl", gl);
     if (GOOGLE_DOMAIN[gl]) u.searchParams.set("google_domain", GOOGLE_DOMAIN[gl]);
-    if (LOCATION[gl]) u.searchParams.set("location", LOCATION[gl]); // tra như đang ở nước đó
   }
+  if (location) u.searchParams.set("location", location); // tra NHƯ ĐANG Ở vị trí này (ưu tiên cấp thành phố)
   if (hl) u.searchParams.set("hl", hl);
   const res = await fetchWithTimeout(u.href, { headers: { accept: "application/json" } }, 20000);
   const data = await res.json();
+  return { res, data };
+}
+
+async function viaSerpApi(keyword, gl, hl, city, device) {
+  // Ưu tiên vị trí cấp THÀNH PHỐ (city) vì Google xếp hạng khác nhau theo thành phố.
+  const loc = city || LOCATION[gl] || "";
+  let { res, data } = await serpApiFetch(keyword, gl, hl, loc, device);
+  // Nếu SerpApi không nhận diện được location (vd tên thành phố lạ), thử lại ở cấp quốc gia.
+  if (!res.ok && loc && /location/i.test(String(data && data.error || ""))) {
+    ({ res, data } = await serpApiFetch(keyword, gl, hl, LOCATION[gl] || "", device));
+  }
   if (!res.ok) throw new Error((data && data.error) || ("SerpAPI HTTP " + res.status));
-  const items = data.organic_results || [];
-  return items.slice(0, 10).map((it) => ({ position: it.position || 0, title: it.title || "", url: it.link || "", domain: hostToDomain(it.link || "") }));
+  // GỘP cả QUẢNG CÁO (ads) + kết quả tự nhiên (organic). Web cờ bạc chủ yếu chạy
+  // Google Ads trên đầu trang nên nếu bỏ ads sẽ sót rất nhiều.
+  const out = [];
+  const seen = new Set();
+  const push = (url, title, position, isAd) => {
+    const dom = hostToDomain(url || "");
+    if (!url) return;
+    const k = dom + "|" + (url || "");
+    if (seen.has(k)) return;
+    seen.add(k);
+    out.push({ position: position || 0, title: (isAd ? "[Ads] " : "") + (title || ""), url: url, domain: dom, ad: !!isAd });
+  };
+  (data.ads || []).forEach((it) => push(it.link, it.title, it.position, true));
+  (data.shopping_results || []).forEach((it) => push(it.link, it.title, it.position, true));
+  (data.organic_results || []).forEach((it) => push(it.link, it.title, it.position, false));
+  return out;
 }
 
 function provider() {
@@ -72,10 +98,10 @@ function provider() {
 // gl/hl mặc định hướng Việt Nam
 async function searchTop(keyword, opts) {
   opts = opts || {};
-  const gl = opts.gl || "vn", hl = opts.hl || "vi";
+  const gl = opts.gl || "vn", hl = opts.hl || "vi", city = opts.city || "", device = opts.device || "mobile";
   const pv = provider();
   if (!pv) throw new Error("Chưa cấu hình nguồn tìm kiếm (GOOGLE_CSE_KEY+GOOGLE_CSE_CX hoặc SERPAPI_KEY)");
-  return pv === "google" ? viaGoogleCse(keyword, gl, hl) : viaSerpApi(keyword, gl, hl);
+  return pv === "google" ? viaGoogleCse(keyword, gl, hl) : viaSerpApi(keyword, gl, hl, city, device);
 }
 
 module.exports = { searchTop, provider };

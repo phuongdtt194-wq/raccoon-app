@@ -873,6 +873,33 @@
     return head + body + '</div></div>';
   }
 
+  // Thành phố theo từng quốc gia (value = chuỗi location cho SerpApi "City,Country").
+  var CITY_BY_COUNTRY = {
+    vn: [["Hanoi,Vietnam", "Hà Nội"], ["Ho Chi Minh City,Vietnam", "TP. Hồ Chí Minh"], ["Da Nang,Vietnam", "Đà Nẵng"], ["Hai Phong,Vietnam", "Hải Phòng"], ["Can Tho,Vietnam", "Cần Thơ"], ["Bien Hoa,Vietnam", "Biên Hòa"], ["Nha Trang,Vietnam", "Nha Trang"], ["Hue,Vietnam", "Huế"], ["Vung Tau,Vietnam", "Vũng Tàu"]],
+    th: [["Bangkok,Thailand", "Bangkok"], ["Chiang Mai,Thailand", "Chiang Mai"]],
+    id: [["Jakarta,Indonesia", "Jakarta"], ["Surabaya,Indonesia", "Surabaya"]],
+    ph: [["Manila,Philippines", "Manila"], ["Cebu City,Philippines", "Cebu City"]],
+    my: [["Kuala Lumpur,Malaysia", "Kuala Lumpur"], ["George Town,Malaysia", "George Town"]],
+    kh: [["Phnom Penh,Cambodia", "Phnom Penh"]],
+    la: [["Vientiane,Laos", "Vientiane"]],
+    sg: [["Singapore", "Singapore"]],
+    jp: [["Tokyo,Japan", "Tokyo"], ["Osaka,Japan", "Osaka"]],
+    kr: [["Seoul,South Korea", "Seoul"], ["Busan,South Korea", "Busan"]],
+    tw: [["Taipei,Taiwan", "Taipei"]],
+    us: [["New York,New York,United States", "New York"], ["Los Angeles,California,United States", "Los Angeles"]],
+    au: [["Sydney,Australia", "Sydney"], ["Melbourne,Australia", "Melbourne"]],
+    gb: [["London,United Kingdom", "London"], ["Manchester,United Kingdom", "Manchester"]],
+    in: [["Mumbai,India", "Mumbai"], ["Delhi,India", "Delhi"]],
+  };
+  function populateCities(country, selected) {
+    var sel = $("#bf-city"); if (!sel) return;
+    var cities = CITY_BY_COUNTRY[country] || [];
+    var html = '<option value="">' + (LANG === "en" ? "Whole country" : "Toàn quốc (cả nước)") + '</option>';
+    cities.forEach(function (c) { html += '<option value="' + c[0] + '">' + c[1] + '</option>'; });
+    sel.innerHTML = html;
+    sel.value = selected || "";
+  }
+
   // Form thêm/sửa
   function openForm(c) {
     $("#brand-form").hidden = false;
@@ -881,6 +908,7 @@
     $("#bf-name").value = c ? c.name : "";
     $("#bf-target").value = c ? (c.reportTarget || "registrar") : "registrar";
     $("#bf-country").value = c ? (c.country || "vn") : "vn";
+    populateCities($("#bf-country").value, c ? (c.city || "") : "");
     $("#bf-brandmatch").checked = c ? !!c.brandMatchOnly : false;
     $("#bf-keywords").value = c ? (c.keywords || []).join("\n") : "";
     $("#bf-brandterms").value = c ? (c.brandTerms || []).join("\n") : "";
@@ -897,6 +925,7 @@
     openForm(null);
   });
   $("#bf-cancel").addEventListener("click", closeForm);
+  if ($("#bf-country")) $("#bf-country").addEventListener("change", function () { populateCities(this.value, ""); });
   $("#bf-save").addEventListener("click", async function () {
     var name = ($("#bf-name").value || "").trim();
     if (!name) { toast("Nhập tên brand/chiến dịch"); return; }
@@ -904,6 +933,7 @@
       name: name,
       keywords: $("#bf-keywords").value,
       country: $("#bf-country").value,
+      city: $("#bf-city").value,
       brandMatchOnly: $("#bf-brandmatch").checked,
       brandTerms: $("#bf-brandterms").value,
       whitelist: $("#bf-whitelist").value,

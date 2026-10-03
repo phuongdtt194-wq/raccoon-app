@@ -73,6 +73,7 @@ function addCampaign(data) {
     keywords: data.keywords || [],
     brandTerms: data.brandTerms || [],
     country: data.country || "vn",
+    city: data.city || "",
     brandMatchOnly: !!data.brandMatchOnly,
     whitelist: data.whitelist || [],
     excludeDomains: data.excludeDomains || [],
@@ -93,7 +94,7 @@ function addCampaign(data) {
 function updateCampaign(id, patch) {
   const c = getCampaign(id);
   if (!c) return null;
-  ["name", "keywords", "brandTerms", "whitelist", "excludeDomains", "country", "brandMatchOnly", "telegramChatId", "reportTarget", "useAI", "active"].forEach((k) => {
+  ["name", "keywords", "brandTerms", "whitelist", "excludeDomains", "country", "city", "brandMatchOnly", "telegramChatId", "reportTarget", "useAI", "active"].forEach((k) => {
     if (patch[k] !== undefined) c[k] = patch[k];
   });
   if (useDb()) db.upsertCampaign(c).catch((e) => console.error("store.update (Postgres) lỗi:", e.message));
