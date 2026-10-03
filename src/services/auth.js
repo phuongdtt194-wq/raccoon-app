@@ -47,15 +47,28 @@ function normUser(u, fromSeed) {
   return user;
 }
 
+// Phân tích AUTH_USERS. Hỗ trợ 2 kiểu:
+//  1) JSON: [{"username":...,"password":...,"name":...,"email":...,"role":...}]
+//  2) Kiểu gạch đứng (tránh dấu ngoặc nhọn vì DigitalOcean không cho { } trong value):
+//     mỗi user 1 dòng (hoặc ngăn bằng ';'):  username|password|name|email|role
+function parseSeedUsers(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return [];
+  if (s[0] === "[" || s[0] === "{") {
+    try { const j = JSON.parse(s); return Array.isArray(j) ? j : [j]; }
+    catch (e) { console.error("AUTH_USERS JSON lỗi:", e.message); return []; }
+  }
+  // kiểu gạch đứng
+  return s.split(/[\n;]+/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const p = line.split("|").map((x) => x.trim());
+    return { username: p[0], password: p[1], name: p[2] || p[0], email: p[3] || "", role: p[4] || "user" };
+  }).filter((u) => u.username && u.password);
+}
+
 function load() {
   users = [];
   // 1) seed từ env
-  if (config.authUsers) {
-    try {
-      const seed = JSON.parse(config.authUsers);
-      if (Array.isArray(seed)) seed.forEach((u) => { if (u && u.username) users.push(normUser(u, true)); });
-    } catch (e) { console.error("AUTH_USERS JSON lỗi:", e.message); }
-  }
+  parseSeedUsers(config.authUsers).forEach((u) => { if (u && u.username) users.push(normUser(u, true)); });
   // 2) user thêm lúc chạy (ghi đè/khớp theo username)
   try {
     if (fs.existsSync(FILE)) {
