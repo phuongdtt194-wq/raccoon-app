@@ -19,6 +19,7 @@ const { lookupDns } = require("./dns");
 const { lookupRegistrar } = require("../registrars");
 const { sendAbuseEmail } = require("./mailer");
 const { reportLetter } = require("./letters");
+const { recentlySent, markSent, COOLDOWN_DAYS } = require("./reportlog");
 
 const APWG_EMAIL = "reportphishing@apwg.org";
 
@@ -194,12 +195,19 @@ async function blast({ domain, brand, evidence, target, user, lang }) {
     : ("Phishing / brand-impersonation report: " + d);
   for (const tg of ordered) {
     if (!config.has.smtp) { results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: false, skipped: true, reason: "chưa cấu hình SMTP" }); continue; }
+    const prev = await recentlySent(d, tg.email);
+    if (prev) {
+      results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: false, skipped: true,
+        reason: (en ? "already reported on " : "đã báo cáo ngày ") + prev.toISOString().slice(0, 10) + (en ? (" — waiting " + COOLDOWN_DAYS + " days to avoid spam") : (" — chờ " + COOLDOWN_DAYS + " ngày để tránh bị coi là spam")) });
+      continue;
+    }
     const r = await sendAbuseEmail({
       to: tg.email, subject, text: letter,
       replyTo: (user && user.email) || undefined,
       from: user && user.email,
       smtp: user && user.smtp,
     }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
+    if (r && r.ok) await markSent(d, tg.email);
     results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: !!(r && r.ok), reason: r && r.reason });
   }
 

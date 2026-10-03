@@ -704,6 +704,29 @@
       aib.addEventListener("click", aiDraftAppeal);
       $("#dp-copy").parentNode.insertBefore(aib, $("#dp-copy"));
     }
+    if (!$("#dp-sendmail")) {
+      var sm = document.createElement("button");
+      sm.id = "dp-sendmail"; sm.className = "btn"; sm.innerHTML = "✉ Gửi email trực tiếp";
+      sm.title = "Gửi thẳng thư kháng cáo tới registrar (không cần mở tab)";
+      sm.addEventListener("click", sendAppealEmail);
+      $("#dp-copy").parentNode.insertBefore(sm, $("#dp-copy").nextSibling);
+    }
+    // Chỉ kênh Registrar gửi được email trực tiếp; còn lại bắt buộc qua cổng web.
+    $("#dp-sendmail").style.display = (tk === "registrar") ? "" : "none";
+    applyI18n();
+  }
+  async function sendAppealEmail() {
+    var tk = $("#dp-target").value;
+    if (tk !== "registrar") { toast("Kênh này phải gửi qua cổng web (đăng nhập/CAPTCHA)"); return; }
+    var dom = ($("#dp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
+    if (!API_UP || !FEATURES.smtp) { toast("Cần cấu hình SMTP ở backend để gửi email"); return; }
+    var sm = $("#dp-sendmail"); sm.disabled = true; var old = sm.innerHTML; sm.innerHTML = "✉ Đang gửi...";
+    try {
+      var r = await postJSON("/api/appeal/send", { domain: dom, target: tk, body: $("#dp-letter").value });
+      if (r && r.ok) toast("Đã gửi kháng cáo tới " + (r.to || "registrar"));
+      else toast("Gửi lỗi: " + ((r && (r.reason || r.error)) || "?"));
+    } catch (e) { toast("Lỗi mạng khi gửi"); }
+    finally { sm.disabled = false; sm.innerHTML = old; }
   }
   async function aiDraftAppeal() {
     if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }

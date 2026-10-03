@@ -42,8 +42,19 @@ async function editMessageText(chatId, messageId, text) {
 }
 
 // Đăng ký webhook để Telegram đẩy lệnh bấm nút về server.
+// Nhận cả nút bấm (callback_query) lẫn LỆNH TEXT (message: /quet, /baocao, /ds).
 async function setWebhook(url, secret) {
-  return tg("setWebhook", { url: url, secret_token: secret || undefined, allowed_updates: ["callback_query"] });
+  return tg("setWebhook", { url: url, secret_token: secret || undefined, allowed_updates: ["callback_query", "message"] });
 }
 
-module.exports = { sendTelegram, answerCallback, editMessageText, setWebhook };
+// Đăng ký menu lệnh hiện khi gõ "/" trong Telegram.
+async function setCommands() {
+  return tg("setMyCommands", { commands: [
+    { command: "quet", description: "Quét chiến dịch (kèm tên, bỏ trống = tất cả)" },
+    { command: "baocao", description: "Gửi đồng loạt báo cáo cho domain lạ mới" },
+    { command: "ds", description: "Danh sách chiến dịch & số domain mới" },
+    { command: "help", description: "Hướng dẫn" },
+  ] });
+}
+
+module.exports = { sendTelegram, answerCallback, editMessageText, setWebhook, setCommands };

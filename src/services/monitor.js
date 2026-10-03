@@ -15,6 +15,7 @@ const { lookupRdap } = require("./rdap");
 const { sendAbuseEmail } = require("./mailer");
 const { lookupRegistrar } = require("../registrars");
 const { cleanDomain } = require("../util");
+const { recentlySent, markSent } = require("./reportlog");
 
 const config = require("../config");
 
@@ -200,10 +201,27 @@ const MAX_PER_APPROVAL = 25; // chống lỡ tay gửi quá nhiều trong một 
 async function sendReportFor(campaign, f) {
   const abuse = await resolveAbuse(f.domain);
   if (!abuse.email) return { ok: false, reason: "no-abuse-email" };
+  if (await recentlySent(f.domain, abuse.email)) { f.status = "sent"; return { ok: true, dedup: true }; }
   const text = f.draft || reportLetter({ domain: f.domain, brand: campaign.name, target: campaign.reportTarget || "registrar" });
   const r = await sendAbuseEmail({ to: abuse.email, subject: "Abuse report: " + f.domain, text });
-  if (r && r.ok) { f.status = "sent"; f.sentAt = new Date().toISOString(); f.sentTo = abuse.email; }
+  if (r && r.ok) { await markSent(f.domain, abuse.email); f.status = "sent"; f.sentAt = new Date().toISOString(); f.sentTo = abuse.email; }
   return r;
+}
+
+// Gửi báo cáo cho các phát hiện "new" của một chiến dịch (dùng chung cho nút Telegram & lệnh text).
+async function sendNewReports(campaign, cap) {
+  const limit = cap || MAX_PER_APPROVAL;
+  const pending = campaign.findings.filter((f) => f.status === "new");
+  const batch = pending.slice(0, limit);
+  let sent = 0, failed = 0, noemail = 0;
+  for (const f of batch) {
+    const r = await sendReportFor(campaign, f).catch(() => ({ ok: false }));
+    if (r && r.ok) sent++;
+    else if (r && r.reason === "no-abuse-email") { noemail++; f.status = "no-email"; }
+    else failed++;
+  }
+  store.save();
+  return { sent, failed, noemail, pending: pending.length, remaining: Math.max(0, pending.length - limit) };
 }
 
 // Xử lý lệnh bấm nút từ webhook Telegram. update = body JSON Telegram gửi tới.
@@ -235,25 +253,119 @@ async function handleCallback(update) {
 
   if (action === "sa") {
     if (!config.has.smtp) { await answerCallback(cb.id, "Chưa cấu hình SMTP nên chưa gửi được email.").catch(() => {}); return { ok: false }; }
-    const batch = pending.slice(0, MAX_PER_APPROVAL);
-    let sent = 0, failed = 0, noemail = 0;
-    for (const f of batch) {
-      const r = await sendReportFor(campaign, f).catch(() => ({ ok: false }));
-      if (r && r.ok) sent++;
-      else if (r && r.reason === "no-abuse-email") { noemail++; f.status = "no-email"; }
-      else failed++;
-    }
-    store.save();
-    const capped = pending.length > MAX_PER_APPROVAL ? (" (còn " + (pending.length - MAX_PER_APPROVAL) + " mục — bấm lại để gửi tiếp)") : "";
-    await answerCallback(cb.id, "Đã gửi " + sent + " báo cáo.").catch(() => {});
+    const r = await sendNewReports(campaign);
+    const capped = r.remaining ? (" (còn " + r.remaining + " mục — bấm lại để gửi tiếp)") : "";
+    await answerCallback(cb.id, "Đã gửi " + r.sent + " báo cáo.").catch(() => {});
     if (mid) await editMessageText(chatId, mid,
-      "✅ <b>" + esc(campaign.name) + "</b>: đã gửi <b>" + sent + "</b> báo cáo" +
-      (failed ? (", lỗi " + failed) : "") + (noemail ? (", " + noemail + " domain chưa có email abuse") : "") + "." + capped
+      "✅ <b>" + esc(campaign.name) + "</b>: đã gửi <b>" + r.sent + "</b> báo cáo" +
+      (r.failed ? (", lỗi " + r.failed) : "") + (r.noemail ? (", " + r.noemail + " domain chưa có email abuse") : "") + "." + capped
     ).catch(() => {});
-    return { ok: true, sent, failed, noemail };
+    return { ok: true, sent: r.sent, failed: r.failed, noemail: r.noemail };
   }
 
   await answerCallback(cb.id, "Lệnh không hợp lệ.").catch(() => {});
+  return { ok: false };
+}
+
+// Chat nào được phép ra lệnh: chat mặc định (config) hoặc chat của bất kỳ chiến dịch nào.
+function isAllowedChat(chatId) {
+  const s = String(chatId);
+  if (config.telegramChatId && s === String(config.telegramChatId)) return true;
+  return store.getCampaigns().some((c) => c.telegramChatId && String(c.telegramChatId) === s);
+}
+
+// Các chiến dịch thuộc về 1 chat (để lệnh chỉ tác động đúng phạm vi của chat đó).
+function campaignsForChat(chatId) {
+  const s = String(chatId);
+  return store.getCampaigns().filter((c) =>
+    c.telegramChatId ? String(c.telegramChatId) === s : (config.telegramChatId && s === String(config.telegramChatId))
+  );
+}
+
+// Xử lý LỆNH TEXT từ Telegram (vd: /quet, /baocao, /ds). update = body Telegram gửi tới.
+async function handleMessage(update) {
+  const msg = update && update.message;
+  if (!msg || !msg.text) return { ok: false };
+  const chatId = msg.chat && msg.chat.id;
+  const text = String(msg.text).trim();
+  // Chat lạ -> im lặng (không rò rỉ thông tin / không phản hồi).
+  if (!chatId || !isAllowedChat(chatId)) return { ok: false };
+
+  const m = text.match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?\s*([\s\S]*)$/);
+  if (!m) return { ok: false };
+  const cmd = m[1].toLowerCase();
+  const arg = (m[2] || "").trim();
+  const reply = (t) => sendTelegram(t, chatId).catch(() => {});
+
+  if (cmd === "help" || cmd === "start" || cmd === "menu") {
+    await reply(
+      "🦝 <b>Raccoon — lệnh Telegram</b>\n" +
+      "/quet [tên] — quét chiến dịch (bỏ trống = tất cả)\n" +
+      "/baocao [tên] — gửi báo cáo cho các domain lạ mới\n" +
+      "/ds — liệt kê chiến dịch & số domain mới\n\n" +
+      "Ví dụ: <code>/quet na888</code> &nbsp; <code>/baocao</code>"
+    );
+    return { ok: true };
+  }
+
+  // Lọc chiến dịch theo phạm vi chat + theo tên (nếu có tham số).
+  let camps = campaignsForChat(chatId);
+  if (arg && cmd !== "ds" && cmd !== "list") {
+    const a = arg.toLowerCase();
+    const f = camps.filter((c) => (c.name || "").toLowerCase().indexOf(a) >= 0 || c.id === arg);
+    if (!f.length) { await reply("Không tìm thấy chiến dịch khớp “" + esc(arg) + "”. Gõ /ds để xem danh sách."); return { ok: true }; }
+    camps = f;
+  }
+
+  if (cmd === "ds" || cmd === "list" || cmd === "chiendich") {
+    if (!camps.length) { await reply("Chưa có chiến dịch nào cho kênh này."); return { ok: true }; }
+    const lines = camps.map((c) => {
+      const nw = (c.findings || []).filter((f) => f.status === "new").length;
+      return "• <b>" + esc(c.name) + "</b>" + (c.active === false ? " (tắt)" : "") + " — " + (c.keywords || []).length + " từ khoá, <b>" + nw + "</b> domain mới";
+    });
+    await reply("📋 <b>Chiến dịch</b>:\n" + lines.join("\n"));
+    return { ok: true };
+  }
+
+  if (cmd === "quet" || cmd === "scan") {
+    if (!serpProvider()) { await reply("Chưa cấu hình nguồn tìm kiếm (SERP) ở backend."); return { ok: false }; }
+    const active = camps.filter((c) => c.active !== false);
+    if (!active.length) { await reply("Không có chiến dịch đang bật để quét."); return { ok: true }; }
+    await reply("🔎 Đang quét " + active.length + " chiến dịch…");
+    let totalNew = 0;
+    const parts = [];
+    for (const c of active) {
+      try {
+        const r = await runCampaign(c); // tự gửi cảnh báo + nút Duyệt nếu có phát hiện mới
+        const n = (r.newFindings || []).length;
+        totalNew += n;
+        parts.push("• " + esc(c.name) + ": " + n + " domain lạ mới" + (r.errors && r.errors.length ? (" (" + r.errors.length + " từ khoá lỗi)") : ""));
+      } catch (e) { parts.push("• " + esc(c.name) + ": lỗi quét"); }
+    }
+    await reply("✅ Quét xong — tổng <b>" + totalNew + "</b> domain lạ mới.\n" + parts.join("\n"));
+    return { ok: true, totalNew };
+  }
+
+  if (cmd === "baocao" || cmd === "report" || cmd === "duyet") {
+    if (!config.has.smtp) { await reply("Chưa cấu hình SMTP nên chưa gửi được email."); return { ok: false }; }
+    let sent = 0, failed = 0, noemail = 0, remaining = 0;
+    const parts = [];
+    for (const c of camps) {
+      const r = await sendNewReports(c);
+      sent += r.sent; failed += r.failed; noemail += r.noemail; remaining += r.remaining;
+      if (r.pending) parts.push("• " + esc(c.name) + ": gửi " + r.sent + (r.noemail ? (", " + r.noemail + " chưa có email") : "") + (r.failed ? (", lỗi " + r.failed) : ""));
+    }
+    if (!parts.length) { await reply("Không có domain lạ mới nào để báo cáo."); return { ok: true }; }
+    await reply(
+      "📨 <b>Đã gửi báo cáo</b> — tổng <b>" + sent + "</b>" +
+      (noemail ? (", " + noemail + " domain chưa có email abuse") : "") +
+      (failed ? (", lỗi " + failed) : "") +
+      (remaining ? (" — còn " + remaining + " mục, gõ /baocao lần nữa") : "") + "\n" + parts.join("\n")
+    );
+    return { ok: true, sent };
+  }
+
+  await reply("Lệnh không hợp lệ. Gõ /help để xem danh sách.");
   return { ok: false };
 }
 
@@ -276,4 +388,4 @@ function startScheduler(intervalMinutes) {
   return ms;
 }
 
-module.exports = { runCampaign, runAll, startScheduler, isWhitelisted, handleCallback, testTelegram };
+module.exports = { runCampaign, runAll, startScheduler, isWhitelisted, handleCallback, handleMessage, testTelegram };

@@ -8,7 +8,7 @@ const api = require("./src/routes/api");
 const store = require("./src/services/store");
 const authSvc = require("./src/services/auth");
 const { startScheduler } = require("./src/services/monitor");
-const { setWebhook } = require("./src/services/telegram");
+const { setWebhook, setCommands } = require("./src/services/telegram");
 
 const app = express();
 app.disable("x-powered-by");
@@ -53,6 +53,7 @@ app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.ht
   // Đăng ký webhook Telegram để nhận lệnh "Duyệt & gửi" từ nút bấm.
   if (config.telegramBotToken && config.publicUrl) {
     const hook = config.publicUrl + "/api/telegram/webhook";
+    setCommands().catch(() => {});
     setWebhook(hook, config.telegramWebhookSecret).then((r) => {
       console.log(r && r.ok ? ("  Telegram webhook đã đăng ký: " + hook) : ("  Telegram webhook lỗi: " + (r && r.reason)));
     }).catch(() => {});

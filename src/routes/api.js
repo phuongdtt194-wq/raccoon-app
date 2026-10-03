@@ -16,7 +16,7 @@ const { riskScore, suspiciousName } = require("../services/score");
 const { reportLetter, appealLetter } = require("../services/letters");
 const { aiDraft } = require("../services/ai");
 const store = require("../services/store");
-const { runCampaign, handleCallback, testTelegram } = require("../services/monitor");
+const { runCampaign, handleCallback, handleMessage, testTelegram } = require("../services/monitor");
 const { provider: serpProvider } = require("../services/serp");
 const auth = require("../services/auth");
 const { lookupRegistrar, PORTALS } = require("../registrars");
@@ -188,6 +188,33 @@ router.post("/report/blast", async (req, res) => {
   res.json(r);
 });
 
+// ---- Gửi THƯ KHÁNG CÁO trực tiếp qua email (chỉ kênh registrar — tra WHOIS domain của bạn) ----
+// Google/Cloudflare/Spamhaus/URLhaus bắt buộc qua cổng web (đăng nhập/CAPTCHA) nên không gửi email tự động được.
+router.post("/appeal/send", async (req, res) => {
+  const { domain, target, body } = req.body || {};
+  const d = cleanDomain(domain);
+  if (!isValidDomain(d)) return badDomain(res);
+  if (target !== "registrar") {
+    return res.status(400).json({ ok: false, reason: "Kênh này phải gửi qua cổng web (đăng nhập/CAPTCHA) — không gửi email tự động được." });
+  }
+  if (!config.has.smtp) return res.status(400).json({ ok: false, reason: "Chưa cấu hình SMTP ở backend." });
+  let to = null;
+  try {
+    const rdap = await lookupRdap(d);
+    const reg = lookupRegistrar(rdap && rdap.registrar);
+    to = (rdap && rdap.abuseEmail) || (reg && reg.abuse) || null;
+  } catch (e) {}
+  if (!to || String(to).indexOf("@") < 0) {
+    return res.status(400).json({ ok: false, reason: "Không tra được email registrar cho tên miền này — gửi qua cổng web giúp nhé." });
+  }
+  const u = req.user;
+  const r = await sendAbuseEmail({
+    to, subject: "Appeal / false-positive removal request: " + d, text: body,
+    replyTo: (u && u.email) || undefined, from: u && u.email, smtp: u && u.smtp,
+  });
+  res.status(r && r.ok ? 200 : 400).json(Object.assign({ to }, r));
+});
+
 // ---- Xử lý hàng loạt: recon nhẹ cho từng domain ----
 router.post("/batch", async (req, res) => {
   let domains = (req.body && req.body.domains) || [];
@@ -325,7 +352,11 @@ router.post("/telegram/webhook", async (req, res) => {
     if (got !== config.telegramWebhookSecret) return res.status(401).json({ ok: false });
   }
   res.json({ ok: true }); // trả lời nhanh để Telegram không gửi lại
-  try { await handleCallback(req.body || {}); } catch (e) { console.error("telegram webhook:", e.message); }
+  const upd = req.body || {};
+  try {
+    if (upd.callback_query) await handleCallback(upd);     // nút bấm (Duyệt & gửi / Bỏ qua)
+    else if (upd.message) await handleMessage(upd);        // lệnh text (/quet, /baocao, /ds)
+  } catch (e) { console.error("telegram webhook:", e.message); }
 });
 
 module.exports = router;
