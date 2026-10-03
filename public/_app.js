@@ -541,10 +541,11 @@
       '<div><h4 style="font-size:.95rem; margin-bottom:4px">' + esc(c.name) +
       (c.active === false ? ' <span class="badge b-warn">Tạm tắt</span>' : ' <span class="badge b-ok">Đang theo dõi</span>') +
       (c.useAI ? ' <span class="badge b-info">AI</span>' : '') + '</h4>' +
-      '<div style="color:var(--muted); font-size:.8rem">' + (c.keywords || []).length + ' từ khoá · ' + (c.whitelist || []).length + ' domain whitelist · ' +
+      '<div style="color:var(--muted); font-size:.8rem">🌐 ' + (c.country || "vn").toUpperCase() + ' · ' + (c.keywords || []).length + ' từ khoá · ' + (c.whitelist || []).length + ' domain whitelist · ' +
       (c.lastRun ? ("quét gần nhất: " + new Date(c.lastRun).toLocaleString("vi-VN")) : "chưa quét") + '</div></div>' +
       '<div style="display:flex; gap:7px; flex-wrap:wrap">' +
       '<button class="btn" data-act="run" data-id="' + c.id + '">Quét ngay</button>' +
+      '<button class="btn ghost" data-act="testtg" data-id="' + c.id + '">Test Telegram</button>' +
       '<button class="btn ghost" data-act="edit" data-id="' + c.id + '">Sửa</button>' +
       '<button class="btn ghost" data-act="del" data-id="' + c.id + '">Xoá</button>' +
       '</div></div>';
@@ -577,6 +578,8 @@
     $("#bf-id").value = c ? c.id : "";
     $("#bf-name").value = c ? c.name : "";
     $("#bf-target").value = c ? (c.reportTarget || "registrar") : "registrar";
+    $("#bf-country").value = c ? (c.country || "vn") : "vn";
+    $("#bf-brandmatch").checked = c ? !!c.brandMatchOnly : false;
     $("#bf-keywords").value = c ? (c.keywords || []).join("\n") : "";
     $("#bf-brandterms").value = c ? (c.brandTerms || []).join("\n") : "";
     $("#bf-whitelist").value = c ? (c.whitelist || []).join("\n") : "";
@@ -598,6 +601,8 @@
     var payload = {
       name: name,
       keywords: $("#bf-keywords").value,
+      country: $("#bf-country").value,
+      brandMatchOnly: $("#bf-brandmatch").checked,
       brandTerms: $("#bf-brandterms").value,
       whitelist: $("#bf-whitelist").value,
       excludeDomains: $("#bf-exclude").value,
@@ -641,6 +646,13 @@
       finally { btn.disabled = false; btn.textContent = old; }
       return;
     }
+    if (act === "testtg") {
+      btn.disabled = true; var o = btn.textContent; btn.textContent = "Đang gửi...";
+      try { var tr = await postJSON("/api/campaigns/" + id + "/test-telegram", {}); toast(tr && tr.ok ? "Đã gửi test — kiểm tra Telegram" : ("Lỗi: " + ((tr && tr.reason) || "?"))); }
+      catch (er) { toast("Lỗi mạng"); }
+      finally { btn.disabled = false; btn.textContent = o; }
+      return;
+    }
     if (act === "draft") {
       var card = btn.closest("[data-cmp]"); var key = btn.getAttribute("data-key");
       var row = card.querySelector('.draft-row[data-key="' + key + '"]');
@@ -675,5 +687,78 @@
     }
     runRecon(); runVT(); runUH(); runSB(); runSH(); runTR(); renderReport(); renderDispute(); renderCases(); loadCampaigns();
   }
-  boot();
+
+  /* ================= AUTH (đăng nhập nhiều người) ================= */
+  var CURRENT_USER = null;
+  function show(el, on, mode) { var e = $(el); if (e) e.style.display = on ? (mode || "flex") : "none"; }
+  async function initAuth() {
+    var me = null;
+    try { me = await getJSON("/api/auth/me"); } catch (e) {}
+    if (me && me.enabled && !me.user) { show("#login-overlay", true); return; } // cần đăng nhập
+    CURRENT_USER = me && me.user ? me.user : null;
+    if (CURRENT_USER) {
+      show("#user-chip", true);
+      $("#acct-name").textContent = CURRENT_USER.name || CURRENT_USER.username;
+    }
+    boot();
+  }
+  async function doLogin() {
+    var u = ($("#login-user").value || "").trim(), p = $("#login-pass").value || "";
+    $("#login-err").textContent = "";
+    if (!u || !p) { $("#login-err").textContent = "Nhập tài khoản và mật khẩu"; return; }
+    try {
+      var r = await postJSON("/api/auth/login", { username: u, password: p });
+      if (r && r.ok) { show("#login-overlay", false); location.reload(); }
+      else $("#login-err").textContent = (r && r.error) || "Đăng nhập thất bại";
+    } catch (e) { $("#login-err").textContent = "Lỗi mạng"; }
+  }
+  if ($("#login-btn")) $("#login-btn").addEventListener("click", doLogin);
+  if ($("#login-pass")) $("#login-pass").addEventListener("keydown", function (e) { if (e.key === "Enter") doLogin(); });
+  if ($("#logout-btn")) $("#logout-btn").addEventListener("click", async function () { try { await postJSON("/api/auth/logout", {}); } catch (e) {} location.reload(); });
+
+  // ----- Tài khoản modal -----
+  function openAcct() {
+    if (!CURRENT_USER) return;
+    $("#acct-sub").textContent = CURRENT_USER.username + " · " + (CURRENT_USER.email || "(chưa có email)") + " · " + CURRENT_USER.role;
+    $("#sm-from").value = ""; $("#sm-host").value = ""; $("#sm-port").value = ""; $("#sm-user").value = ""; $("#sm-pass").value = "";
+    show("#admin-users", CURRENT_USER.role === "admin", "block");
+    if (CURRENT_USER.role === "admin") loadUsers();
+    show("#acct-overlay", true);
+  }
+  if ($("#acct-btn")) $("#acct-btn").addEventListener("click", openAcct);
+  if ($("#acct-close")) $("#acct-close").addEventListener("click", function () { show("#acct-overlay", false); });
+  if ($("#sm-save")) $("#sm-save").addEventListener("click", async function () {
+    var smtp = { host: $("#sm-host").value.trim(), port: $("#sm-port").value.trim() || "465", user: $("#sm-user").value.trim(), pass: $("#sm-pass").value, from: $("#sm-from").value.trim() };
+    if (!smtp.host || !smtp.user || !smtp.pass) { toast("Cần host + user + pass"); return; }
+    var r = await postJSON("/api/auth/smtp", { smtp: smtp });
+    toast(r && r.ok ? "Đã lưu SMTP cá nhân" : ("Lỗi: " + ((r && r.reason) || "?")));
+  });
+  if ($("#sm-clear")) $("#sm-clear").addEventListener("click", async function () {
+    var r = await postJSON("/api/auth/smtp", { smtp: null });
+    toast(r && r.ok ? "Đã xoá SMTP cá nhân (dùng SMTP chung)" : "Lỗi");
+  });
+  async function loadUsers() {
+    try {
+      var d = await getJSON("/api/users");
+      var rows = (d && d.users) || [];
+      $("#users-rows").innerHTML = rows.map(function (u) {
+        return '<tr><td class="mono">' + esc(u.username) + '</td><td>' + esc(u.name || "") + '</td><td style="color:var(--muted)">' + esc(u.email || "") + '</td><td>' + esc(u.role) + '</td>' +
+          '<td style="text-align:right"><button class="lnk" data-del="' + esc(u.username) + '">Xoá</button></td></tr>';
+      }).join("");
+    } catch (e) {}
+  }
+  if ($("#users-rows")) $("#users-rows").addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-del]"); if (!b) return;
+    if (!confirm("Xoá user " + b.getAttribute("data-del") + "?")) return;
+    try { await delJSON("/api/users/" + encodeURIComponent(b.getAttribute("data-del"))); toast("Đã xoá"); loadUsers(); } catch (er) { toast("Lỗi"); }
+  });
+  if ($("#nu-save")) $("#nu-save").addEventListener("click", async function () {
+    var payload = { username: $("#nu-user").value.trim(), name: $("#nu-name").value.trim(), email: $("#nu-email").value.trim(), password: $("#nu-pass").value, role: $("#nu-role").value };
+    if (!payload.username) { toast("Nhập tài khoản"); return; }
+    var r = await postJSON("/api/users", payload);
+    if (r && r.ok) { toast("Đã lưu user"); $("#nu-user").value = ""; $("#nu-name").value = ""; $("#nu-email").value = ""; $("#nu-pass").value = ""; loadUsers(); }
+    else toast("Lỗi: " + ((r && (r.reason || r.error)) || "?"));
+  });
+
+  initAuth();
 })();

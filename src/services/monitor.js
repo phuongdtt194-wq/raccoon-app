@@ -23,6 +23,14 @@ const EMAIL_TARGETS = { registrar: true, host: true, scam: true };
 
 function cbid() { return Math.random().toString(36).slice(2, 9); }
 
+// Ngôn ngữ giao diện (hl) suy ra từ quốc gia (gl). Không có trong bảng -> "en".
+const COUNTRY_LANG = {
+  vn: "vi", th: "th", id: "id", my: "ms", ph: "en", sg: "en", kh: "km", la: "lo",
+  us: "en", gb: "en", au: "en", jp: "ja", kr: "ko", cn: "zh-CN", tw: "zh-TW",
+  in: "en", de: "de", fr: "fr", ru: "ru",
+};
+function langFor(country) { return COUNTRY_LANG[String(country || "vn").toLowerCase()] || "en"; }
+
 // Tra địa chỉ abuse của domain NGAY LÚC GỬI (không lấy từ nội dung ngoài).
 async function resolveAbuse(domain) {
   let rdap = {};
@@ -105,12 +113,14 @@ async function runCampaign(campaign) {
   const whitelist = normList(campaign.whitelist);
   const excludeExtra = normList(campaign.excludeDomains);
   const terms = brandTermsFor(campaign);
+  const country = (campaign.country || "vn").toLowerCase();
+  const searchOpts = { gl: country, hl: langFor(country) };
   const keywords = (campaign.keywords || []).map((k) => String(k).trim()).filter(Boolean);
 
   for (const keyword of keywords) {
     let items;
     try {
-      items = await searchTop(keyword);
+      items = await searchTop(keyword, searchOpts);
       result.checked++;
     } catch (e) {
       result.errors.push({ keyword, error: String(e && e.message || e) });
@@ -120,8 +130,9 @@ async function runCampaign(campaign) {
       const domain = it.domain;
       if (isExcludedSocial(domain, excludeExtra)) continue; // bỏ qua mạng xã hội / nền tảng lớn
       if (isWhitelisted(domain, whitelist)) continue;
-      // Chỉ gắn cờ khi domain HOẶC tiêu đề có chứa key brand -> loại bỏ kết quả không liên quan.
-      if (!mentionsBrand(domain, it.title, terms)) continue;
+      // Chế độ chặt (tuỳ chọn): chỉ gắn cờ khi domain HOẶC tiêu đề có chứa key brand.
+      // Mặc định (brandMatchOnly=false): gắn cờ MỌI domain lạ lọt trang 1 = đối thủ.
+      if (campaign.brandMatchOnly && !mentionsBrand(domain, it.title, terms)) continue;
       const key = keyword + "|" + domain;
       let f = campaign.findings.find((x) => x.key === key);
       const now = new Date().toISOString();
@@ -246,6 +257,13 @@ async function handleCallback(update) {
   return { ok: false };
 }
 
+// Gửi 1 tin test tới kênh Telegram của chiến dịch (để kiểm tra cấu hình).
+async function testTelegram(campaign) {
+  const chat = (campaign && campaign.telegramChatId) || config.telegramChatId;
+  if (!config.telegramBotToken || !chat) return { ok: false, reason: "Chưa cấu hình Telegram (token/chat id)" };
+  return sendTelegram("✅ Test từ Raccoon — chiến dịch \"" + esc(campaign ? campaign.name : "") + "\".\nNếu bạn thấy tin này thì cấu hình Telegram OK, cảnh báo sẽ gửi về đây.", chat);
+}
+
 let timer = null;
 function startScheduler(intervalMinutes) {
   const ms = Math.max(5, intervalMinutes || 60) * 60 * 1000;
@@ -258,4 +276,4 @@ function startScheduler(intervalMinutes) {
   return ms;
 }
 
-module.exports = { runCampaign, runAll, startScheduler, isWhitelisted, handleCallback };
+module.exports = { runCampaign, runAll, startScheduler, isWhitelisted, handleCallback, testTelegram };

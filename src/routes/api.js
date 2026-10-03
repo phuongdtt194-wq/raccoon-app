@@ -15,13 +15,50 @@ const { riskScore, suspiciousName } = require("../services/score");
 const { reportLetter, appealLetter } = require("../services/letters");
 const { aiDraft } = require("../services/ai");
 const store = require("../services/store");
-const { runCampaign, handleCallback } = require("../services/monitor");
+const { runCampaign, handleCallback, testTelegram } = require("../services/monitor");
 const { provider: serpProvider } = require("../services/serp");
+const auth = require("../services/auth");
 const { lookupRegistrar, PORTALS } = require("../registrars");
 
 // Trạng thái cấu hình — frontend dùng để biết tính năng nào đã bật
 router.get("/health", (req, res) => {
-  res.json({ ok: true, features: config.has });
+  res.json({ ok: true, features: config.has, auth: auth.authEnabled() });
+});
+
+// ===== Đăng nhập =====
+// Gác /api cho các route phía dưới (các path trong EXEMPT được bỏ qua).
+router.use(auth.middleware);
+
+router.post("/auth/login", (req, res) => {
+  const { username, password } = req.body || {};
+  const u = auth.findUser(username);
+  if (!u || !auth.verifyPassword(password, u.passHash)) {
+    return res.status(401).json({ error: "Sai tài khoản hoặc mật khẩu" });
+  }
+  const token = auth.signToken(u.username);
+  res.cookie(auth.COOKIE, token, { httpOnly: true, sameSite: "lax", secure: true, maxAge: 7 * 24 * 3600 * 1000 });
+  res.json({ ok: true, user: auth.publicUser(u) });
+});
+router.post("/auth/logout", (req, res) => {
+  res.clearCookie(auth.COOKIE);
+  res.json({ ok: true });
+});
+router.get("/auth/me", (req, res) => {
+  res.json({ enabled: auth.authEnabled(), user: auth.publicUser(req.user) });
+});
+// Người dùng tự đặt SMTP riêng để gửi báo cáo bằng hòm thư của mình
+router.post("/auth/smtp", (req, res) => {
+  if (auth.authEnabled() && !req.user) return res.status(401).json({ error: "Chưa đăng nhập" });
+  if (!req.user) return res.status(400).json({ error: "Cần bật đăng nhập để dùng SMTP cá nhân" });
+  res.json(auth.setOwnSmtp(req.user.username, req.body && req.body.smtp));
+});
+
+// ===== Quản lý user (chỉ admin) =====
+router.get("/users", auth.requireAdmin, (req, res) => res.json({ users: auth.listUsers() }));
+router.post("/users", auth.requireAdmin, (req, res) => res.json(auth.addOrUpdateUser(req.body || {})));
+router.delete("/users/:username", auth.requireAdmin, (req, res) => {
+  const ok = auth.removeUser(req.params.username);
+  res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: "Không tìm thấy user" });
 });
 
 function badDomain(res) { return res.status(400).json({ error: "Tên miền không hợp lệ" }); }
@@ -121,7 +158,13 @@ router.post("/letter/ai", async (req, res) => {
 // ---- Gửi email báo cáo abuse (kênh trực tiếp hợp lệ) ----
 router.post("/report/email", async (req, res) => {
   const { to, subject, body, replyTo } = req.body || {};
-  const result = await sendAbuseEmail({ to, subject, text: body, replyTo });
+  const u = req.user; // có khi bật đăng nhập -> gửi bằng danh tính của user
+  const result = await sendAbuseEmail({
+    to, subject, text: body,
+    replyTo: (u && u.email) || replyTo,
+    from: u && u.email,
+    smtp: u && u.smtp,
+  });
   res.status(result.ok ? 200 : 400).json(result);
 });
 router.get("/smtp/verify", async (req, res) => { res.json(await verifySmtp()); });
@@ -186,6 +229,8 @@ router.post("/campaigns", (req, res) => {
     brandTerms: toList(b.brandTerms),
     whitelist: toList(b.whitelist).map(cleanDomain).filter(Boolean),
     excludeDomains: toList(b.excludeDomains).map(cleanDomain).filter(Boolean),
+    country: (b.country || "vn").trim().toLowerCase(),
+    brandMatchOnly: !!b.brandMatchOnly,
     telegramChatId: (b.telegramChatId || "").trim(),
     reportTarget: b.reportTarget || "registrar",
     useAI: !!b.useAI,
@@ -202,6 +247,8 @@ router.put("/campaigns/:id", (req, res) => {
   if (b.brandTerms !== undefined) patch.brandTerms = toList(b.brandTerms);
   if (b.whitelist !== undefined) patch.whitelist = toList(b.whitelist).map(cleanDomain).filter(Boolean);
   if (b.excludeDomains !== undefined) patch.excludeDomains = toList(b.excludeDomains).map(cleanDomain).filter(Boolean);
+  if (b.country !== undefined) patch.country = String(b.country).trim().toLowerCase();
+  if (b.brandMatchOnly !== undefined) patch.brandMatchOnly = !!b.brandMatchOnly;
   if (b.telegramChatId !== undefined) patch.telegramChatId = String(b.telegramChatId).trim();
   if (b.reportTarget !== undefined) patch.reportTarget = b.reportTarget;
   if (b.useAI !== undefined) patch.useAI = !!b.useAI;
@@ -227,6 +274,14 @@ router.post("/campaigns/:id/run", async (req, res) => {
   } catch (e) {
     res.status(500).json({ error: String(e && e.message || e) });
   }
+});
+
+// Gửi test Telegram cho chiến dịch (kiểm tra cấu hình kênh)
+router.post("/campaigns/:id/test-telegram", async (req, res) => {
+  const c = store.getCampaign(req.params.id);
+  if (!c) return res.status(404).json({ error: "Không tìm thấy chiến dịch" });
+  const r = await testTelegram(c);
+  res.status(r.ok ? 200 : 400).json(r);
 });
 
 // Bỏ qua / đổi trạng thái một phát hiện

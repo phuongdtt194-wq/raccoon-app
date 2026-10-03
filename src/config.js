@@ -25,6 +25,9 @@ const config = {
   telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",
   // --- Chu kỳ quét (phút) ---
   monitorIntervalMin: parseInt(process.env.MONITOR_INTERVAL_MIN || "60", 10),
+  // --- Đăng nhập nhiều người ---
+  sessionSecret: process.env.SESSION_SECRET || "",
+  authUsers: process.env.AUTH_USERS || "", // JSON mảng user seed
   smtp: {
     host: process.env.SMTP_HOST || "",
     port: parseInt(process.env.SMTP_PORT || "465", 10),

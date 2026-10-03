@@ -233,6 +233,10 @@
     </div>
     <div class="spacer"></div>
     <span class="pill"><span class="dot"></span>Nguồn dữ liệu: Trực tuyến</span>
+    <div id="user-chip" style="display:none; align-items:center; gap:8px; margin-left:10px">
+      <button class="btn" id="acct-btn" style="padding:6px 12px"><span id="acct-name">—</span></button>
+      <button class="btn ghost" id="logout-btn" style="padding:6px 10px">Đăng xuất</button>
+    </div>
   </header>
 
   <div class="scroll">
@@ -488,6 +492,29 @@
                   </select>
                 </label>
               </div>
+              <label class="fld"><span>Quốc gia tìm kiếm (SERP)</span>
+                <select class="inp" id="bf-country">
+                  <option value="vn">Việt Nam</option>
+                  <option value="us">Hoa Kỳ (US)</option>
+                  <option value="th">Thái Lan</option>
+                  <option value="sg">Singapore</option>
+                  <option value="my">Malaysia</option>
+                  <option value="id">Indonesia</option>
+                  <option value="ph">Philippines</option>
+                  <option value="kh">Campuchia</option>
+                  <option value="la">Lào</option>
+                  <option value="jp">Nhật Bản</option>
+                  <option value="kr">Hàn Quốc</option>
+                  <option value="tw">Đài Loan</option>
+                  <option value="cn">Trung Quốc</option>
+                  <option value="in">Ấn Độ</option>
+                  <option value="au">Úc</option>
+                  <option value="gb">Anh (UK)</option>
+                  <option value="de">Đức</option>
+                  <option value="fr">Pháp</option>
+                  <option value="ru">Nga</option>
+                </select>
+              </label>
               <label class="fld"><span>Từ khoá giám sát (mỗi dòng hoặc ngăn cách bằng dấu phẩy)</span><textarea class="inp mono" id="bf-keywords" rows="4" placeholder="na888&#10;na888 đăng nhập&#10;nhà cái na888"></textarea></label>
               <label class="fld"><span>Từ khoá nhận diện brand (chỉ gắn cờ khi domain HOẶC tiêu đề chứa các từ này; để trống = dùng tên chiến dịch)</span><textarea class="inp mono" id="bf-brandterms" rows="2" placeholder="na888&#10;na 888"></textarea></label>
               <label class="fld"><span>Domain nhà — các website HỢP LỆ của bạn (sẽ luôn bỏ qua)</span><textarea class="inp mono" id="bf-whitelist" rows="3" placeholder="na888.com&#10;na888.net"></textarea></label>
@@ -496,6 +523,7 @@
                 <label class="fld"><span>Telegram Chat ID riêng (tuỳ chọn — để trống dùng mặc định)</span><input class="inp" id="bf-telegram" placeholder="VD: 123456789"></label>
                 <label class="fld" style="justify-content:flex-end"><span style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="bf-ai" style="width:auto"> Dùng AI soạn đơn (nếu đã cấu hình key)</span></label>
               </div>
+              <label class="fld" style="margin-top:4px"><span style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="bf-brandmatch" style="width:auto"> Chế độ chặt: chỉ cảnh báo domain/tiêu đề có chứa từ khoá brand (bỏ tick = cảnh báo MỌI domain lạ lọt trang 1)</span></label>
               <label class="fld" style="margin-top:4px"><span style="display:flex; align-items:center; gap:8px"><input type="checkbox" id="bf-active" checked style="width:auto"> Bật giám sát tự động cho chiến dịch này</span></label>
               <div style="display:flex; gap:9px; flex-wrap:wrap; margin-top:6px">
                 <button class="btn primary" id="bf-save">Lưu chiến dịch</button>
@@ -694,6 +722,64 @@ my-brand-pay.net</textarea>
 </main>
 
 <div class="toast" id="toast" role="status"></div>
+
+<!-- ============ ĐĂNG NHẬP ============ -->
+<div id="login-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:var(--bg); align-items:center; justify-content:center">
+  <div class="panel" style="width:360px; max-width:92vw">
+    <div class="pbody">
+      <h2 style="font-size:1.1rem; margin-bottom:4px">Raccoon — Đăng nhập</h2>
+      <p style="color:var(--muted); font-size:.85rem; margin-bottom:16px">Nhập tài khoản để tiếp tục.</p>
+      <label class="fld"><span>Tài khoản</span><input class="inp" id="login-user" autocomplete="username"></label>
+      <label class="fld"><span>Mật khẩu</span><input class="inp" id="login-pass" type="password" autocomplete="current-password"></label>
+      <div id="login-err" style="color:var(--crit); font-size:.82rem; min-height:18px; margin:4px 0"></div>
+      <button class="btn primary" id="login-btn" style="width:100%; justify-content:center">Đăng nhập</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ TÀI KHOẢN ============ -->
+<div id="acct-overlay" style="display:none; position:fixed; inset:0; z-index:9998; background:rgba(0,0,0,.5); align-items:flex-start; justify-content:center; overflow:auto; padding:40px 16px">
+  <div class="panel" style="width:640px; max-width:96vw">
+    <div class="phead">
+      <div><h2>Tài khoản</h2><p id="acct-sub">—</p></div>
+      <button class="btn ghost" id="acct-close">Đóng</button>
+    </div>
+    <div class="pbody">
+      <h4 style="font-size:.9rem; margin-bottom:10px">Email gửi báo cáo của bạn</h4>
+      <p style="color:var(--muted); font-size:.82rem; margin-bottom:12px">Khi bạn gửi đơn báo cáo, hệ thống dùng email này. Điền SMTP riêng để gửi bằng chính hòm thư của bạn (không bắt buộc — để trống thì dùng SMTP chung, email bạn được đặt ở Reply-To).</p>
+      <div class="grid2" style="gap:12px">
+        <label class="fld"><span>SMTP host</span><input class="inp" id="sm-host" placeholder="smtp.gmail.com"></label>
+        <label class="fld"><span>SMTP port</span><input class="inp" id="sm-port" placeholder="465"></label>
+        <label class="fld"><span>SMTP user (email của bạn)</span><input class="inp" id="sm-user" placeholder="ban@na888.com"></label>
+        <label class="fld"><span>SMTP pass (app password)</span><input class="inp" id="sm-pass" type="password"></label>
+      </div>
+      <label class="fld"><span>Tên hiển thị người gửi (From)</span><input class="inp" id="sm-from" placeholder="Bạn &lt;ban@na888.com&gt;"></label>
+      <div style="display:flex; gap:9px; margin-top:4px">
+        <button class="btn primary" id="sm-save">Lưu SMTP cá nhân</button>
+        <button class="btn ghost" id="sm-clear">Xoá (dùng SMTP chung)</button>
+      </div>
+
+      <div id="admin-users" style="display:none; margin-top:24px; border-top:1px solid var(--line); padding-top:18px">
+        <h4 style="font-size:.9rem; margin-bottom:10px">Quản lý người dùng (admin)</h4>
+        <div class="tbl-wrap" style="margin-bottom:14px"><table>
+          <thead><tr><th>Tài khoản</th><th>Tên</th><th>Email</th><th>Quyền</th><th style="text-align:right">Thao tác</th></tr></thead>
+          <tbody id="users-rows"></tbody>
+        </table></div>
+        <h4 style="font-size:.85rem; margin-bottom:8px">Thêm / cập nhật user</h4>
+        <div class="grid2" style="gap:12px">
+          <label class="fld"><span>Tài khoản</span><input class="inp" id="nu-user"></label>
+          <label class="fld"><span>Tên hiển thị</span><input class="inp" id="nu-name"></label>
+          <label class="fld"><span>Email</span><input class="inp" id="nu-email"></label>
+          <label class="fld"><span>Mật khẩu</span><input class="inp" id="nu-pass" type="password"></label>
+          <label class="fld"><span>Quyền</span><select class="inp" id="nu-role"><option value="user">user</option><option value="admin">admin</option></select></label>
+        </div>
+        <button class="btn primary" id="nu-save" style="margin-top:4px">Lưu user</button>
+        <p style="color:var(--muted); font-size:.78rem; margin-top:10px">Lưu ý: user thêm ở đây lưu tạm trên server; khi deploy lại sẽ mất. User cố định nên khai báo trong biến môi trường <b>AUTH_USERS</b>.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="/_app.js" defer></script>
 </body>
 </html>

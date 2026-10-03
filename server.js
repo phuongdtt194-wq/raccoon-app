@@ -6,11 +6,13 @@ const rateLimit = require("express-rate-limit");
 const config = require("./src/config");
 const api = require("./src/routes/api");
 const store = require("./src/services/store");
+const authSvc = require("./src/services/auth");
 const { startScheduler } = require("./src/services/monitor");
 const { setWebhook } = require("./src/services/telegram");
 
 const app = express();
 app.disable("x-powered-by");
+app.set("trust proxy", 1); // chạy sau proxy của DigitalOcean -> cookie secure hoạt động
 app.use(express.json({ limit: "256kb" }));
 
 // CORS: giới hạn theo CORS_ORIGINS nếu có, không thì cho tất cả (tiện khi dev).
@@ -34,10 +36,12 @@ app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
 
 store.load();
+authSvc.load();
 
 app.listen(config.port, () => {
   console.log(`\n  Raccoon chạy tại  http://localhost:${config.port}`);
   console.log("  Tính năng đã bật:", JSON.stringify(config.has));
+  console.log(authSvc.authEnabled() ? "  Đăng nhập: BẬT (" + authSvc.listUsers().length + " user)" : "  Đăng nhập: TẮT (đặt SESSION_SECRET + AUTH_USERS để bật)");
   if (!config.has.vt) console.log("  (chưa có VT_API_KEY — trang VirusTotal sẽ báo chưa cấu hình)");
   if (!config.has.smtp) console.log("  (chưa cấu hình SMTP — chưa gửi được email báo cáo)");
   if (config.has.serp) {

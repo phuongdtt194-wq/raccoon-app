@@ -48,6 +48,8 @@ function addCampaign(data) {
     name: data.name || "Chiến dịch",
     keywords: data.keywords || [],
     brandTerms: data.brandTerms || [],
+    country: data.country || "vn",
+    brandMatchOnly: !!data.brandMatchOnly,
     whitelist: data.whitelist || [],
     excludeDomains: data.excludeDomains || [],
     telegramChatId: data.telegramChatId || "",
@@ -66,7 +68,7 @@ function addCampaign(data) {
 function updateCampaign(id, patch) {
   const c = getCampaign(id);
   if (!c) return null;
-  ["name", "keywords", "brandTerms", "whitelist", "excludeDomains", "telegramChatId", "reportTarget", "useAI", "active"].forEach((k) => {
+  ["name", "keywords", "brandTerms", "whitelist", "excludeDomains", "country", "brandMatchOnly", "telegramChatId", "reportTarget", "useAI", "active"].forEach((k) => {
     if (patch[k] !== undefined) c[k] = patch[k];
   });
   save();
