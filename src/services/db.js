@@ -75,4 +75,45 @@ async function deleteUser(username) {
   return r.rowCount > 0;
 }
 
-module.exports = { init, allUsers, existsUser, upsertUser, updateSmtp, deleteUser, getPool };
+/* ===================== CHIẾN DỊCH GIÁM SÁT ===================== */
+// Lưu nguyên object chiến dịch dưới dạng JSONB (linh hoạt khi schema thay đổi).
+
+async function initCampaigns() {
+  const p = getPool();
+  if (!p) return false;
+  await p.query(
+    "CREATE TABLE IF NOT EXISTS campaigns (" +
+    "id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())"
+  );
+  return true;
+}
+
+async function allCampaigns() {
+  const p = getPool();
+  if (!p) return [];
+  // Sắp xếp theo thời điểm tạo (mới nhất trước) để khớp giao diện.
+  const r = await p.query("SELECT data FROM campaigns ORDER BY (data->>'createdAt') DESC NULLS LAST");
+  return r.rows.map((x) => x.data);
+}
+
+async function upsertCampaign(c) {
+  const p = getPool();
+  if (!p) return;
+  await p.query(
+    "INSERT INTO campaigns (id,data,updated_at) VALUES ($1,$2::jsonb,now()) " +
+    "ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=now()",
+    [c.id, JSON.stringify(c)]
+  );
+}
+
+async function deleteCampaign(id) {
+  const p = getPool();
+  if (!p) return false;
+  const r = await p.query("DELETE FROM campaigns WHERE id=$1", [id]);
+  return r.rowCount > 0;
+}
+
+module.exports = {
+  init, allUsers, existsUser, upsertUser, updateSmtp, deleteUser, getPool,
+  initCampaigns, allCampaigns, upsertCampaign, deleteCampaign,
+};

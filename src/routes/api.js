@@ -11,6 +11,7 @@ const { spamhausCheck } = require("../services/spamhaus");
 const { urlhausHost, urlhausSubmit } = require("../services/urlhaus");
 const { triageUrl } = require("../services/urlscan");
 const { sendAbuseEmail, verify: verifySmtp } = require("../services/mailer");
+const { blast } = require("../services/blast");
 const { riskScore, suspiciousName } = require("../services/score");
 const { reportLetter, appealLetter } = require("../services/letters");
 const { aiDraft } = require("../services/ai");
@@ -177,6 +178,15 @@ router.post("/report/email", async (req, res) => {
   res.status(result.ok ? 200 : 400).json(result);
 });
 router.get("/smtp/verify", async (req, res) => { res.json(await verifySmtp()); });
+
+// ---- Báo cáo ĐỒNG LOẠT tới nhiều nền tảng (VirusTotal + Netcraft + email abuse desk) ----
+router.post("/report/blast", async (req, res) => {
+  const { domain, brand, evidence, target } = req.body || {};
+  const d = cleanDomain(domain);
+  if (!isValidDomain(d)) return badDomain(res);
+  const r = await blast({ domain: d, brand, evidence, target, user: req.user });
+  res.json(r);
+});
 
 // ---- Xử lý hàng loạt: recon nhẹ cho từng domain ----
 router.post("/batch", async (req, res) => {

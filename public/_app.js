@@ -373,6 +373,51 @@
       aib.addEventListener("click", aiDraftReport);
       $("#rp-copy").parentNode.insertBefore(aib, $("#rp-copy"));
     }
+    // nút BÁO CÁO ĐỒNG LOẠT (tạo một lần) — gửi tự động tới nhiều nền tảng
+    if (!$("#rp-blast")) {
+      var bb = document.createElement("button");
+      bb.id = "rp-blast"; bb.className = "btn primary"; bb.innerHTML = "🚀 Báo cáo đồng loạt";
+      bb.title = "Gửi tự động tới VirusTotal + Netcraft + abuse desk (registrar/APWG) — không cần mở Gmail";
+      bb.addEventListener("click", blastReport);
+      $("#rp-copy").parentNode.insertBefore(bb, $("#rp-copy"));
+    }
+  }
+  async function blastReport() {
+    if (!API_UP) { toast("Cần backend online"); return; }
+    var dom = ($("#rp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
+    var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim();
+    var bb = $("#rp-blast"); bb.disabled = true; var old = bb.innerHTML; bb.innerHTML = "🚀 Đang gửi đồng loạt...";
+    try {
+      var r = await postJSON("/api/report/blast", { domain: dom, brand: brand, evidence: ev, target: target });
+      renderBlastResult(r);
+      var sent = (r && r.results || []).filter(function (x) { return x.ok; }).length;
+      toast(sent ? ("Đã gửi tự động " + sent + " kênh ✓") : "Không gửi được kênh nào — kiểm tra cấu hình");
+    } catch (e) { toast("Lỗi mạng khi gửi đồng loạt"); }
+    finally { bb.disabled = false; bb.innerHTML = old; }
+  }
+  function renderBlastResult(r) {
+    var box = $("#rp-blast-result");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "rp-blast-result"; box.style.marginTop = "14px";
+      $("#rp-letter").parentNode.appendChild(box);
+    }
+    if (!r || !r.results) { box.innerHTML = ""; return; }
+    var auto = r.results.map(function (x) {
+      var st = x.ok ? '<span class="badge b-ok">✓ đã gửi</span>'
+        : (x.skipped ? '<span class="badge b-warn">— bỏ qua</span>' : '<span class="badge b-crit">✕ lỗi</span>');
+      var icon = x.channel === "api" ? "🛡 " : "✉ ";
+      var note = (x.reason || x.detail) ? ' <span style="color:var(--muted); font-size:.75rem">' + esc(x.reason || x.detail) + '</span>' : '';
+      return '<div class="flag"><span>' + icon + esc(x.platform) + '</span><span>' + st + note + '</span></div>';
+    }).join("");
+    var portals = (r.portals || []).map(function (p) {
+      return '<a class="btn ghost" href="' + p.url + '" target="_blank" rel="noopener" style="margin:4px 6px 0 0">' + esc(p.platform) + (p.note ? ' (' + esc(p.note) + ')' : '') + ' ↗</a>';
+    }).join("");
+    box.innerHTML =
+      '<div class="panel" style="background:var(--bg)"><div class="pbody">' +
+      '<h4 style="font-size:.9rem; margin-bottom:8px">✅ Tự động (không cần mở Gmail)</h4>' + auto +
+      (portals ? ('<h4 style="font-size:.9rem; margin:14px 0 6px">Tuỳ chọn — các form này có CAPTCHA/đăng nhập nên không nền tảng nào gửi tự động được. Nội dung đơn đã soạn sẵn ở ô bên trên:</h4><div>' + portals + '</div>') : '') +
+      '</div></div>';
   }
   async function aiDraftReport() {
     if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }
@@ -702,7 +747,7 @@
 
   /* ================= AUTH (đăng nhập nhiều người) ================= */
   var CURRENT_USER = null;
-  function show(el, on, mode) { var e = $(el); if (e) e.style.display = on ? (mode || "flex") : "none"; }
+  function show(el, on, mode) { var e = $(el); if (!e) return; if (on) { e.hidden = false; e.removeAttribute("hidden"); e.style.display = mode || "flex"; } else { e.style.display = "none"; } }
   async function initAuth() {
     var me = null;
     // Dùng fetch trực tiếp (getJSON ném lỗi khi 401, sẽ nuốt mất trạng thái needLogin)
