@@ -705,7 +705,8 @@
   function show(el, on, mode) { var e = $(el); if (e) e.style.display = on ? (mode || "flex") : "none"; }
   async function initAuth() {
     var me = null;
-    try { me = await getJSON("/api/auth/me"); } catch (e) {}
+    // Dùng fetch trực tiếp (getJSON ném lỗi khi 401, sẽ nuốt mất trạng thái needLogin)
+    try { me = await fetch("/api/auth/me", { headers: { accept: "application/json" } }).then(function (r) { return r.json(); }); } catch (e) {}
     // Chưa đăng nhập: /auth/me trả 401 {needLogin:true} HOẶC {enabled:true,user:null}
     if (me && (me.needLogin || (me.enabled && !me.user))) { show("#login-overlay", true); return; }
     CURRENT_USER = me && me.user ? me.user : null;
