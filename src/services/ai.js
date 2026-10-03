@@ -30,46 +30,101 @@ function pickProvider() {
 function buildPrompt({ kind, domain, brand, evidence, receiver, target }) {
   const label = TARGET_LABEL[target] || receiver || "bộ phận tiếp nhận vi phạm";
   const common =
-    "Bạn là trợ lý pháp lý/bảo mật, soạn văn bản TIẾNG VIỆT trang trọng, rõ ràng, lịch sự, đúng mực.\n" +
+    "Bạn là chuyên viên pháp lý & an ninh mạng, soạn văn bản TIẾNG VIỆT gửi bộ phận tiếp nhận vi phạm (abuse desk).\n" +
+    "Người đọc là nhân viên xử lý abuse RẤT BẬN — họ lướt nhanh và chỉ hành động khi đơn NGẮN, RÕ, CÓ CĂN CỨ và NÊU ĐÚNG ĐỀ NGHỊ.\n" +
     "QUY TẮC BẮT BUỘC:\n" +
-    "- Chỉ dựa trên thông tin được cung cấp; KHÔNG bịa thêm tình tiết, số liệu, hay cáo buộc không có căn cứ.\n" +
-    "- Diễn đạt tự nhiên và KHÁC BIỆT mỗi lần (không dùng khuôn mẫu cứng), nhưng vẫn giữ đủ các yếu tố cần thiết.\n" +
-    "- Chừa chỗ trống (dấu gạch ____) cho thông tin liên hệ mà người gửi sẽ tự điền.\n" +
-    "- Xuất ra VĂN BẢN THUẦN (plain text), KHÔNG markdown, KHÔNG giải thích thêm ngoài nội dung lá đơn.";
+    "- Giọng chuyên nghiệp, trực tiếp, dứt khoát. KHÔNG sáo rỗng, KHÔNG lan man, KHÔNG lặp ý, KHÔNG văn hoa.\n" +
+    "- Tổng độ dài 150–250 từ. Mỗi câu một ý. Dùng gạch đầu dòng cho phần dữ kiện và phần đề nghị.\n" +
+    "- CHỈ dùng thông tin được cung cấp; TUYỆT ĐỐI không bịa tình tiết, số liệu, điều luật, tên người hay cáo buộc vô căn cứ.\n" +
+    "- Nêu RÕ hành vi vi phạm cụ thể và ĐỀ NGHỊ XỬ LÝ cụ thể (gỡ bỏ / tạm ngừng / khoá tên miền) kèm mong muốn xử lý sớm.\n" +
+    "- Chừa chỗ trống dạng ____ cho thông tin liên hệ người gửi tự điền. KHÔNG bịa tên/email/điện thoại.\n" +
+    "- Diễn đạt KHÁC NHAU mỗi lần (tránh trùng khuôn mẫu dễ bị lọc spam) nhưng vẫn đủ ý.\n" +
+    "- Xuất VĂN BẢN THUẦN (plain text), KHÔNG markdown, KHÔNG lời dẫn hay giải thích ngoài nội dung lá đơn.";
 
   if (kind === "appeal") {
+    const appealBrief = APPEAL_BRIEF[target] || APPEAL_BRIEF._default;
     return {
       system: common,
       user:
-        "Soạn THƯ KHÁNG CÁO / yêu cầu gỡ cờ (false positive) gửi " + label + ".\n" +
+        "Soạn THƯ KHÁNG CÁO / yêu cầu gỡ cờ sai (false positive) gửi " + label + ".\n" +
         "Tên miền/website: " + domain + "\n" +
         (brand ? "Chủ sở hữu/thương hiệu: " + brand + "\n" : "") +
         "Bằng chứng kèm theo: " + (evidence || "(giấy tờ sở hữu hợp pháp, kết quả rà soát sạch)") + "\n\n" +
-        "Nội dung cần nêu: khẳng định đây là dịch vụ/website hợp pháp, không vi phạm; đề nghị xem xét lại và gỡ cảnh báo/khôi phục trạng thái; nêu các biện pháp đã thực hiện phù hợp với kênh tiếp nhận.",
+        "YÊU CẦU RIÊNG CHO KÊNH NÀY:\n" + appealBrief,
     };
   }
 
-  // report (mặc định)
-  const dmcaExtra =
-    target === "dmca"
-      ? "\nĐÂY LÀ THÔNG BÁO DMCA: phải có song ngữ phần tuyên bố bắt buộc: (1) tuyên bố thiện chí (good faith belief), (2) tuyên bố chính xác và chịu trách nhiệm trước pháp luật (under penalty of perjury) rằng người gửi là chủ sở hữu hoặc được uỷ quyền. Có dòng chữ ký điện tử và ngày."
-      : "";
-  const scamExtra =
-    target === "scam"
-      ? "\nĐÂY LÀ TỐ CÁO WEBSITE CỜ BẠC TRÁI PHÉP / LỪA ĐẢO: nêu rõ dấu hiệu tổ chức/quảng bá cờ bạc trái phép và/hoặc lừa đảo chiếm đoạt tài sản, vi phạm pháp luật Việt Nam và chính sách AUP của nhà cung cấp; đề nghị kiểm tra, gỡ bỏ/tạm ngừng dịch vụ; ghi chú vụ việc đã/đang được trình báo cơ quan chức năng có thẩm quyền."
-      : "";
-
+  // report — mỗi loại kênh có "brief" riêng để văn phong & nội dung KHÁC NHAU rõ rệt.
+  const brief = REPORT_BRIEF[target] || REPORT_BRIEF._default;
   return {
     system: common,
     user:
-      "Soạn ĐƠN BÁO CÁO VI PHẠM (abuse report) gửi " + label + ".\n" +
+      "Soạn ĐƠN BÁO CÁO VI PHẠM gửi " + label + ".\n" +
       "Tên miền/website vi phạm: " + domain + "\n" +
       (brand ? "Thương hiệu bị giả mạo (nếu có): " + brand + "\n" : "") +
-      "Bằng chứng kèm theo: " + (evidence || "(ảnh chụp trang giả mạo, so sánh trang gốc, bản ghi WHOIS/DNS)") + "\n" +
-      "Có tiêu đề đơn, kính gửi, ngày tháng, phần nội dung mô tả hành vi vi phạm, đề nghị xử lý, mục bằng chứng, và phần thông tin liên hệ để trống cho người gửi điền." +
-      dmcaExtra + scamExtra,
+      "Bằng chứng kèm theo: " + (evidence || "(ảnh chụp trang vi phạm, so sánh trang gốc, bản ghi WHOIS/DNS)") + "\n\n" +
+      "YÊU CẦU RIÊNG CHO LOẠI BÁO CÁO NÀY (phải bám sát, viết đúng trọng tâm & văn phong của loại này):\n" + brief,
   };
 }
+
+// Brief riêng cho từng loại báo cáo — để DMCA / cờ bạc-lừa đảo / registrar / host...
+// ra văn bản KHÁC NHAU về nội dung, giọng điệu và đề nghị xử lý.
+const REPORT_BRIEF = {
+  scam:
+    "- Loại: TỐ CÁO WEBSITE CỜ BẠC TRÁI PHÉP / LỪA ĐẢO chiếm đoạt tài sản — giọng KHẨN CẤP, dứt khoát.\n" +
+    "- Nêu dấu hiệu cụ thể: tổ chức/quảng bá cờ bạc, cá độ, nổ hũ, game bài đổi thưởng, hoặc dụ nạp tiền rồi chiếm đoạt.\n" +
+    "- Căn cứ: vi phạm pháp luật Việt Nam (tội tổ chức đánh bạc / lừa đảo) và vi phạm chính sách AUP/điều khoản của nhà cung cấp.\n" +
+    "- Đề nghị: GỠ BỎ / TẠM NGỪNG dịch vụ hoặc KHOÁ tên miền KHẨN; nhấn rủi ro người dùng mất tiền nếu chậm xử lý.\n" +
+    "- Ghi chú: vụ việc đã/đang được trình báo cơ quan chức năng có thẩm quyền (nếu phù hợp). KHÔNG nhắc 'giả mạo thương hiệu' trừ khi thật sự có.",
+  dmca:
+    "- Loại: THÔNG BÁO GỠ BỎ THEO DMCA (vi phạm bản quyền) — giọng pháp lý, chuẩn mực.\n" +
+    "- Mô tả tác phẩm gốc có bản quyền của người gửi và URL bản gốc hợp pháp; chỉ rõ URL vi phạm sao chép trái phép.\n" +
+    "- BẮT BUỘC có 2 tuyên bố (song ngữ Việt–Anh): (1) tuyên bố thiện chí / good faith belief; (2) tuyên bố chính xác và chịu trách nhiệm trước pháp luật / under penalty of perjury rằng người gửi là chủ sở hữu hoặc được uỷ quyền.\n" +
+    "- Có dòng chữ ký điện tử (gõ họ tên) và ngày. KHÔNG dùng ngôn ngữ 'cờ bạc/lừa đảo' — đây thuần tuý về bản quyền.",
+  registrar:
+    "- Loại: BÁO CÁO TỚI NHÀ ĐĂNG KÝ TÊN MIỀN (registrar).\n" +
+    "- Căn cứ: vi phạm chính sách chống lạm dụng của registrar và cam kết ICANN.\n" +
+    "- Đề nghị cụ thể: xác minh và KHOÁ/TẠM NGỪNG (suspend) hoặc thu hồi tên miền; hoặc chuyển hồ sơ tới chủ thể đăng ký.\n" +
+    "- Đính kèm: bản ghi WHOIS/RDAP và ảnh chụp làm bằng chứng.",
+  host:
+    "- Loại: BÁO CÁO TỚI NHÀ CUNG CẤP HOSTING/HẠ TẦNG.\n" +
+    "- Nhấn: nội dung vi phạm đang đặt TRÊN HẠ TẦNG CỦA HỌ, vi phạm AUP.\n" +
+    "- Đề nghị cụ thể: GỠ nội dung vi phạm hoặc TẠM NGỪNG dịch vụ hosting đối với tên miền/URL này.\n" +
+    "- Cung cấp URL và IP cụ thể để họ định vị nhanh.",
+  cloudflare:
+    "- Loại: BÁO CÁO TỚI CLOUDFLARE TRUST & SAFETY.\n" +
+    "- Lưu ý: Cloudflare là CDN/proxy, KHÔNG tự lưu nội dung — nên KHÔNG yêu cầu họ tự gỡ bài.\n" +
+    "- Đề nghị: CHUYỂN TIẾP báo cáo tới nhà cung cấp hạ tầng phía sau (origin host) và registrar, cung cấp IP gốc, áp dụng cảnh báo phù hợp.",
+  google:
+    "- Loại: BÁO CÁO GOOGLE SAFE BROWSING.\n" +
+    "- Nhấn: trang lừa người dùng cung cấp thông tin đăng nhập/thanh toán hoặc là trang lừa đảo.\n" +
+    "- Đề nghị: đưa trang vào danh sách cảnh báo 'Deceptive site ahead' trên Chrome / Safe Browsing.",
+  spamhaus:
+    "- Loại: BÁO CÁO SPAMHAUS.\n" +
+    "- Nhấn: tên miền phục vụ hạ tầng lừa đảo/lạm dụng.\n" +
+    "- Đề nghị: đánh giá và niêm yết tên miền vào Domain Block List (DBL).",
+  urlhaus:
+    "- Loại: GỬI URLHAUS / abuse.ch (chỉ dùng cho URL PHÁT TÁN MÃ ĐỘC/malware).\n" +
+    "- Nêu URL, loại đe doạ (malware/payload), và tham chiếu bằng chứng. Ngắn gọn theo kiểu kỹ thuật.",
+  _default:
+    "- Có tiêu đề đơn, kính gửi, ngày tháng, phần mô tả hành vi vi phạm, đề nghị xử lý cụ thể, mục bằng chứng, và phần liên hệ để trống.",
+};
+
+// Brief riêng cho THƯ KHÁNG CÁO theo từng kênh.
+const APPEAL_BRIEF = {
+  cloudflare:
+    "- Khẳng định dịch vụ hợp pháp, không phishing/không mã độc; mã nguồn đã rà soát sạch.\n- Đề nghị gỡ cờ cảnh báo và/hoặc dừng chuyển cảnh báo tới origin.",
+  google:
+    "- Khẳng định là website chính thức, hợp pháp; đã rà soát qua Search Console (0 threats).\n- Đề nghị 'Request a Review' để gỡ cảnh báo trên Chrome / Safe Browsing.",
+  spamhaus:
+    "- Khẳng định không gửi spam, không liên quan botnet; đã cấu hình SPF/DKIM/DMARC.\n- Đề nghị kiểm tra và gỡ khỏi DBL/các danh sách liên quan.",
+  registrar:
+    "- Khẳng định tên miền thuộc sở hữu hợp pháp, tuân thủ ToS; khiếu nại trước đó là sai sự thật.\n- Đề nghị giữ nguyên trạng thái Active / khôi phục tên miền.",
+  urlhaus:
+    "- Khẳng định file/URL hợp pháp, không chứa chữ ký mã độc.\n- Đề nghị gỡ nhãn khỏi cơ sở dữ liệu (false positive).",
+  _default:
+    "- Khẳng định dịch vụ/website hợp pháp, không vi phạm; đề nghị xem xét lại và gỡ cảnh báo/khôi phục trạng thái; nêu biện pháp đã thực hiện.",
+};
 
 async function callAnthropic({ system, user }) {
   const model = config.aiModel || "claude-3-5-haiku-latest";
@@ -87,7 +142,7 @@ async function callAnthropic({ system, user }) {
       body: JSON.stringify({
         model,
         max_tokens: 1200,
-        temperature: 0.85,
+        temperature: 0.45,
         system,
         messages: [{ role: "user", content: user }],
       }),
@@ -119,7 +174,7 @@ async function callOpenAI({ system, user }) {
       body: JSON.stringify({
         model,
         max_tokens: 1200,
-        temperature: 0.85,
+        temperature: 0.45,
         messages: [
           { role: "system", content: system },
           { role: "user", content: user },

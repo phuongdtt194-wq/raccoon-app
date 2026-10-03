@@ -102,4 +102,36 @@ function vcardRaw(vcardArray, key) {
   } catch (e) { return null; }
 }
 
-module.exports = { lookupRdap };
+// Tra RDAP cho ĐỊA CHỈ IP -> email abuse của nhà cung cấp hosting/mạng (để gỡ nội dung).
+async function lookupIp(ip) {
+  const out = { ip: ip, abuseEmail: null, org: null, name: null, ok: false };
+  try {
+    const res = await fetchWithTimeout(
+      "https://rdap.org/ip/" + encodeURIComponent(ip),
+      { headers: { accept: "application/rdap+json" }, redirect: "follow" }
+    );
+    if (!res.ok) { out.error = "rdap_http_" + res.status; return out; }
+    const j = await res.json();
+    out.ok = true;
+    out.name = j.name || null; // tên netblock (vd "CLOUDFLARENET")
+    const walk = (entities) => {
+      if (!Array.isArray(entities)) return;
+      for (const ent of entities) {
+        const roles = ent.roles || [];
+        if (roles.includes("abuse") && !out.abuseEmail) out.abuseEmail = vcardValue(ent.vcardArray, "email");
+        if ((roles.includes("registrant") || roles.includes("administrative")) && !out.org) {
+          out.org = vcardValue(ent.vcardArray, "org") || vcardValue(ent.vcardArray, "fn");
+        }
+        if (ent.entities) walk(ent.entities);
+      }
+    };
+    walk(j.entities);
+    if (!out.org) out.org = j.name || null;
+    return out;
+  } catch (e) {
+    out.error = String(e && e.message || e);
+    return out;
+  }
+}
+
+module.exports = { lookupRdap, lookupIp };

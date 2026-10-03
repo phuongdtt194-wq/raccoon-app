@@ -403,20 +403,34 @@
       $("#rp-letter").parentNode.appendChild(box);
     }
     if (!r || !r.results) { box.innerHTML = ""; return; }
-    var auto = r.results.map(function (x) {
+    function rowOf(x) {
       var st = x.ok ? '<span class="badge b-ok">✓ đã gửi</span>'
         : (x.skipped ? '<span class="badge b-warn">— bỏ qua</span>' : '<span class="badge b-crit">✕ lỗi</span>');
       var icon = x.channel === "api" ? "🛡 " : "✉ ";
       var note = (x.reason || x.detail) ? ' <span style="color:var(--muted); font-size:.75rem">' + esc(x.reason || x.detail) + '</span>' : '';
       return '<div class="flag"><span>' + icon + esc(x.platform) + '</span><span>' + st + note + '</span></div>';
-    }).join("");
-    var portals = (r.portals || []).map(function (p) {
+    }
+    function portalOf(p) {
       return '<a class="btn ghost" href="' + p.url + '" target="_blank" rel="noopener" style="margin:4px 6px 0 0">' + esc(p.platform) + (p.note ? ' (' + esc(p.note) + ')' : '') + ' ↗</a>';
-    }).join("");
+    }
+    var td = r.results.filter(function (x) { return x.tier === "takedown"; });
+    var bl = r.results.filter(function (x) { return x.tier !== "takedown"; });
+    var pTd = (r.portals || []).filter(function (p) { return p.tier === "takedown"; });
+    var pBl = (r.portals || []).filter(function (p) { return p.tier !== "takedown"; });
+    var host = r.host || {};
+    var hostLine = '<div style="color:var(--muted); font-size:.78rem; margin-bottom:10px">' +
+      '🏢 Registrar: <b>' + esc(host.registrar || "?") + '</b> &nbsp;·&nbsp; Host: <b>' + esc(host.org || host.ip || "?") + '</b>' +
+      (host.behindCloudflare ? ' &nbsp;·&nbsp; <span style="color:var(--warn)">⚠ nấp sau Cloudflare</span>' : '') +
+      '</div>';
     box.innerHTML =
       '<div class="panel" style="background:var(--bg)"><div class="pbody">' +
-      '<h4 style="font-size:.9rem; margin-bottom:8px">✅ Tự động (không cần mở Gmail)</h4>' + auto +
-      (portals ? ('<h4 style="font-size:.9rem; margin:14px 0 6px">Tuỳ chọn — các form này có CAPTCHA/đăng nhập nên không nền tảng nào gửi tự động được. Nội dung đơn đã soạn sẵn ở ô bên trên:</h4><div>' + portals + '</div>') : '') +
+      hostLine +
+      '<h4 style="font-size:.9rem; margin-bottom:8px; color:var(--crit)">🎯 Thu hồi tận gốc — khoá tên miền / gỡ nội dung (nhanh nhất, tự động qua email)</h4>' +
+      (td.map(rowOf).join("") || '<div class="note">Không tra được abuse desk của registrar/host cho domain này.</div>') +
+      (pTd.length ? ('<div style="margin-top:8px">' + pTd.map(portalOf).join("") + '</div>') : '') +
+      '<h4 style="font-size:.9rem; margin:16px 0 8px">🛡 Cảnh báo & chặn người dùng — blocklist/trình duyệt (tự động)</h4>' +
+      bl.map(rowOf).join("") +
+      (pBl.length ? ('<h4 style="font-size:.82rem; margin:12px 0 6px; color:var(--muted)">Tuỳ chọn — form có CAPTCHA/đăng nhập, không gửi tự động được (nội dung đơn đã soạn sẵn ở ô trên):</h4><div>' + pBl.map(portalOf).join("") + '</div>') : '') +
       '</div></div>';
   }
   async function aiDraftReport() {

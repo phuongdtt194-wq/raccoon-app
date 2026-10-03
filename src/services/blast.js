@@ -14,7 +14,8 @@
 
 const config = require("../config");
 const { fetchWithTimeout, cleanDomain } = require("../util");
-const { lookupRdap } = require("./rdap");
+const { lookupRdap, lookupIp } = require("./rdap");
+const { lookupDns } = require("./dns");
 const { lookupRegistrar } = require("../registrars");
 const { sendAbuseEmail } = require("./mailer");
 const { reportLetter } = require("./letters");
@@ -68,28 +69,72 @@ async function submitNetcraft(url, reporterEmail, reason) {
   }
 }
 
-// Tra địa chỉ abuse NGAY LÚC GỬI từ WHOIS (không lấy từ nội dung ngoài).
-async function resolveAbuseEmails(domain) {
-  const out = [];
+// Tra ĐÍCH BÁO CÁO ngay lúc gửi (từ WHOIS/DNS, KHÔNG lấy từ nội dung ngoài) và
+// XẾP HẠNG theo sức mạnh thu hồi:
+//   tier "takedown" (thu hồi tận gốc): registrar (khoá tên miền) + hosting/IP (gỡ nội dung) + CDN.
+//   tier "blocklist" (chặn/cảnh báo nhanh, không thu hồi): APWG, VirusTotal, Netcraft...
+async function resolveTargets(domain) {
+  const emails = []; // { email, label, tier }
+  const seen = new Set();
+  const add = (email, label, tier) => {
+    if (!email || String(email).indexOf("@") < 0) return;
+    const e = String(email).toLowerCase();
+    if (seen.has(e)) return;
+    seen.add(e);
+    emails.push({ email: e, label, tier });
+  };
+
+  let behindCloudflare = false, ip = null, hostOrg = null, registrar = "registrar";
+
+  // Registrar — đòn thu hồi mạnh nhất (khoá/suspend chính tên miền).
+  let rdap = {};
+  try { rdap = await lookupRdap(domain); } catch (e) {}
+  const reg = lookupRegistrar(rdap && rdap.registrar);
+  registrar = (rdap && rdap.registrar) || (reg && reg.name) || "registrar";
+  add(rdap && rdap.abuseEmail, "Registrar " + registrar + " — đề nghị KHOÁ/suspend tên miền", "takedown");
+  if (reg && reg.abuse) add(reg.abuse, "Registrar " + registrar + " (abuse) — KHOÁ/suspend tên miền", "takedown");
+
+  // Hosting/IP — đòn thu hồi mạnh thứ 2 (gỡ nội dung / tạm ngừng dịch vụ).
   try {
-    const rdap = await lookupRdap(domain);
-    if (rdap && rdap.abuseEmail) out.push(rdap.abuseEmail);
-    const reg = lookupRegistrar(rdap && rdap.registrar);
-    if (reg && reg.abuse) out.push(reg.abuse);
+    const dnsInfo = await lookupDns(domain);
+    const ns = (dnsInfo.ns || []).map((x) => String(x).toLowerCase());
+    behindCloudflare = ns.some((n) => n.endsWith("cloudflare.com"));
+    ip = (dnsInfo.a || [])[0] || null;
+    if (ip) {
+      const ipr = await lookupIp(ip);
+      hostOrg = (ipr && (ipr.org || ipr.name)) || null;
+      if (/cloudflare/i.test(hostOrg || "")) behindCloudflare = true;
+      if (ipr && ipr.abuseEmail) {
+        const label = behindCloudflare
+          ? "Cloudflare (CDN che host thật) — chuyển tới host gốc"
+          : ("Hosting " + (hostOrg || ip) + " — đề nghị GỠ nội dung/tạm ngừng");
+        add(ipr.abuseEmail, label, "takedown");
+      }
+    }
   } catch (e) {}
-  return out;
+
+  // APWG — blocklist trình duyệt (bảo vệ người dùng nhanh, KHÔNG thu hồi domain).
+  add(APWG_EMAIL, "APWG — đưa vào blocklist trình duyệt", "blocklist");
+
+  return { emails, behindCloudflare, ip, hostOrg, registrar };
 }
 
-// Cổng web CÒN LẠI bắt buộc điền tay — các form này có CAPTCHA/đăng nhập nên
-// KHÔNG nền tảng nào (kể cả dịch vụ thương mại) gửi tự động qua API công khai được.
-// Để mục tùy chọn, không phải bước bắt buộc.
-function webPortals(url) {
-  return [
-    { platform: "Google Safe Browsing", url: "https://safebrowsing.google.com/safebrowsing/report_phish/?url=" + encodeURIComponent(url), note: "form có CAPTCHA" },
-    { platform: "Cloudflare Abuse", url: "https://abuse.cloudflare.com/phishing", note: "form có CAPTCHA" },
-    { platform: "PhishTank", url: "https://www.phishtank.com/add_web_phish.php", note: "cần đăng nhập" },
-    { platform: "Microsoft SmartScreen", url: "https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site", note: "form có CAPTCHA" },
+// Cổng web bắt buộc điền tay — form có CAPTCHA/đăng nhập nên KHÔNG nền tảng nào
+// (kể cả dịch vụ thương mại) gửi tự động qua API công khai được. Mục tùy chọn.
+function webPortals(url, behindCloudflare) {
+  const list = [
+    { platform: "Google Safe Browsing", url: "https://safebrowsing.google.com/safebrowsing/report_phish/?url=" + encodeURIComponent(url), note: "form có CAPTCHA", tier: "blocklist" },
+    { platform: "Microsoft SmartScreen", url: "https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site", note: "form có CAPTCHA", tier: "blocklist" },
+    { platform: "PhishTank", url: "https://www.phishtank.com/add_web_phish.php", note: "cần đăng nhập", tier: "blocklist" },
   ];
+  // Cloudflare abuse: ưu tiên lên đầu nếu site nấp sau Cloudflare (giúp lộ/chuyển host gốc).
+  list.unshift({
+    platform: "Cloudflare Abuse",
+    url: "https://abuse.cloudflare.com/",
+    note: behindCloudflare ? "⚠ site đang nấp sau Cloudflare — báo để lộ/chuyển host gốc" : "chỉ cần nếu site dùng Cloudflare",
+    tier: behindCloudflare ? "takedown" : "blocklist",
+  });
+  return list;
 }
 
 // user: { email, smtp } của người đang đăng nhập (gửi bằng danh tính của họ nếu có).
@@ -99,30 +144,37 @@ async function blast({ domain, brand, evidence, target, user }) {
   const results = [];
   const letter = reportLetter({ domain: d, brand: brand || "(thương hiệu của chúng tôi)", evidence: evidence || "(đính kèm ảnh chụp màn hình trang vi phạm và trang gốc)", target: target || "scam" });
 
-  // 1) VirusTotal (API) — buộc mọi engine quét lại.
-  results.push(await submitVirusTotal(url, d));
+  // Tra đích + ưu tiên kênh THU HỒI (registrar/host) trước kênh blocklist.
+  const t = await resolveTargets(d);
+  const rank = (x) => (x.tier === "takedown" ? 0 : 1);
+  const ordered = t.emails.slice().sort((a, b) => rank(a) - rank(b));
 
-  // 2) Netcraft (API) — nguồn chống lừa đảo lớn, gửi tự động.
-  const reporterEmail = (user && user.email) || "";
-  results.push(await submitNetcraft(url, reporterEmail, "Brand impersonation / phishing / scam — " + d));
-
-  // 3) Email abuse desk (tự động qua SMTP): registrar (WHOIS) + APWG.
-  const toSet = new Set();
-  (await resolveAbuseEmails(d)).forEach((e) => { if (e && e.indexOf("@") > 0) toSet.add(String(e).toLowerCase()); });
-  toSet.add(APWG_EMAIL);
-  const subject = "Phishing/scam report: " + d;
-  for (const to of toSet) {
-    if (!config.has.smtp) { results.push({ platform: to, channel: "email", ok: false, skipped: true, reason: "chưa cấu hình SMTP" }); continue; }
+  // Email abuse desk (tự động qua SMTP) — takedown trước, blocklist sau.
+  const subject = (target === "scam")
+    ? ("Illegal gambling / scam site report: " + d)
+    : ("Phishing / brand-impersonation report: " + d);
+  for (const tg of ordered) {
+    if (!config.has.smtp) { results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: false, skipped: true, reason: "chưa cấu hình SMTP" }); continue; }
     const r = await sendAbuseEmail({
-      to, subject, text: letter,
+      to: tg.email, subject, text: letter,
       replyTo: (user && user.email) || undefined,
       from: user && user.email,
       smtp: user && user.smtp,
     }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
-    results.push({ platform: to === APWG_EMAIL ? ("APWG — " + to) : to, channel: "email", ok: !!(r && r.ok), reason: r && r.reason });
+    results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: !!(r && r.ok), reason: r && r.reason });
   }
 
-  return { ok: true, domain: d, letter, results, portals: webPortals(url) };
+  // VirusTotal (API) — aggregator/blocklist.
+  const vt = await submitVirusTotal(url, d); vt.tier = "blocklist"; results.push(vt);
+
+  // Netcraft (API) — blocklist chống lừa đảo.
+  const nc = await submitNetcraft(url, (user && user.email) || "", "Illegal gambling / scam site — " + d); nc.tier = "blocklist"; results.push(nc);
+
+  return {
+    ok: true, domain: d, letter,
+    host: { ip: t.ip, org: t.hostOrg, registrar: t.registrar, behindCloudflare: t.behindCloudflare },
+    results, portals: webPortals(url, t.behindCloudflare),
+  };
 }
 
 module.exports = { blast };
