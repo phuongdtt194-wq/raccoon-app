@@ -76,7 +76,7 @@ function dmcaLetter({ domain, brand, evidence }) {
 function reportLetter({ domain, brand, evidence, receiver, target }) {
   if (target === "dmca") return dmcaLetter({ domain, brand, evidence, receiver });
   const b = brand || "(thương hiệu của chúng tôi)";
-  const bodyFn = REPORT_BODY[target] || REPORT_BODY.registrar;
+  const bodyFn = brand ? (REPORT_BODY[target] || REPORT_BODY.registrar) : (REPORT_BODY.scam || REPORT_BODY.registrar);
   return [
     "ĐƠN BÁO CÁO VI PHẠM / ABUSE REPORT",
     "------------------------------------",
@@ -84,7 +84,7 @@ function reportLetter({ domain, brand, evidence, receiver, target }) {
     "Ngày: " + viDate(),
     "",
     "Tên miền vi phạm: " + domain,
-    "Thương hiệu bị giả mạo: " + b,
+    ...(brand ? ["Thương hiệu bị giả mạo: " + brand] : []),
     "",
     "Nội dung:",
     bodyFn(domain, b),

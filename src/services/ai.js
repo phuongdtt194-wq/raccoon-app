@@ -57,21 +57,41 @@ function commonRules(lang) {
   );
 }
 
-// Khối hướng dẫn thêm do NGƯỜI DÙNG tự nhập (tuỳ chọn) — ưu tiên cao, ghi đè giọng mặc định.
-function instructionsBlock(instructions, lang) {
-  const txt = String(instructions || "").trim();
-  if (!txt) return "";
-  const head = lang === "en"
-    ? "\n\nADDITIONAL USER INSTRUCTIONS (follow these closely; they override default tone where they conflict):\n"
-    : "\n\nHƯỚNG DẪN THÊM TỪ NGƯỜI DÙNG (bám sát; ưu tiên hơn giọng mặc định nếu mâu thuẫn):\n";
-  return head + txt;
+// CHẾ ĐỘ THEO PROMPT: khi người dùng gõ yêu cầu, yêu cầu đó là LỆNH CHÍNH — AI làm đúng như được bảo
+// (ngôn ngữ, độ dài, giọng, viết lại, dịch...). Mặc định của hệ thống chỉ là tham khảo.
+const DIRECT_SYSTEM =
+  "You draft and edit letters sent to abuse desks, registrars, hosts and safety teams (anti-scam, anti-gambling, brand protection, DMCA, appeals).\n" +
+  "The USER REQUEST is your main command. Carry it out EXACTLY and literally: language, length, tone, structure, what to add or remove, " +
+  "whether to rewrite / translate / shorten / extend the current letter. It overrides every default below.\n" +
+  "Only these limits are fixed: use only the facts provided (never invent names, laws, numbers or contacts; leave ____ blanks for missing contact details), " +
+  "and output ONLY the finished letter as plain text — no preamble, no explanation, no markdown.";
+
+function buildDirect({ kind, domain, brand, evidence, label, brief, instructions, lang, current }) {
+  const draft = String(current || "").trim().slice(0, 6000);
+  const fallbackLang = lang === "en" ? "English" : "Vietnamese";
+  return {
+    system: DIRECT_SYSTEM,
+    user:
+      "USER REQUEST (do exactly this):\n" + String(instructions).trim() + "\n\n" +
+      "--- Context ---\n" +
+      "Letter type: " + (kind === "appeal" ? "appeal / false-positive removal request" : "abuse report") + " to " + label + "\n" +
+      "Domain/website: " + domain + "\n" +
+      (brand ? "Brand: " + brand + "\n" : "") +
+      (evidence ? "Evidence: " + evidence + "\n" : "") +
+      (draft ? "\nCurrent letter in the editor (apply the request to this letter when it asks to rewrite/translate/edit/shorten...):\n<<<\n" + draft + "\n>>>\n" : "") +
+      "\nDefault guidance for this channel (use only where it does not conflict with the user request):\n" + brief + "\n\n" +
+      "Language: whatever the user request asks for; if it names none, write in " + fallbackLang + ".",
+  };
 }
 
-function buildPrompt({ kind, domain, brand, evidence, receiver, target, instructions, lang }) {
+function buildPrompt({ kind, domain, brand, evidence, receiver, target, instructions, lang, current }) {
   const en = lang === "en";
   const label = TARGET_LABEL[target] || receiver || (en ? "the abuse/complaints team" : "bộ phận tiếp nhận vi phạm");
+  if (String(instructions || "").trim()) {
+    const brief = kind === "appeal" ? (APPEAL_BRIEF[target] || APPEAL_BRIEF._default) : (REPORT_BRIEF[target] || REPORT_BRIEF._default);
+    return buildDirect({ kind, domain, brand, evidence, label, brief, instructions, lang, current });
+  }
   const common = commonRules(lang);
-  const extra = instructionsBlock(instructions, lang);
 
   if (kind === "appeal") {
     const appealBrief = APPEAL_BRIEF[target] || APPEAL_BRIEF._default;
@@ -82,7 +102,7 @@ function buildPrompt({ kind, domain, brand, evidence, receiver, target, instruct
         (en ? "Domain/website: " : "Tên miền/website: ") + domain + "\n" +
         (brand ? ((en ? "Owner/brand: " : "Chủ sở hữu/thương hiệu: ") + brand + "\n") : "") +
         (en ? "Attached evidence: " : "Bằng chứng kèm theo: ") + (evidence || (en ? "(proof of legal ownership, clean scan results)" : "(giấy tờ sở hữu hợp pháp, kết quả rà soát sạch)")) + "\n\n" +
-        (en ? "CHANNEL-SPECIFIC REQUIREMENTS:\n" : "YÊU CẦU RIÊNG CHO KÊNH NÀY:\n") + appealBrief + extra,
+        (en ? "CHANNEL-SPECIFIC REQUIREMENTS:\n" : "YÊU CẦU RIÊNG CHO KÊNH NÀY:\n") + appealBrief,
     };
   }
 
@@ -95,7 +115,7 @@ function buildPrompt({ kind, domain, brand, evidence, receiver, target, instruct
       (en ? "Violating domain/website: " : "Tên miền/website vi phạm: ") + domain + "\n" +
       (brand ? ((en ? "Impersonated brand (if any): " : "Thương hiệu bị giả mạo (nếu có): ") + brand + "\n") : "") +
       (en ? "Attached evidence: " : "Bằng chứng kèm theo: ") + (evidence || (en ? "(screenshots of the violating page vs the original, WHOIS/DNS records)" : "(ảnh chụp trang vi phạm, so sánh trang gốc, bản ghi WHOIS/DNS)")) + "\n\n" +
-      (en ? "REQUIREMENTS FOR THIS REPORT TYPE (follow closely — correct focus & tone for this type):\n" : "YÊU CẦU RIÊNG CHO LOẠI BÁO CÁO NÀY (phải bám sát, viết đúng trọng tâm & văn phong của loại này):\n") + brief + extra,
+      (en ? "REQUIREMENTS FOR THIS REPORT TYPE (follow closely — correct focus & tone for this type):\n" : "YÊU CẦU RIÊNG CHO LOẠI BÁO CÁO NÀY (phải bám sát, viết đúng trọng tâm & văn phong của loại này):\n") + brief,
   };
 }
 
@@ -173,7 +193,7 @@ async function callAnthropic({ system, user }) {
       },
       body: JSON.stringify({
         model,
-        max_tokens: 1200,
+        max_tokens: 2000,
         temperature: 0.45,
         system,
         messages: [{ role: "user", content: user }],
@@ -205,7 +225,7 @@ async function callOpenAI({ system, user }) {
       },
       body: JSON.stringify({
         model,
-        max_tokens: 1200,
+        max_tokens: 2000,
         temperature: 0.45,
         messages: [
           { role: "system", content: system },
@@ -226,11 +246,11 @@ async function callOpenAI({ system, user }) {
 }
 
 // kind: "report" | "appeal"; lang: "vi" | "en"; instructions: hướng dẫn thêm do người dùng nhập
-async function aiDraft({ kind, domain, brand, evidence, receiver, target, instructions, lang }) {
+async function aiDraft({ kind, domain, brand, evidence, receiver, target, instructions, lang, current }) {
   if (!domain) return { ok: false, reason: "Thiếu tên miền" };
   const provider = pickProvider();
   if (!provider) return { ok: false, reason: "Chưa cấu hình AI key (ANTHROPIC_API_KEY hoặc OPENAI_API_KEY) ở backend" };
-  const prompt = buildPrompt({ kind: kind === "appeal" ? "appeal" : "report", domain, brand, evidence, receiver, target, instructions, lang: lang === "en" ? "en" : "vi" });
+  const prompt = buildPrompt({ kind: kind === "appeal" ? "appeal" : "report", domain, brand, evidence, receiver, target, instructions, current, lang: lang === "en" ? "en" : "vi" });
   return provider === "anthropic" ? callAnthropic(prompt) : callOpenAI(prompt);
 }
 

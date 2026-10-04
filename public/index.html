@@ -597,7 +597,7 @@ my-brand-pay.net</textarea>
         <div class="pbody">
           <div class="grid3" style="grid-template-columns: 1.4fr 1fr; gap:18px; display:grid">
             <div style="display:flex; flex-direction:column; gap:14px">
-              <label class="fld"><span>Tên miền vi phạm</span><input class="inp mono" id="rp-dom" value="brand-verify.vn"></label>
+              <label class="fld"><span>Tên miền vi phạm</span><input class="inp mono" id="rp-dom" value="" placeholder="VD: ae888xyz.cc hoặc dán cả link"></label>
               <div class="grid2">
                 <label class="fld"><span>Gửi tới</span>
                   <select class="inp" id="rp-target">
@@ -610,9 +610,9 @@ my-brand-pay.net</textarea>
                     <option value="scam">Web cờ bạc/lừa đảo phạm pháp</option>
                   </select>
                 </label>
-                <label class="fld"><span>Thương hiệu bị giả mạo</span><input class="inp" id="rp-brand" value="Brand Official"></label>
+                <label class="fld"><span>Thương hiệu bị giả mạo (nếu có)</span><input class="inp" id="rp-brand" value="" placeholder="Bỏ trống nếu web không mạo danh ai"></label>
               </div>
-              <label class="fld"><span>Bằng chứng (link ảnh chụp, so sánh, WHOIS…)</span><input class="inp" id="rp-ev" value="https://brand.vn/official, ảnh chụp trang giả mạo"></label>
+              <label class="fld"><span>Bằng chứng (tuỳ chọn)</span><input class="inp" id="rp-ev" value="" placeholder="Tự chụp màn hình trang chủ khi nhập tên miền. Có thể dán link ảnh của bạn thay thế."></label>
               <label class="fld"><span>Hướng dẫn thêm cho AI (tuỳ chọn — giọng văn, điểm cần nhấn, độ dài…)</span><textarea class="inp" id="rp-instr" rows="2" placeholder="VD: viết thật ngắn gọn, nhấn tính khẩn cấp, yêu cầu phản hồi trong 24h, giọng cứng rắn…"></textarea></label>
               <label class="fld"><span>Nội dung đơn (tự soạn, bạn chỉnh được)</span><textarea class="inp mono" id="rp-letter" rows="10"></textarea></label>
               <div style="display:flex; gap:9px; flex-wrap:wrap">
@@ -648,7 +648,7 @@ my-brand-pay.net</textarea>
         <div class="pbody">
           <div class="grid3" style="grid-template-columns: 1.4fr 1fr; gap:18px; display:grid">
             <div style="display:flex; flex-direction:column; gap:14px">
-              <label class="fld"><span>Tên miền cần kháng cáo</span><input class="inp mono" id="dp-dom" value="myshop-official.com"></label>
+              <label class="fld"><span>Tên miền cần kháng cáo</span><input class="inp mono" id="dp-dom" value="" placeholder="VD: myshop.vn"></label>
               <div class="grid2">
                 <label class="fld"><span>Đơn vị cần kháng cáo</span>
                   <select class="inp" id="dp-target">
@@ -668,7 +668,7 @@ my-brand-pay.net</textarea>
                   </select>
                 </label>
               </div>
-              <label class="fld"><span>Bằng chứng tính hợp pháp</span><input class="inp" id="dp-ev" value="https://myshop-official.com/legal/business-license.pdf, WHOIS verified"></label>
+              <label class="fld"><span>Bằng chứng tính hợp pháp</span><input class="inp" id="dp-ev" value="" placeholder="Link giấy phép kinh doanh, kết quả quét sạch, WHOIS…"></label>
               <label class="fld"><span>Hướng dẫn thêm cho AI (tuỳ chọn)</span><textarea class="inp" id="dp-instr" rows="2" placeholder="VD: giọng hợp tác, nêu rõ đã khắc phục, xin phản hồi sớm…"></textarea></label>
               <label class="fld">
                 <span style="display:flex; justify-content:space-between; align-items:center">Thư giải trình

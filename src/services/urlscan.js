@@ -74,4 +74,62 @@ async function triageUrl(url) {
 
 function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
 
-module.exports = { triageUrl };
+// ===== Ảnh chụp trang chủ làm BẰNG CHỨNG =====
+// Nộp URL lên urlscan (public để bên nhận báo cáo mở xem được), chờ chụp xong, trả link ảnh PNG.
+// Cache theo domain 6 giờ để không chụp lại liên tục.
+const shotCache = new Map();
+async function screenshot(url, opts) {
+  opts = opts || {};
+  if (!config.has.urlscan) return { ok: false, reason: "Chưa cấu hình URLSCAN_API_KEY" };
+  let host = "";
+  try { host = new URL(url).hostname.replace(/^www\./, ""); } catch (_) { return { ok: false, reason: "URL không hợp lệ" }; }
+  const hit = shotCache.get(host);
+  if (hit && Date.now() - hit.at < 6 * 3600 * 1000) return hit.data;
+  try {
+    const subRes = await fetchWithTimeout("https://urlscan.io/api/v1/scan/", {
+      method: "POST",
+      headers: { "API-Key": config.urlscanKey, "content-type": "application/json" },
+      body: JSON.stringify({ url: url, visibility: "public", tags: ["raccoon-evidence"] }),
+    });
+    if (subRes.status === 429) return { ok: false, reason: "urlscan giới hạn tần suất, thử lại sau ít phút" };
+    if (!subRes.ok) {
+      let msg = "urlscan HTTP " + subRes.status;
+      try { const e = await subRes.json(); if (e && (e.description || e.message)) msg = e.description || e.message; } catch (_) {}
+      return { ok: false, reason: msg };
+    }
+    const sub = await subRes.json();
+    const uuid = sub.uuid;
+    const data = {
+      ok: true, uuid: uuid,
+      image: "https://urlscan.io/screenshots/" + uuid + ".png",
+      result: "https://urlscan.io/result/" + uuid + "/",
+      takenAt: new Date().toISOString(),
+      ready: false,
+    };
+    const tries = opts.wait === false ? 0 : 12; // ~36s
+    for (let i = 0; i < tries; i++) {
+      await sleep(3000);
+      const r = await fetchWithTimeout(sub.api, { headers: { "API-Key": config.urlscanKey } });
+      if (r.status === 200) {
+        data.ready = true;
+        try { const j = await r.json(); if (j && j.page && j.page.url) data.finalUrl = j.page.url; } catch (_) {}
+        break;
+      }
+    }
+    if (data.ready) shotCache.set(host, { at: Date.now(), data: data });
+    return data;
+  } catch (e) {
+    return { ok: false, reason: String(e && e.message || e) };
+  }
+}
+
+// Câu bằng chứng gắn vào đơn.
+function evidenceText(shot, en) {
+  if (!shot || !shot.ok) return "";
+  const day = new Date(shot.takenAt || Date.now()).toISOString().slice(0, 10);
+  return en
+    ? "Homepage screenshot (urlscan.io, " + day + "): " + shot.image + " ; full scan report: " + shot.result
+    : "Ảnh chụp trang chủ (urlscan.io, " + day + "): " + shot.image + " ; báo cáo quét đầy đủ: " + shot.result;
+}
+
+module.exports = { triageUrl, screenshot, evidenceText };

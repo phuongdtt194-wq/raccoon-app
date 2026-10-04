@@ -13,6 +13,7 @@
 // KHÔNG lấy từ nội dung do bên ngoài cung cấp.
 
 const config = require("../config");
+const { screenshot, evidenceText } = require("./urlscan");
 const { fetchWithTimeout, cleanDomain } = require("../util");
 const { lookupRdap, lookupIp } = require("./rdap");
 const { lookupDns } = require("./dns");
@@ -180,9 +181,13 @@ async function blast({ domain, brand, evidence, target, user, lang }) {
   const d = cleanDomain(domain);
   const url = toUrl(domain);
   const results = [];
+  if (!String(evidence || "").trim()) {
+    const shot = await screenshot(url).catch(() => null);
+    evidence = evidenceText(shot, en) || evidence;
+  }
   const letter = en
     ? englishLetter(d, brand, evidence, target || "scam")
-    : reportLetter({ domain: d, brand: brand || "(thương hiệu của chúng tôi)", evidence: evidence || "(đính kèm ảnh chụp màn hình trang vi phạm và trang gốc)", target: target || "scam" });
+    : reportLetter({ domain: d, brand: brand, evidence: evidence || "(đính kèm ảnh chụp màn hình trang vi phạm và trang gốc)", target: target || "scam" });
 
   // Tra đích + ưu tiên kênh THU HỒI (registrar/host) trước kênh blocklist.
   const t = await resolveTargets(d, en);

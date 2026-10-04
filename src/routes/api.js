@@ -9,7 +9,7 @@ const { vtDomain } = require("../services/virustotal");
 const { sbLookup } = require("../services/safebrowsing");
 const { spamhausCheck } = require("../services/spamhaus");
 const { urlhausHost, urlhausSubmit } = require("../services/urlhaus");
-const { triageUrl } = require("../services/urlscan");
+const { triageUrl, screenshot, evidenceText } = require("../services/urlscan");
 const { sendAbuseEmail, verify: verifySmtp } = require("../services/mailer");
 const { blast } = require("../services/blast");
 const { riskScore, suspiciousName } = require("../services/score");
@@ -148,6 +148,15 @@ router.get("/triage", async (req, res) => {
   res.json(await triageUrl(url));
 });
 
+// ---- Bằng chứng: chụp màn hình trang chủ website bị báo cáo ----
+router.post("/evidence/screenshot", async (req, res) => {
+  const url = cleanUrl((req.body || {}).domain || (req.body || {}).url);
+  if (!url) return res.status(400).json({ ok: false, reason: "URL không hợp lệ" });
+  const shot = await screenshot(url);
+  if (shot.ok) shot.text = evidenceText(shot, (req.body || {}).lang === "en");
+  res.json(shot);
+});
+
 // ---- Soạn đơn (không gửi) ----
 router.post("/letter/report", (req, res) => {
   const { domain, brand, evidence, receiver, target } = req.body || {};
@@ -159,10 +168,10 @@ router.post("/letter/appeal", (req, res) => {
 });
 // ---- Soạn đơn bằng AI (tuỳ chọn; mỗi lần một bản khác nhau) ----
 router.post("/letter/ai", async (req, res) => {
-  const { kind, domain, brand, evidence, receiver, target, instructions, lang } = req.body || {};
+  const { kind, domain, brand, evidence, receiver, target, instructions, lang, current } = req.body || {};
   const d = cleanDomain(domain);
   if (!isValidDomain(d)) return badDomain(res);
-  const r = await aiDraft({ kind, domain: d, brand, evidence, receiver, target, instructions, lang });
+  const r = await aiDraft({ kind, domain: d, brand, evidence, receiver, target, instructions, lang, current });
   res.status(r.ok ? 200 : 400).json(r);
 });
 

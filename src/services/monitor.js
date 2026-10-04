@@ -18,6 +18,7 @@ const { cleanDomain } = require("../util");
 const { recentlySent, markSent } = require("./reportlog");
 
 const config = require("../config");
+const { screenshot, evidenceText } = require("./urlscan");
 
 // Kênh nào gửi được qua email (có abuse email); kênh khác chỉ có cổng web.
 const EMAIL_TARGETS = { registrar: true, host: true, scam: true };
@@ -96,9 +97,10 @@ function mentionsBrand(domain, title, terms) {
 
 async function draftFor(campaign, keyword, domain) {
   const brand = campaign.name;
+  const shot = await screenshot("https://" + domain + "/").catch(() => null);
   const evidence =
     'Phát hiện trên TRANG 1 kết quả tìm kiếm cho từ khoá "' + keyword + '" (ngày ' +
-    new Date().toLocaleDateString("vi-VN") + '). Đề nghị kèm ảnh chụp màn hình trang kết quả và trang đích.';
+    new Date().toLocaleDateString("vi-VN") + ').' + (shot && shot.ok ? " " + evidenceText(shot, false) : "");
   const target = campaign.reportTarget || "registrar";
   if (campaign.useAI) {
     const r = await aiDraft({ kind: "report", domain, brand, evidence, target }).catch(() => null);

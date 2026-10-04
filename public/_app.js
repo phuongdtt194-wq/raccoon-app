@@ -76,6 +76,16 @@
     "Tên miền vi phạm": "Violating domain", "Gửi tới": "Send to", "Cloudflare Abuse": "Cloudflare Abuse",
     "DMCA (gỡ bản quyền)": "DMCA (copyright takedown)", "Thương hiệu bị giả mạo": "Impersonated brand",
     "Bằng chứng (link ảnh chụp, so sánh, WHOIS…)": "Evidence (screenshot links, comparison, WHOIS…)",
+    "Thương hiệu bị giả mạo (nếu có)": "Impersonated brand (if any)", "Bằng chứng (tuỳ chọn)": "Evidence (optional)",
+    "VD: ae888xyz.cc hoặc dán cả link": "e.g. ae888xyz.cc or paste the full link",
+    "Bỏ trống nếu web không mạo danh ai": "Leave empty if the site impersonates no one",
+    "Tự chụp màn hình trang chủ khi nhập tên miền. Có thể dán link ảnh của bạn thay thế.": "The homepage is screenshotted automatically when you enter a domain. You can paste your own image link instead.",
+    "Cần cấu hình URLSCAN_API_KEY để tự chụp màn hình": "Set URLSCAN_API_KEY to enable automatic screenshots", "Đang chụp màn hình trang chủ": "Taking a homepage screenshot of",
+    "Ảnh đang xử lý, mở link urlscan để xem.": "Image still processing — open the urlscan link to view it.",
+    "Ảnh chụp trang chủ đã gắn vào bằng chứng": "Homepage screenshot attached as evidence", "Chụp lại": "Retake",
+    "Không chụp được màn hình": "Couldn't take a screenshot", "đã gắn link tra cứu thay thế.": "lookup links attached instead.",
+    "Đang chờ ảnh chụp màn hình…": "Waiting for the screenshot…",
+    "VD: myshop.vn": "e.g. myshop.com", "Link giấy phép kinh doanh, kết quả quét sạch, WHOIS…": "Business license link, clean scan results, WHOIS…",
     "Hướng dẫn thêm cho AI (tuỳ chọn — giọng văn, điểm cần nhấn, độ dài…)": "Extra instructions for AI (optional — tone, key points, length…)",
     "Nội dung đơn (tự soạn, bạn chỉnh được)": "Letter content (auto-drafted, you can edit)",
     "Sao chép đơn": "Copy letter", "Mở cổng báo cáo chính thức": "Open official report portal",
@@ -379,7 +389,7 @@
     var lv = $("#recon-level"); lv.textContent = d.risk.level === "crit" ? "Nguy cơ cao (nghi phishing)" : d.risk.level === "warn" ? "Cần theo dõi" : "Rủi ro thấp"; lv.className = "badge b-" + d.risk.level;
     $("#recon-flags").innerHTML = flagRows((d.risk.flags || []).map(function (f) { return f.k ? [f.k, f.v, f.bad ? "var(--crit)" : "var(--fg)"] : f; }));
     $("#recon-rdap").href = "https://rdap.org/domain/" + encodeURIComponent(dom);
-    $("#recon-toreport").onclick = function () { $("#rp-dom").value = dom; renderReport(); navigate("report"); };
+    $("#recon-toreport").onclick = function () { $("#rp-dom").value = dom; renderReport(); navigate("report"); takeScreenshot(false); };
     badge(live);
   }
   $("#recon-run").addEventListener("click", runRecon);
@@ -578,13 +588,67 @@
       "\n7) CHỮ KÝ / Signature (gõ họ tên đầy đủ): ____________________\n" +
       "   Ngày / Date: " + new Date().toLocaleDateString("vi-VN");
   }
+  // Lấy tên miền gọn từ input (chấp nhận dán cả link https://.../path).
+  function cleanDom(v) { return String(v || "").trim().replace(/^[a-z]+:\/\//i, "").replace(/[\/?#].*$/, "").replace(/^www\./i, "").toLowerCase(); }
+  // Bằng chứng tự động khi người dùng bỏ trống: link tra cứu công khai, bên nhận bấm vào là xem được ngay.
+  function autoEvidence(dom) {
+    if (!dom) return "";
+    return "WHOIS/RDAP: https://rdap.org/domain/" + dom +
+      " ; VirusTotal: https://www.virustotal.com/gui/domain/" + dom +
+      " ; urlscan: https://urlscan.io/search/#domain:" + dom;
+  }
+  // ===== Bằng chứng mặc định: CHỤP MÀN HÌNH TRANG CHỦ website bị báo cáo (qua urlscan.io) =====
+  // Tự chạy khi nhập tên miền, nếu ô bằng chứng đang trống hoặc đang là ảnh tự chụp trước đó.
+  // Người dùng gõ tay vào ô bằng chứng -> không ghi đè nữa.
+  var shotPending = null, shotFor = "";
+  function shotBox() {
+    var b = $("#rp-shot");
+    if (!b) {
+      b = document.createElement("div"); b.id = "rp-shot";
+      b.style.cssText = "margin:-4px 0 10px; font-size:.78rem; color:var(--muted)";
+      var lab = $("#rp-ev").closest("label"); lab.parentNode.insertBefore(b, lab.nextSibling);
+    }
+    return b;
+  }
+  function takeScreenshot(force) {
+    var dom = cleanDom($("#rp-dom").value), evEl = $("#rp-ev");
+    if (!dom || dom.indexOf(".") < 0) return;
+    if (!API_UP || !FEATURES.urlscan) { shotBox().textContent = t("Cần cấu hình URLSCAN_API_KEY để tự chụp màn hình"); return; }
+    if (evEl.value.trim() && evEl.dataset.auto !== "1") return;      // đang dùng bằng chứng tự nhập
+    if (!force && dom === shotFor && (shotPending || evEl.value.trim())) return;
+    shotFor = dom;
+    if (evEl.dataset.auto === "1") evEl.value = "";
+    var box = shotBox(); box.innerHTML = "📸 " + esc(t("Đang chụp màn hình trang chủ")) + " " + esc(dom) + "… (~20–30s)";
+    var mine = shotPending = postJSON("/api/evidence/screenshot", { domain: dom, lang: LANG }).then(function (r) {
+      if (shotFor !== dom) return;                                   // người dùng đã đổi domain
+      if (r && r.ok && r.text) {
+        evEl.value = r.text; evEl.dataset.auto = "1";
+        box.innerHTML = '<a href="' + esc(r.result) + '" target="_blank" rel="noopener" style="display:inline-block">' +
+          '<img src="' + esc(r.image) + '" alt="" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--line); display:block" onerror="this.parentNode.outerHTML=\'<span>' + esc(t("Ảnh đang xử lý, mở link urlscan để xem.")) + '</span>\'"></a>' +
+          '<div style="margin-top:4px">📸 ' + esc(t("Ảnh chụp trang chủ đã gắn vào bằng chứng")) + ' · <a href="#" id="rp-reshot">' + esc(t("Chụp lại")) + '</a></div>';
+        var rs = $("#rp-reshot"); if (rs) rs.addEventListener("click", function (e) { e.preventDefault(); evEl.dataset.auto = "1"; takeScreenshot(true); });
+      } else {
+        evEl.value = autoEvidence(dom); evEl.dataset.auto = "1";
+        box.textContent = "⚠ " + t("Không chụp được màn hình") + ": " + ((r && r.reason) || "?") + " — " + t("đã gắn link tra cứu thay thế.");
+      }
+    }).catch(function () {
+      if (shotFor === dom) { evEl.value = autoEvidence(dom); evEl.dataset.auto = "1"; box.textContent = "⚠ " + t("Không chụp được màn hình") + "."; }
+    }).finally(function () { if (shotPending === mine) shotPending = null; renderReport(); });
+    renderReport();
+  }
+  // Đợi ảnh đang chụp (nếu có) rồi trả bằng chứng hiện tại.
+  async function evidenceReady() {
+    if (shotPending) { toast(t("Đang chờ ảnh chụp màn hình…")); try { await shotPending; } catch (e) {} }
+    return ($("#rp-ev").value || "").trim();
+  }
   function reportLetter(dom, target, brand, ev) {
     var reg = regFor(dom);
     var recv = (target === "registrar" || target === "scam") ? (reg.name + " (" + reg.abuse + ")") : (TARGETS[target] ? TARGETS[target].name : "Bộ phận tiếp nhận vi phạm");
     if (target === "dmca") return dmcaLetter(dom, brand, ev, recv);
-    var bodyFn = REPORT_BODY[target] || REPORT_BODY.registrar;
+    // Không nhập thương hiệu = web cờ bạc/lừa đảo không mạo danh ai -> dùng nội dung tố cáo cờ bạc/lừa đảo.
+    var bodyFn = brand ? (REPORT_BODY[target] || REPORT_BODY.registrar) : REPORT_BODY.scam;
     return "ĐƠN BÁO CÁO VI PHẠM / ABUSE REPORT\n------------------------------------\nKính gửi: " + recv + "\nNgày: " + new Date().toLocaleDateString("vi-VN") +
-      "\n\nTên miền vi phạm: " + dom + "\nThương hiệu bị giả mạo: " + brand +
+      "\n\nTên miền vi phạm: " + dom + (brand ? "\nThương hiệu bị giả mạo: " + brand : "") +
       "\n\nNội dung:\n" + bodyFn(dom, brand) +
       "\n\nBằng chứng kèm theo: " + ev +
       "\n\nThông tin liên hệ: (tên, chức danh, email, điện thoại của người đại diện)\n\nTrân trọng,\n(Người đại diện chủ thương hiệu)";
@@ -607,8 +671,8 @@
       '<div class="note" style="margin-top:12px; font-size:.75rem">' + t("Bấm 🚀 Báo cáo đồng loạt để gửi tự động tới mọi kênh có thể (email + API). Kết quả từng kênh hiện bên dưới ô đơn.") + '</div>';
   }
   function renderReport() {
-    var dom = ($("#rp-dom").value || "").trim() || "brand-verify.vn", target = $("#rp-target").value;
-    var brand = ($("#rp-brand").value || "").trim() || "Brand Official", ev = ($("#rp-ev").value || "").trim() || "(đính kèm ảnh chụp, so sánh)";
+    var dom = cleanDom($("#rp-dom").value) || "____", target = $("#rp-target").value;
+    var brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim() || (shotPending ? "(đang chụp màn hình trang chủ…)" : autoEvidence(cleanDom($("#rp-dom").value))) || "(ảnh chụp trang vi phạm)";
     $("#rp-letter").value = reportLetter(dom, target, brand, ev);
     var reg = regFor(dom);
     var tg = (target === "registrar" || target === "scam") ? { name: reg.name, abuse: reg.abuse, portal: reg.portal } : TARGETS[target];
@@ -641,10 +705,11 @@
   async function blastReport() {
     if (!API_UP) { toast("Cần backend online"); return; }
     var dom = ($("#rp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
-    var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim();
+    var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim();
+    var ev = await evidenceReady();
     var bb = $("#rp-blast"); bb.disabled = true; var old = bb.innerHTML; bb.innerHTML = "🚀 Đang gửi đồng loạt...";
     try {
-      var r = await postJSON("/api/report/blast", { domain: dom, brand: brand, evidence: ev, target: target, lang: LANG });
+      var r = await postJSON("/api/report/blast", { domain: cleanDom(dom), brand: brand, evidence: ev, target: target, lang: LANG });
       renderBlastResult(r);
       var sent = (r && r.results || []).filter(function (x) { return x.ok; }).length;
       toast(sent ? ("Đã gửi tự động " + sent + " kênh ✓") : "Không gửi được kênh nào — kiểm tra cấu hình");
@@ -692,11 +757,12 @@
   async function aiDraftReport() {
     if (!API_UP || !FEATURES.ai) { toast("Cần cấu hình AI key (Anthropic/OpenAI) ở backend để dùng tính năng này"); return; }
     var dom = ($("#rp-dom").value || "").trim(); if (!dom) { toast("Nhập tên miền trước"); return; }
-    var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim(), ev = ($("#rp-ev").value || "").trim();
+    var target = $("#rp-target").value, brand = ($("#rp-brand").value || "").trim();
+    var ev = await evidenceReady();
     var instr = ($("#rp-instr") && $("#rp-instr").value || "").trim();
     var aib = $("#rp-ai"); aib.disabled = true; var old = aib.innerHTML; aib.innerHTML = "✨ Đang soạn...";
     try {
-      var r = await postJSON("/api/letter/ai", { kind: "report", domain: dom, brand: brand, evidence: ev, target: target, instructions: instr, lang: LANG });
+      var r = await postJSON("/api/letter/ai", { kind: "report", domain: cleanDom(dom), brand: brand, evidence: ev || autoEvidence(cleanDom(dom)), target: target, instructions: instr, lang: LANG, current: $("#rp-letter").value });
       if (r && r.ok && r.text) { $("#rp-letter").value = r.text; toast("AI đã soạn đơn (" + (r.provider || "") + ")"); }
       else toast("Soạn AI lỗi: " + ((r && (r.reason || r.error)) || "?"));
     } catch (e) { toast("Soạn AI lỗi mạng"); }
@@ -711,6 +777,11 @@
     toast(r.ok ? ("Đã gửi email tới " + to) : ("Gửi lỗi: " + (r.reason || r.error || "?")));
   }
   ["#rp-dom", "#rp-target", "#rp-brand", "#rp-ev"].forEach(function (s) { $(s).addEventListener("input", renderReport); $(s).addEventListener("change", renderReport); });
+  // Gõ tay vào ô bằng chứng -> thành bằng chứng do người dùng nhập (không tự ghi đè).
+  $("#rp-ev").addEventListener("input", function () { this.dataset.auto = ""; if (!this.value.trim()) takeScreenshot(true); });
+  var shotTimer = null;
+  $("#rp-dom").addEventListener("input", function () { clearTimeout(shotTimer); shotTimer = setTimeout(function () { takeScreenshot(false); }, 1500); });
+  $("#rp-dom").addEventListener("change", function () { clearTimeout(shotTimer); takeScreenshot(false); });
   $("#rp-copy").addEventListener("click", function () { copy($("#rp-letter").value, "Đã sao chép đơn báo cáo"); });
 
   /* ================= DISPUTE ================= */
@@ -722,7 +793,7 @@
     urlhaus: "KÍNH GỬI URLHAUS / ABUSE.CH,\n\nYêu cầu phản hồi False Positive cho: {D}\n- File/URL là hợp pháp, không chứa chữ ký độc hại.\n- Bằng chứng: {EV}\n\nĐề nghị gỡ nhãn khỏi cơ sở dữ liệu."
   };
   function renderDispute() {
-    var dom = ($("#dp-dom").value || "").trim() || "myshop-official.com", tk = $("#dp-target").value, ev = ($("#dp-ev").value || "").trim() || "Giấy phép kinh doanh, WHOIS verified";
+    var dom = cleanDom($("#dp-dom").value) || "____", tk = $("#dp-target").value, ev = ($("#dp-ev").value || "").trim() || "(giấy phép kinh doanh, WHOIS, kết quả quét sạch)";
     $("#dp-letter").value = (APPEAL[tk] || APPEAL.cloudflare).replace(/{D}/g, dom).replace(/{DATE}/g, new Date().toISOString().split("T")[0]).replace(/{EV}/g, ev);
     var t = APPEAL_TARGETS[tk]; $("#dp-portal").href = t.portal;
     $("#dp-info").innerHTML = '<dt>Đơn vị</dt><dd>' + t.name + '</dd><dt>Cổng</dt><dd style="color:var(--accent)">' + t.portal.replace(/^https?:\/\//, "") + '</dd><dt>Thời gian xử lý</dt><dd>' + (tk === "google" ? "4–24 giờ" : tk === "spamhaus" ? "1–3 ngày" : "vài ngày") + '</dd>';
@@ -763,7 +834,7 @@
     var instr = ($("#dp-instr") && $("#dp-instr").value || "").trim();
     var aib = $("#dp-ai"); aib.disabled = true; var old = aib.innerHTML; aib.innerHTML = "✨ Đang soạn...";
     try {
-      var r = await postJSON("/api/letter/ai", { kind: "appeal", domain: dom, evidence: ev, target: tk, instructions: instr, lang: LANG });
+      var r = await postJSON("/api/letter/ai", { kind: "appeal", domain: dom, evidence: ev, target: tk, instructions: instr, lang: LANG, current: $("#dp-letter").value });
       if (r && r.ok && r.text) { $("#dp-letter").value = r.text; toast("AI đã soạn thư (" + (r.provider || "") + ")"); }
       else toast("Soạn AI lỗi: " + ((r && (r.reason || r.error)) || "?"));
     } catch (e) { toast("Soạn AI lỗi mạng"); }
@@ -814,7 +885,7 @@
     badge(API_UP && rows[0] && rows[0].abuse !== undefined && !rows[0].error);
   }
   $("#bt-run").addEventListener("click", runBatch);
-  $("#bt-rows").addEventListener("click", function (e) { var b = e.target.closest(".lnk"); if (!b) return; var x = batchData[+b.getAttribute("data-i")]; $("#rp-dom").value = x.domain; $("#rp-target").value = "registrar"; renderReport(); navigate("report"); });
+  $("#bt-rows").addEventListener("click", function (e) { var b = e.target.closest(".lnk"); if (!b) return; var x = batchData[+b.getAttribute("data-i")]; $("#rp-dom").value = x.domain; $("#rp-target").value = "registrar"; renderReport(); navigate("report"); takeScreenshot(false); });
   $("#bt-csv").addEventListener("click", function () {
     if (!batchData.length) { toast("Quét trước đã"); return; }
     var csv = "domain,risk,registrar,abuse,channel,via\n" + batchData.map(function (x) { return [x.domain, x.score, x.registrar, x.abuse, x.channel, x.via].join(","); }).join("\n");
