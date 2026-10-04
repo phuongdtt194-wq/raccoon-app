@@ -152,8 +152,10 @@ router.get("/triage", async (req, res) => {
 router.post("/evidence/screenshot", async (req, res) => {
   const url = cleanUrl((req.body || {}).domain || (req.body || {}).url);
   if (!url) return res.status(400).json({ ok: false, reason: "URL không hợp lệ" });
-  const shot = await screenshot(url);
-  if (shot.ok) shot.text = evidenceText(shot, (req.body || {}).lang === "en");
+  const b = req.body || {};
+  const attempt = Number.isInteger(b.attempt) ? b.attempt : 0;
+  const shot = await screenshot(url, { attempt: attempt, force: !!b.force });
+  if (shot.ok) shot.text = evidenceText(Object.assign({}, shot, { blocked: false }), b.lang === "en");
   res.json(shot);
 });
 

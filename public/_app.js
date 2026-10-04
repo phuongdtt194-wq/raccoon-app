@@ -85,6 +85,8 @@
     "Ảnh chụp trang chủ đã gắn vào bằng chứng": "Homepage screenshot attached as evidence", "Chụp lại": "Retake",
     "Không chụp được màn hình": "Couldn't take a screenshot", "đã gắn link tra cứu thay thế.": "lookup links attached instead.",
     "Đang chờ ảnh chụp màn hình…": "Waiting for the screenshot…",
+    "Trang chặn máy quét": "Site blocks scanners", "đang thử lại cách khác": "retrying another way",
+    "Website chặn mọi máy quét nên ảnh chỉ thấy trang chặn — chưa gắn ảnh này vào đơn. Hãy tự chụp màn hình trang web và dán link ảnh vào ô Bằng chứng.": "The site blocks every scanner, so the image only shows a block page — it was NOT attached. Take your own screenshot of the site and paste the image link into Evidence.",
     "VD: myshop.vn": "e.g. myshop.com", "Link giấy phép kinh doanh, kết quả quét sạch, WHOIS…": "Business license link, clean scan results, WHOIS…",
     "Hướng dẫn thêm cho AI (tuỳ chọn — giọng văn, điểm cần nhấn, độ dài…)": "Extra instructions for AI (optional — tone, key points, length…)",
     "Nội dung đơn (tự soạn, bạn chỉnh được)": "Letter content (auto-drafted, you can edit)",
@@ -619,18 +621,37 @@
     shotFor = dom;
     if (evEl.dataset.auto === "1") evEl.value = "";
     var box = shotBox(); box.innerHTML = "📸 " + esc(t("Đang chụp màn hình trang chủ")) + " " + esc(dom) + "… (~20–30s)";
-    var mine = shotPending = postJSON("/api/evidence/screenshot", { domain: dom, lang: LANG }).then(function (r) {
+    function attemptShot(n, force) {
+      return postJSON("/api/evidence/screenshot", { domain: dom, lang: LANG, attempt: n, force: !!force }).then(function (r) {
+        if (shotFor !== dom) return r;
+        // Trang chặn máy quét -> thử chiến lược tiếp theo (quét từ VN/SG, giả điện thoại...).
+        if (r && r.ok && r.blocked && r.nextAttempt != null) {
+          box.innerHTML = "🛡 " + esc(t("Trang chặn máy quét")) + " (" + esc(r.via || "") + ") — " + esc(t("đang thử lại cách khác")) + "… (" + (r.nextAttempt + 1) + "/3)";
+          return attemptShot(r.nextAttempt, force);
+        }
+        return r;
+      });
+    }
+    function thumb(r) {
+      return '<a href="' + esc(r.result) + '" target="_blank" rel="noopener" style="display:inline-block">' +
+        '<img src="' + esc(r.image) + '" alt="" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--line); display:block" onerror="this.parentNode.outerHTML=\'<span>' + esc(t("Ảnh đang xử lý, mở link urlscan để xem.")) + '</span>\'"></a>';
+    }
+    var mine = shotPending = attemptShot(0, force).then(function (r) {
       if (shotFor !== dom) return;                                   // người dùng đã đổi domain
-      if (r && r.ok && r.text) {
+      if (r && r.ok && r.text && !r.blocked) {
         evEl.value = r.text; evEl.dataset.auto = "1";
-        box.innerHTML = '<a href="' + esc(r.result) + '" target="_blank" rel="noopener" style="display:inline-block">' +
-          '<img src="' + esc(r.image) + '" alt="" style="max-width:100%; max-height:200px; border-radius:8px; border:1px solid var(--line); display:block" onerror="this.parentNode.outerHTML=\'<span>' + esc(t("Ảnh đang xử lý, mở link urlscan để xem.")) + '</span>\'"></a>' +
-          '<div style="margin-top:4px">📸 ' + esc(t("Ảnh chụp trang chủ đã gắn vào bằng chứng")) + ' · <a href="#" id="rp-reshot">' + esc(t("Chụp lại")) + '</a></div>';
-        var rs = $("#rp-reshot"); if (rs) rs.addEventListener("click", function (e) { e.preventDefault(); evEl.dataset.auto = "1"; takeScreenshot(true); });
+        box.innerHTML = thumb(r) +
+          '<div style="margin-top:4px">📸 ' + esc(t("Ảnh chụp trang chủ đã gắn vào bằng chứng")) + (r.via ? " (" + esc(r.via) + ")" : "") + ' · <a href="#" id="rp-reshot">' + esc(t("Chụp lại")) + '</a></div>';
+      } else if (r && r.ok && r.blocked) {
+        evEl.value = autoEvidence(dom); evEl.dataset.auto = "1";
+        box.innerHTML = thumb(r) +
+          '<div style="margin-top:4px; color:var(--warn, #f5a524)">⚠ ' + esc(t("Website chặn mọi máy quét nên ảnh chỉ thấy trang chặn — chưa gắn ảnh này vào đơn. Hãy tự chụp màn hình trang web và dán link ảnh vào ô Bằng chứng.")) +
+          ' · <a href="#" id="rp-reshot">' + esc(t("Chụp lại")) + '</a></div>';
       } else {
         evEl.value = autoEvidence(dom); evEl.dataset.auto = "1";
-        box.textContent = "⚠ " + t("Không chụp được màn hình") + ": " + ((r && r.reason) || "?") + " — " + t("đã gắn link tra cứu thay thế.");
+        box.innerHTML = "⚠ " + esc(t("Không chụp được màn hình")) + ": " + esc((r && r.reason) || "?") + " — " + esc(t("đã gắn link tra cứu thay thế.")) + ' · <a href="#" id="rp-reshot">' + esc(t("Chụp lại")) + '</a>';
       }
+      var rs = $("#rp-reshot"); if (rs) rs.addEventListener("click", function (e) { e.preventDefault(); evEl.dataset.auto = "1"; takeScreenshot(true); });
     }).catch(function () {
       if (shotFor === dom) { evEl.value = autoEvidence(dom); evEl.dataset.auto = "1"; box.textContent = "⚠ " + t("Không chụp được màn hình") + "."; }
     }).finally(function () { if (shotPending === mine) shotPending = null; renderReport(); });

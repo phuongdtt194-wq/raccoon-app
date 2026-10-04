@@ -182,7 +182,7 @@ async function blast({ domain, brand, evidence, target, user, lang }) {
   const url = toUrl(domain);
   const results = [];
   if (!String(evidence || "").trim()) {
-    const shot = await screenshot(url).catch(() => null);
+    const shot = await screenshot(url, { maxAttempts: 1 }).catch(() => null);
     evidence = evidenceText(shot, en) || evidence;
   }
   const letter = en
