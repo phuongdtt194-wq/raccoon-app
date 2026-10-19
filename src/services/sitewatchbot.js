@@ -97,7 +97,7 @@ async function setup() {
   return r.ok ? { ok: true, url: config.publicUrl + HOOK_PATH } : r;
 }
 
-const LABEL = { flagged: "🚨 Gắn cờ", suspicious: "⚠️ Nghi mã độc", down: "🔌 Không truy cập", ok: "✅ OK", pending: "⏳ Chờ quét" };
+const LABEL = { flagged: "🚨 Gắn cờ", suspicious: "✅ OK", down: "🔌 Không truy cập", ok: "✅ OK", pending: "⏳ Chờ quét" };
 
 function fmtTime(iso) {
   if (!iso) return "chưa quét";
@@ -122,7 +122,6 @@ function overview(sw) {
   return "🦝 <b>Giám sát domain</b>\n" +
     "Tổng: <b>" + c.total + "</b> domain\n" +
     "🚨 Bị Google gắn cờ: <b>" + (c.flagged || 0) + "</b>\n" +
-    "⚠️ Nghi mã độc: <b>" + (c.suspicious || 0) + "</b>\n" +
     "🔌 Không truy cập: <b>" + (c.down || 0) + "</b>\n" +
     "✅ Bình thường: <b>" + (c.ok || 0) + "</b>" + (c.pending ? "\n⏳ Chờ quét: <b>" + c.pending + "</b>" : "") + "\n\n" +
     (st.running ? "⏳ Đang quét…" : "Lần quét gần nhất: " + fmtTime(st.lastRun)) + " · tự quét mỗi " + st.intervalMin + " phút";

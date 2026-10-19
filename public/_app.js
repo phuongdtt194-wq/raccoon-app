@@ -1428,7 +1428,7 @@
   var swSites = [], swStatus = {}, swFilter = "all", swPoll = null;
   function swLabel(st) {
     return st === "flagged" ? '<span class="badge b-crit">' + t("Gắn cờ") + '</span>' :
-      st === "suspicious" ? '<span class="badge b-warn">' + t("Mã độc?") + '</span>' :
+      st === "suspicious" ? '<span class="badge b-ok">' + t("OK") + '</span>' :
       st === "down" ? '<span class="badge" style="background:var(--raised); color:var(--muted)">' + t("Không truy cập") + '</span>' :
       st === "ok" ? '<span class="badge b-ok">' + t("OK") + '</span>' :
       '<span class="badge b-info">' + t("Chờ quét") + '</span>';
@@ -1476,7 +1476,8 @@
     var sum = past ? (swViewRun.summary || {}) : liveSum;
     var src = past ? (swViewRun.rows || []) : swSites;
     $("#sw-n-all").textContent = src.length;
-    ["flagged", "suspicious", "down", "ok"].forEach(function (k) { $("#sw-n-" + k).textContent = sum[k] || 0; });
+    ["flagged", "down"].forEach(function (k) { $("#sw-n-" + k).textContent = sum[k] || 0; });
+    $("#sw-n-ok").textContent = (sum.ok || 0) + (sum.suspicious || 0);
     $$(".sw-filter").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-f") === swFilter); });
     var st = [];
     st.push(swStatus.sb ? t("Google Safe Browsing: đã bật") : t("Google Safe Browsing: CHƯA cấu hình SAFEBROWSING_API_KEY"));
@@ -1486,7 +1487,7 @@
     st.push(swStatus.running ? "⏳ " + t("Đang quét") + "…" : t("Lần quét gần nhất") + ": " + (swStatus.lastRun ? swFmt(swStatus.lastRun) : t("chưa quét")));
     $("#sw-status").textContent = st.join(" · ");
     swRenderProgress(swStatus);
-    var nb = $("#sw-nav-badge"), nbad = (liveSum.flagged || 0) + (liveSum.suspicious || 0) + (liveSum.down || 0);
+    var nb = $("#sw-nav-badge"), nbad = (liveSum.flagged || 0) + (liveSum.down || 0);
     if (nb) { nb.hidden = !nbad; nb.textContent = nbad; }
     swRenderRunPicker();
     swRenderViewing(past);
@@ -1497,7 +1498,7 @@
     var order = { flagged: 0, suspicious: 1, down: 2, pending: 3, ok: 4 };
     var tbl = $("#sw-rows").closest("table"); if (tbl) tbl.classList.toggle("sw-past", past);
     var rows = src.filter(function (s) {
-      if (swFilter !== "all" && s.status !== swFilter) return false;
+      if (swFilter !== "all" && (s.status === "suspicious" ? "ok" : s.status) !== swFilter) return false;
       return !q || s.domain.indexOf(q) >= 0 || String(s.group || "").toLowerCase().indexOf(q) >= 0;
     }).sort(function (a, b) { return (order[a.status] - order[b.status]) || a.domain.localeCompare(b.domain); });
     $("#sw-count").textContent = rows.length;
@@ -1514,7 +1515,6 @@
         '<td class="sw-detail">' + (det.length ? det.map(esc).join("<br>") : "—") + '</td>' +
         '<td style="color:var(--muted); font-size:.76rem">' + swFmtShort(s.lastCheck) + '</td>' +
         '<td class="sw-act">' +
-        (!s.targetBot && (s.detail || []).some(function (x) { return x.type === "redirect"; }) ? '<button class="lnk" data-sw="allow" data-d="' + d + '">' + t("Chấp nhận đích") + '</button>' : '') +
         '<button class="lnk" data-sw="check" data-d="' + d + '">' + t("Kiểm tra") + '</button>' +
         '<button class="lnk" data-sw="hist" data-d="' + d + '">' + t("Lịch sử") + '</button>' +
         '<button class="lnk" data-sw="del" data-d="' + d + '">' + t("Xoá") + '</button></td></tr>' +
@@ -1526,7 +1526,7 @@
     }).join("");
   }
   var swRuns = [], swView = "", swViewRun = null, swShown = [];
-  var LBL = { flagged: "Gắn cờ", suspicious: "Mã độc?", down: "Không truy cập", ok: "OK", pending: "Chờ quét" };
+  var LBL = { flagged: "Gắn cờ", suspicious: "OK", down: "Không truy cập", ok: "OK", pending: "Chờ quét" };
   function swRenderProgress(st) {
     var box = $("#sw-progress"); if (!box) return;
     var p = st && st.running && st.progress;
@@ -1546,7 +1546,7 @@
     var c = r.summary || {};
     var who = r.trigger === "auto" ? t("Tự động") : r.trigger === "telegram" ? t("Bot Telegram") : (r.trigger || "web");
     var what = r.single ? (t("kiểm tra") + " " + r.single) : ((r.checked || 0) + " domain");
-    var bad = (c.flagged || 0) + (c.suspicious || 0) + (c.down || 0);
+    var bad = (c.flagged || 0) + (c.down || 0);
     return swFmt(r.at) + " · " + what + " · " + who + (bad ? " · ⚠ " + bad : " · ✓");
   }
   function swRenderRunPicker() {
@@ -1598,7 +1598,7 @@
   async function swBadge() {
     try {
       var st = await getJSON("/api/sitewatch/status"), c = (st && st.summary) || {};
-      var n = (c.flagged || 0) + (c.suspicious || 0) + (c.down || 0), nb = $("#sw-nav-badge");
+      var n = (c.flagged || 0) + (c.down || 0), nb = $("#sw-nav-badge");
       if (nb) { nb.hidden = !n; nb.textContent = n; }
     } catch (e) {}
   }

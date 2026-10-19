@@ -81,6 +81,7 @@ async function load() {
         sites = o.rows.map((x) => Object.assign({}, x.data, { owner: lo }));
         if (sites.length) { persist(sites); console.log("  Giám sát domain: chuyển " + sites.length + " domain cũ sang tài khoản '" + lo + "'."); }
       }
+      const fx = dropSuspicious(); if (fx.length) persist(fx);
       const rr = await p.query("SELECT data FROM sitewatch_runs ORDER BY id DESC LIMIT 2000");
       const lo2 = legacyOwner();
       runs = rr.rows.map((x) => (x.data.owner === undefined ? Object.assign({}, x.data, { owner: lo2 }) : x.data));
@@ -97,8 +98,16 @@ async function load() {
       if (Array.isArray(j.sites)) sites = j.sites.map((s) => (s.owner === undefined ? Object.assign({}, s, { owner: lo }) : s));
       if (Array.isArray(j.runs)) runs = j.runs.map((r) => (r.owner === undefined ? Object.assign({}, r, { owner: lo }) : r));
       if (j.settings) settings = j.settings;
+      dropSuspicious();
     }
   } catch (e) { console.error("sitewatch.load (file) lỗi:", e.message); }
+}
+
+// Bỏ trạng thái "suspicious" (Mã độc?) cũ -> OK (thông tin chuyển hướng vẫn giữ ở chi tiết).
+function dropSuspicious() {
+  const fixed = sites.filter((s) => s.status === "suspicious");
+  fixed.forEach((s) => { s.status = "ok"; s.since = null; s.badCount = 0; });
+  return fixed;
 }
 
 function writeFile() {
@@ -385,7 +394,7 @@ async function checkList(targets) {
 
     let status = "ok";
     if (threats.length) status = "flagged";
-    else if (issues.length) status = "suspicious";
+    // Chuyển hướng / mã lạ không còn tính là trạng thái lỗi riêng: chỉ ghi ở cột Trỏ về & Chi tiết.
     else if (pg.unreachable && s.downCount >= DOWN_ALERT_AFTER) status = "down";
     else if (pg.unreachable && s.status !== "ok" && s.status !== "pending") status = s.status; // chờ xác nhận
 

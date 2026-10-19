@@ -178,7 +178,7 @@
   .toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom,0px) + 20px); transform: translate(-50%, 16px); background: var(--fg); color: var(--bg); font-weight: 600; font-size: .82rem; padding: 11px 20px; border-radius: 999px; opacity: 0; pointer-events: none; transition: .25s; z-index: 60; box-shadow: var(--shadow); }
   .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
-  .sw-stats { display: grid; grid-template-columns: repeat(5,1fr); gap: 12px; }
+  .sw-stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 12px; }
   .sw-filter { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s; }
   .sw-filter:hover { border-color: var(--faint); }
   .sw-filter.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
@@ -221,7 +221,7 @@
   .sw-target .bot { display: block; color: var(--warn); font-size: .72rem; margin-top: 2px; }
   .sw-events { margin: 0; padding: 0; list-style: none; font-size: .76rem; color: var(--muted); }
   .sw-events li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
-  @media (max-width: 1100px) { .sw-stats { grid-template-columns: repeat(3,1fr); } }
+  @media (max-width: 1100px) { .sw-stats { grid-template-columns: repeat(2,1fr); } }
   @media (max-width: 560px) { .sw-stats { grid-template-columns: repeat(2,1fr); } }
   @media (max-width: 820px) {
     body { flex-direction: column; overflow: auto; }
@@ -613,7 +613,6 @@
           <div class="sw-stats">
             <button class="stat sw-filter on" data-f="all"><div class="k">Tổng domain</div><div class="v tnum" id="sw-n-all">0</div></button>
             <button class="stat sw-filter" data-f="flagged"><div class="k">Bị Google gắn cờ</div><div class="v tnum" id="sw-n-flagged" style="color:var(--crit)">0</div></button>
-            <button class="stat sw-filter" data-f="suspicious"><div class="k">Nghi mã độc</div><div class="v tnum" id="sw-n-suspicious" style="color:var(--warn)">0</div></button>
             <button class="stat sw-filter" data-f="down"><div class="k">Không truy cập</div><div class="v tnum" id="sw-n-down" style="color:var(--muted)">0</div></button>
             <button class="stat sw-filter" data-f="ok"><div class="k">Bình thường</div><div class="v tnum" id="sw-n-ok" style="color:var(--ok)">0</div></button>
           </div>
