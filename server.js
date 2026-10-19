@@ -72,6 +72,10 @@ app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.ht
   // Giám sát website của công ty: luôn chạy (Safe Browsing cần SAFEBROWSING_API_KEY).
   const swMs = sitewatch.startScheduler(config.sitewatchIntervalMin);
   console.log("  Giám sát website: kiểm tra mỗi " + Math.round(swMs / 60000) + " phút" + (config.has.sb ? "." : " (chưa có SAFEBROWSING_API_KEY — chỉ kiểm tra mã độc/truy cập)."));
+  require("./src/services/sitewatchbot").setup().then((r) => {
+    if (r.reason === "no_token") console.log("  (đặt SITEWATCH_BOT_TOKEN để có bot Telegram riêng cho giám sát website)");
+    else console.log(r.ok ? "  Bot giám sát website: webhook " + r.url : "  Bot giám sát website lỗi: " + r.reason);
+  }).catch(() => {});
   // Đăng ký webhook Telegram để nhận lệnh "Duyệt & gửi" từ nút bấm.
   if (config.telegramBotToken && config.publicUrl) {
     const hook = config.publicUrl + "/api/telegram/webhook";

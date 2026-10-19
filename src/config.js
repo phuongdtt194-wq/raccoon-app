@@ -27,7 +27,9 @@ const config = {
   monitorIntervalMin: parseInt(process.env.MONITOR_INTERVAL_MIN || "60", 10),
   // --- Giám sát website của công ty (Safe Browsing + mã độc cloaking) ---
   sitewatchIntervalMin: parseInt(process.env.SITEWATCH_INTERVAL_MIN || "60", 10),
-  sitewatchChatId: process.env.SITEWATCH_CHAT_ID || "", // trống = dùng TELEGRAM_CHAT_ID
+  sitewatchChatId: process.env.SITEWATCH_CHAT_ID || "", // trống = dùng TELEGRAM_CHAT_ID; nhiều chat: cách nhau dấu phẩy
+  sitewatchBotToken: process.env.SITEWATCH_BOT_TOKEN || "", // bot Telegram riêng cho giám sát website
+  sitewatchWebhookSecret: process.env.SITEWATCH_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
   // --- Đăng nhập nhiều người ---
   sessionSecret: process.env.SESSION_SECRET || "",
   authUsers: process.env.AUTH_USERS || "", // user seed (JSON hoặc user|pass|name|email|role)

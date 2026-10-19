@@ -22,12 +22,21 @@ const { getBotInfo } = require("../services/telegram");
 const auth = require("../services/auth");
 const { lookupRegistrar, PORTALS } = require("../registrars");
 const sitewatch = require("../services/sitewatch");
+const sitewatchBot = require("../services/sitewatchbot");
 
 // Trạng thái cấu hình — frontend dùng để biết tính năng nào đã bật
 router.get("/health", (req, res) => {
   res.json({ ok: true, features: config.has, auth: auth.authEnabled() });
 });
 
+// Webhook của bot Telegram riêng cho giám sát website (đặt TRƯỚC middleware đăng nhập — Telegram gọi vào không có cookie).
+router.post("/sitewatch/telegram", (req, res) => {
+  if (config.sitewatchWebhookSecret && req.get("x-telegram-bot-api-secret-token") !== config.sitewatchWebhookSecret) {
+    return res.status(401).json({ ok: false });
+  }
+  res.json({ ok: true }); // trả lời ngay để Telegram không gửi lại
+  sitewatchBot.handleUpdate(req.body || {}).catch((e) => console.error("sitewatch bot:", e.message));
+});
 // ===== Đăng nhập =====
 // Gác /api cho các route phía dưới (các path trong EXEMPT được bỏ qua).
 router.use(auth.middleware);
@@ -404,6 +413,11 @@ router.post("/sitewatch/run", (req, res) => {
   if (sitewatch.status().running) return res.json({ ok: true, running: true });
   sitewatch.runAll().catch((e) => console.error("sitewatch.run lỗi:", e.message));
   res.json({ ok: true, started: true });
+});
+router.post("/sitewatch/:domain/allow-target", (req, res) => {
+  const s = sitewatch.allowTarget(req.params.domain);
+  if (!s) return res.status(404).json({ error: "Không tìm thấy tên miền hoặc chưa có domain đích" });
+  res.json({ ok: true, site: s });
 });
 router.post("/sitewatch/:domain/check", async (req, res) => {
   const r = await sitewatch.checkOne(req.params.domain);

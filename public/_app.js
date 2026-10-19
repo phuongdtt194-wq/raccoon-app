@@ -1140,7 +1140,7 @@
             '<button class="lnk" data-act="draft" data-id="' + c.id + '" data-key="' + encodeURIComponent(f.key) + '">Xem đơn</button> · ' +
             '<button class="lnk" data-act="ignore" data-id="' + c.id + '" data-key="' + encodeURIComponent(f.key) + '">Bỏ qua</button>' +
             '</td></tr>' +
-            '<tr class="draft-row" data-key="' + encodeURIComponent(f.key) + '" hidden><td colspan="6"><textarea class="inp mono" rows="10" readonly>' + esc(f.draft || "(chưa soạn được đơn)") + '</textarea>' +
+            '<tr class="draft-row" data-key="' + encodeURIComponent(f.key) + '" hidden><td colspan="7"><textarea class="inp mono" rows="10" readonly>' + esc(f.draft || "(chưa soạn được đơn)") + '</textarea>' +
             '<div style="margin-top:8px"><button class="btn draft-copy">Sao chép đơn</button></div></td></tr>';
         }).join("") + '</tbody></table></div>';
     }
@@ -1407,7 +1407,9 @@
     "Tự quét mỗi": "Auto-scan every", "phút": "min", "Lần quét gần nhất": "Last scan", "chưa quét": "never",
     "Đang quét": "Scanning", "Xoá domain": "Remove domain", "khỏi giám sát?": "from monitoring?",
     "Chuyển hướng sang": "Redirects to", "Mã nghi vấn": "Suspicious code", "Không tải được": "Failed to load",
-    "Đã kiểm tra": "Checked", "từ": "since"
+    "Đã kiểm tra": "Checked", "từ": "since", "Trỏ về": "Points to", "không chuyển hướng": "no redirect",
+    "Chấp nhận đích": "Accept target", "Đã chấp nhận domain đích": "Target domain accepted",
+    "Googlebot đến": "Googlebot lands on", "Googlebot và khách bị đưa tới 2 nơi khác nhau": "Googlebot and visitors land on different sites", "chưa rõ": "unknown"
   });
 
   var swSites = [], swStatus = {}, swFilter = "all", swPoll = null;
@@ -1421,12 +1423,37 @@
   function swDetail(s) {
     var parts = [];
     (s.threats || []).forEach(function (x) { parts.push("Google: " + x); });
+    var seen = {};
     (s.detail || []).forEach(function (d) {
-      if (d.type === "redirect") parts.push(t("Chuyển hướng sang") + " " + d.value + " (" + d.via + ")");
+      if (d.type === "redirect") {
+        var hv = d.value; try { hv = new URL(String(d.value).split(" | ")[0]).hostname; } catch (e) {}
+        if (d.via === "Googlebot ≠ khách") { parts.push(t("Googlebot và khách bị đưa tới 2 nơi khác nhau")); return; }
+        if (seen[hv]) { seen[hv].push(d.via); return; }
+        seen[hv] = [d.via]; parts.push({ host: hv, vias: seen[hv] });
+        return;
+      }
       else if (d.type === "code") parts.push(t("Mã nghi vấn") + ": " + d.value + " (" + d.via + ")");
       else if (d.type === "down") parts.push(t("Không tải được") + " (" + d.value + ")");
     });
-    return parts;
+    return parts.map(function (x) {
+      return typeof x === "string" ? x : t("Chuyển hướng sang") + " " + x.host + " (" + x.vias.join(" + ") + ")";
+    });
+  }
+  function swTarget(s) {
+    if (!s.target) return '<span class="same">' + t("chưa rõ") + '</span>';
+    var h = "", path = "";
+    try { var u = new URL(s.target); h = u.hostname; path = u.pathname === "/" ? "" : u.pathname; } catch (e) { h = s.target; }
+    var bare = function (x) { return String(x || "").toLowerCase().replace(/^www\./, ""); };
+    var out = bare(h) === bare(s.domain)
+      ? '<span class="same">' + esc(h + path) + ' · ' + t("không chuyển hướng") + '</span>'
+      : '<span class="ext">→&nbsp;' + esc(h + path) + '</span>';
+    if (s.targetBot) { var hb = s.targetBot; try { hb = new URL(s.targetBot).hostname; } catch (e) {} out += '<span class="bot">' + t("Googlebot đến") + ': ' + esc(hb) + '</span>'; }
+    return out;
+  }
+  function swFmtShort(iso) {
+    if (!iso) return "—";
+    var d = new Date(iso), p = function (n) { return (n < 10 ? "0" : "") + n; };
+    return p(d.getHours()) + ":" + p(d.getMinutes()) + "<br>" + p(d.getDate()) + "/" + p(d.getMonth() + 1);
   }
   function swFmt(iso) { return iso ? new Date(iso).toLocaleString(LANG === "en" ? "en-GB" : "vi-VN") : "—"; }
   function swRender() {
@@ -1451,21 +1478,23 @@
       return !q || s.domain.indexOf(q) >= 0 || String(s.group || "").toLowerCase().indexOf(q) >= 0;
     }).sort(function (a, b) { return (order[a.status] - order[b.status]) || a.domain.localeCompare(b.domain); });
     $("#sw-count").textContent = rows.length;
-    if (!swSites.length) { $("#sw-rows").innerHTML = '<tr><td colspan="6" style="color:var(--muted)">' + t("Chưa có domain nào. Dán danh sách ở trên để bắt đầu.") + '</td></tr>'; return; }
-    if (!rows.length) { $("#sw-rows").innerHTML = '<tr><td colspan="6" style="color:var(--muted)">' + t("Không có domain nào khớp bộ lọc.") + '</td></tr>'; return; }
+    if (!swSites.length) { $("#sw-rows").innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + t("Chưa có domain nào. Dán danh sách ở trên để bắt đầu.") + '</td></tr>'; return; }
+    if (!rows.length) { $("#sw-rows").innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + t("Không có domain nào khớp bộ lọc.") + '</td></tr>'; return; }
     $("#sw-rows").innerHTML = rows.map(function (s) {
       var det = swDetail(s);
       var d = encodeURIComponent(s.domain);
       return '<tr><td class="mono" style="white-space:nowrap; font-weight:600' + (s.status === "flagged" ? "; color:var(--crit)" : "") + '"><a href="https://' + esc(s.domain) + '/" target="_blank" rel="noopener noreferrer" style="color:inherit">' + esc(s.domain) + '</a></td>' +
         '<td style="color:var(--muted); white-space:nowrap">' + esc(s.group || "—") + '</td>' +
-        '<td style="white-space:nowrap">' + swLabel(s.status) + (s.since ? '<div style="color:var(--faint); font-size:.7rem; margin-top:3px">' + t("từ") + ' ' + swFmt(s.since) + '</div>' : '') + '</td>' +
+        '<td style="white-space:nowrap">' + swLabel(s.status) + (s.since ? '<div style="color:var(--faint); font-size:.7rem; margin-top:3px; white-space:nowrap">' + t("từ") + ' ' + swFmtShort(s.since).replace("<br>", " ") + '</div>' : '') + '</td>' +
+        '<td class="sw-target">' + swTarget(s) + '</td>' +
         '<td class="sw-detail">' + (det.length ? det.map(esc).join("<br>") : "—") + '</td>' +
-        '<td style="color:var(--muted); font-size:.78rem; white-space:nowrap">' + swFmt(s.lastCheck) + '</td>' +
-        '<td style="text-align:right; white-space:nowrap">' +
-        '<button class="lnk" data-sw="check" data-d="' + d + '">' + t("Kiểm tra") + '</button> · ' +
-        '<button class="lnk" data-sw="hist" data-d="' + d + '">' + t("Lịch sử") + '</button> · ' +
+        '<td style="color:var(--muted); font-size:.76rem">' + swFmtShort(s.lastCheck) + '</td>' +
+        '<td class="sw-act">' +
+        (!s.targetBot && (s.detail || []).some(function (x) { return x.type === "redirect"; }) ? '<button class="lnk" data-sw="allow" data-d="' + d + '">' + t("Chấp nhận đích") + '</button>' : '') +
+        '<button class="lnk" data-sw="check" data-d="' + d + '">' + t("Kiểm tra") + '</button>' +
+        '<button class="lnk" data-sw="hist" data-d="' + d + '">' + t("Lịch sử") + '</button>' +
         '<button class="lnk" data-sw="del" data-d="' + d + '">' + t("Xoá") + '</button></td></tr>' +
-        '<tr class="sw-hist" data-d="' + d + '" hidden><td colspan="6">' +
+        '<tr class="sw-hist" data-d="' + d + '" hidden><td colspan="7">' +
         ((s.events || []).length ? '<ul class="sw-events">' + s.events.map(function (e) {
           return '<li>' + swFmt(e.at) + ' — ' + swLabel(e.from) + ' → ' + swLabel(e.to) + (e.note ? ' <span>' + esc(e.note) + '</span>' : '') + '</li>';
         }).join("") + '</ul>' : '<span style="color:var(--muted); font-size:.78rem">' + t("Chưa có lịch sử thay đổi.") + '</span>') +
@@ -1512,6 +1541,11 @@
         try { await delJSON("/api/sitewatch/" + d); toast("Đã xoá"); swLoad(); } catch (er) { toast("Lỗi mạng"); }
         return;
       }
+      if (act === "allow") {
+        if (!confirm(t("Chấp nhận đích") + "?\n" + decodeURIComponent(d))) return;
+        try { var ar = await postJSON("/api/sitewatch/" + d + "/allow-target", {}); toast(ar && ar.ok ? "Đã chấp nhận domain đích" : ((ar && ar.error) || "Lỗi")); } catch (er) { toast("Lỗi mạng"); }
+        swLoad(); return;
+      }
       if (act === "check") {
         b.textContent = t("Đang quét...");
         try { await postJSON("/api/sitewatch/" + d + "/check", {}); toast("Đã kiểm tra"); } catch (er) { toast("Lỗi mạng"); }
@@ -1519,9 +1553,9 @@
       }
     });
     $("#sw-csv").addEventListener("click", function () {
-      var head = ["domain", "group", "status", "since", "details", "last_check"];
+      var head = ["domain", "group", "status", "points_to", "googlebot_lands_on", "since", "details", "last_check"];
       var lines = [head.join(",")].concat(swSites.map(function (s) {
-        return [s.domain, s.group || "", s.status, s.since || "", swDetail(s).join(" | "), s.lastCheck || ""].map(function (v) {
+        return [s.domain, s.group || "", s.status, s.target || "", s.targetBot || "", s.since || "", swDetail(s).join(" | "), s.lastCheck || ""].map(function (v) {
           return '"' + String(v).replace(/"/g, '""') + '"';
         }).join(",");
       }));

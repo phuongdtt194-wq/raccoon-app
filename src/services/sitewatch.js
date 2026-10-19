@@ -14,7 +14,7 @@ const path = require("path");
 const config = require("../config");
 const db = require("./db");
 const { cleanDomain, isValidDomain, fetchWithTimeout } = require("../util");
-const { sendTelegram } = require("./telegram");
+const bot = require("./sitewatchbot");
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "..", "..", "data");
 const FILE = path.join(DATA_DIR, "sitewatch.json");
@@ -130,6 +130,21 @@ function remove(domain) {
   return true;
 }
 
+// Chấp nhận domain đích hiện tại là hợp lệ (vd domain phụ 301 về site chính chưa có trong danh sách).
+function allowTarget(domain) {
+  const s = get(cleanDomain(domain));
+  if (!s || !s.target) return null;
+  if (s.targetBot) return s; // Googlebot và khách đến 2 nơi khác nhau = cloaking, không cho chấp nhận
+  let h = "";
+  try { h = bareHost(new URL(s.target).hostname); } catch (e) {}
+  if (!h || h === bareHost(s.domain)) return s;
+  s.allowTargets = Array.from(new Set((s.allowTargets || []).concat([h])));
+  s.detail = (s.detail || []).filter((x) => !(x.type === "redirect" && String(x.value).indexOf(h) >= 0));
+  if (!s.detail.length && !(s.threats || []).length && s.status === "suspicious") { s.status = "ok"; s.since = null; s.badCount = 0; }
+  persist([s]);
+  return s;
+}
+
 function setGroup(domain, group) {
   const s = get(cleanDomain(domain));
   if (!s) return null;
@@ -189,18 +204,30 @@ async function readLimited(res) {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-async function checkPage(domain) {
+// Tải trang chủ, thử https trước rồi http (site chưa có SSL).
+async function fetchHome(domain, headers) {
+  try {
+    return await fetchWithTimeout("https://" + domain + "/", { headers, redirect: "follow" }, PAGE_TIMEOUT);
+  } catch (e) {
+    try { return await fetchWithTimeout("http://" + domain + "/", { headers, redirect: "follow" }, PAGE_TIMEOUT); }
+    catch (e2) { throw e; }
+  }
+}
+
+// isAllowedTarget(host): đích chuyển hướng hợp lệ (domain trong danh sách giám sát hoặc đã được "chấp nhận").
+async function checkPage(domain, isAllowedTarget) {
   const profiles = [
     { name: "Googlebot", headers: { "user-agent": UA_GOOGLEBOT } },
     { name: "Google visitor", headers: { "user-agent": UA_MOBILE, referer: "https://www.google.com/" } },
   ];
-  const issues = []; let fails = 0, lastErr = "";
+  const issues = []; const finals = {}; let fails = 0, lastErr = "";
   for (const p of profiles) {
     try {
-      const res = await fetchWithTimeout("https://" + domain + "/", { headers: p.headers, redirect: "follow" }, PAGE_TIMEOUT);
+      const res = await fetchHome(domain, p.headers);
       let finalHost = "";
       try { finalHost = new URL(res.url).hostname; } catch (e) {}
-      if (finalHost && bareHost(finalHost) !== bareHost(domain)) {
+      finals[p.name] = res.url;
+      if (finalHost && bareHost(finalHost) !== bareHost(domain) && !(isAllowedTarget && isAllowedTarget(finalHost))) {
         issues.push({ type: "redirect", via: p.name, value: res.url });
       }
       if (res.status >= 500) { fails++; lastErr = "HTTP " + res.status; continue; }
@@ -214,7 +241,19 @@ async function checkPage(domain) {
       lastErr = (e && (e.cause && e.cause.code)) || (e && e.name === "AbortError" ? "timeout" : (e && e.message) || "error");
     }
   }
-  return { issues, unreachable: fails === profiles.length ? String(lastErr) : null };
+  // Googlebot và khách thật bị đưa tới 2 domain khác nhau = dấu hiệu cloaking rõ nhất.
+  const fb = finals["Googlebot"], fv = finals["Google visitor"];
+  let hb = "", hv = "";
+  try { hb = bareHost(new URL(fb).hostname); hv = bareHost(new URL(fv).hostname); } catch (e) {}
+  if (hb && hv && hb !== hv && !issues.some((x) => x.type === "redirect")) {
+    issues.push({ type: "redirect", via: "Googlebot ≠ khách", value: fb + " | " + fv });
+  }
+  return {
+    issues,
+    unreachable: fails === profiles.length ? String(lastErr) : null,
+    target: fv || fb || null,                         // nơi khách thật đến cuối cùng
+    targetBot: fb && fv && hb !== hv ? fb : null,     // chỉ lưu khi Googlebot đến nơi khác
+  };
 }
 
 async function pool(items, n, fn) {
@@ -242,7 +281,11 @@ function escHtml(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").r
 async function checkList(targets, opts) {
   const now = new Date().toISOString();
   const sb = await sbBulk(targets.map((s) => s.domain)).catch((e) => ({ enabled: true, error: String(e && e.message || e), map: null }));
-  const pages = await pool(targets, CONCURRENCY, (s) => checkPage(s.domain));
+  const watched = new Set(sites.map((x) => bareHost(x.domain)));
+  const pages = await pool(targets, CONCURRENCY, (s) => checkPage(s.domain, (host) => {
+    const h = bareHost(host);
+    return watched.has(h) || (s.allowTargets || []).indexOf(h) >= 0;
+  }));
   const alerts = { flagged: [], suspicious: [], down: [], recovered: [] };
 
   targets.forEach((s, idx) => {
@@ -265,6 +308,7 @@ async function checkList(targets, opts) {
     if (!bad) s.since = null;
     s.threats = threats;
     s.detail = detail;
+    if (!pg.unreachable) { s.target = pg.target || null; s.targetBot = pg.targetBot || null; }
     s.status = status;
     s.lastCheck = now;
     if (prev !== status) {
@@ -293,16 +337,8 @@ async function notify(alerts, total, sbError) {
   if (alerts.flagged.length || alerts.suspicious.length) {
     text += "\n\n<i>Việc cần làm: vào Search Console › Vấn đề bảo mật xem URL mẫu, dọn mã độc TRƯỚC rồi mới yêu cầu xem xét (kháng khi chưa dọn dễ bị khoá kháng 30 ngày).</i>";
   }
-  // Telegram giới hạn 4096 ký tự/tin -> cắt theo dòng
-  const chunks = []; let cur = "";
-  text.split("\n").forEach((ln) => {
-    if ((cur + ln + "\n").length > 3800) { chunks.push(cur); cur = ""; }
-    cur += ln + "\n";
-  });
-  if (cur.trim()) chunks.push(cur);
-  const chat = config.sitewatchChatId || undefined;
-  let last = { ok: false };
-  for (const c of chunks) last = await sendTelegram(c, chat);
+  const buttons = [[{ text: "🚨 Domain lỗi", callback_data: "sw:loi" }, { text: "🔄 Quét lại", callback_data: "sw:quet" }]];
+  const last = await bot.broadcast(text, bot.info().ownBot ? buttons : null);
   return { ok: !!last.ok, sent: true, reason: last.reason };
 }
 
@@ -334,7 +370,8 @@ function summary() {
 }
 
 function status() {
-  return { running, lastRun, intervalMin: config.sitewatchIntervalMin, sb: config.has.sb, telegram: config.has.telegram, summary: summary() };
+  const b = bot.info();
+  return { running, lastRun, intervalMin: config.sitewatchIntervalMin, sb: config.has.sb, telegram: b.chats > 0 && (b.ownBot || !!config.telegramBotToken), ownBot: b.ownBot, summary: summary() };
 }
 
 function startScheduler(intervalMinutes) {
@@ -347,4 +384,4 @@ function startScheduler(intervalMinutes) {
   return ms;
 }
 
-module.exports = { load, list, get, addMany, remove, setGroup, runAll, checkOne, status, startScheduler, parseDomains };
+module.exports = { load, list, get, addMany, remove, setGroup, allowTarget, runAll, checkOne, status, startScheduler, parseDomains, describe };

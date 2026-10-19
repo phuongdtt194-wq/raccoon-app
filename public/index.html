@@ -182,7 +182,13 @@
   .sw-filter { text-align: left; font: inherit; color: inherit; cursor: pointer; transition: border-color .15s; }
   .sw-filter:hover { border-color: var(--faint); }
   .sw-filter.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-  .sw-detail { color: var(--muted); font-size: .76rem; max-width: 360px; word-break: break-word; }
+  .sw-detail { color: var(--muted); font-size: .76rem; min-width: 160px; max-width: 240px; overflow-wrap: anywhere; }
+  .sw-target { font-size: .78rem; min-width: 150px; max-width: 220px; overflow-wrap: anywhere; }
+  .sw-target .same { color: var(--faint); }
+  .sw-act { text-align: right; }
+  .sw-act .lnk { display: block; margin-left: auto; padding: 2px 0; white-space: nowrap; }
+  .sw-target .ext { color: var(--fg); font-weight: 600; }
+  .sw-target .bot { display: block; color: var(--warn); font-size: .72rem; margin-top: 2px; }
   .sw-events { margin: 0; padding: 0; list-style: none; font-size: .76rem; color: var(--muted); }
   .sw-events li { padding: 4px 0; border-bottom: 1px dashed var(--line); }
   @media (max-width: 1100px) { .sw-stats { grid-template-columns: repeat(3,1fr); } }
@@ -600,7 +606,7 @@
         <div class="pbody">
           <div class="tbl-wrap">
             <table>
-              <thead><tr><th>Tên miền</th><th>Nhóm</th><th>Trạng thái</th><th>Chi tiết</th><th>Kiểm tra lúc</th><th style="text-align:right">Thao tác</th></tr></thead>
+              <thead><tr><th>Tên miền</th><th>Nhóm</th><th>Trạng thái</th><th>Trỏ về</th><th>Chi tiết</th><th>Kiểm tra lúc</th><th style="text-align:right">Thao tác</th></tr></thead>
               <tbody id="sw-rows"></tbody>
             </table>
           </div>
