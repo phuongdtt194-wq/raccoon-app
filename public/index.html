@@ -186,6 +186,27 @@
   .sw-target { font-size: .78rem; min-width: 150px; max-width: 220px; overflow-wrap: anywhere; }
   .sw-target .same { color: var(--faint); }
   .sw-act { text-align: right; }
+  .sw-tg { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 16px; }
+  .sw-tg-hint { color: var(--muted); font-size: .74rem; margin-top: 6px; }
+  .sw-progress { margin: -4px 0 16px; }
+  .sw-progress-top { display: flex; justify-content: space-between; font-size: .8rem; color: var(--muted); margin-bottom: 6px; }
+  .sw-progress-top .tnum { color: var(--fg); font-weight: 700; }
+  .sw-bar { height: 8px; background: var(--raised); border-radius: 99px; overflow: hidden; }
+  .sw-bar-fill { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .4s ease; }
+  .sw-bar.indet .sw-bar-fill { width: 30% !important; animation: swIndet 1.2s ease-in-out infinite; }
+  @keyframes swIndet { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+  .sw-run { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; background: var(--bg); }
+  .sw-run-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 11px 14px; cursor: pointer; width: 100%; background: none; border: 0; color: inherit; font: inherit; text-align: left; }
+  .sw-run-head .t { font-weight: 600; font-size: .84rem; }
+  .sw-run-head .m { color: var(--muted); font-size: .76rem; }
+  .sw-run-head .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-left: auto; }
+  .sw-run-body { padding: 0 14px 12px; font-size: .8rem; }
+  .sw-run-body h5 { font-size: .74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 6px; }
+  .sw-run-body ul { list-style: none; margin: 0; padding: 0; }
+  .sw-run-body li { padding: 5px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
+  .sw-run-body li:last-child { border-bottom: 0; }
+  .sw-run-body .n { color: var(--muted); font-size: .76rem; }
+  .nav-badge { margin-left: auto; background: var(--crit); color: #fff; font-size: .66rem; font-weight: 700; border-radius: 99px; padding: 1px 7px; }
   .sw-act .lnk { display: block; margin-left: auto; padding: 2px 0; white-space: nowrap; }
   .sw-target .ext { color: var(--fg); font-weight: 600; }
   .sw-target .bot { display: block; color: var(--warn); font-size: .72rem; margin-top: 2px; }
@@ -227,7 +248,7 @@
     <button class="nav-item" data-view="spamhaus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z"/><path d="M4.9 4.9 19 19M9 9l6 6M15 9l-6 6"/></svg><span>Kiểm tra Spamhaus</span></button>
     <button class="nav-item" data-view="triage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3M3 8h18M3 8v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8M9 13h6"/></svg><span>Triage Sandbox</span></button>
     <button class="nav-item" data-view="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a3.5 3.5 0 0 1 7 0"/></svg><span>Quản lý thương hiệu</span></button>
-    <button class="nav-item" data-view="sitewatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Giám sát website</span></button>
+    <button class="nav-item" data-view="sitewatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Giám sát website</span><span class="nav-badge" id="sw-nav-badge" hidden></span></button>
     <div class="nav-sep">Xử lý</div>
     <button class="nav-item" data-view="batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span>Xử lý hàng loạt</span></button>
     <button class="nav-item" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg><span>Báo cáo vi phạm</span></button>
@@ -575,6 +596,10 @@
         </div>
         <div class="pbody">
           <div id="sw-status" class="note" style="margin-bottom:16px"></div>
+          <div id="sw-progress" class="sw-progress" hidden>
+            <div class="sw-progress-top"><span id="sw-progress-label">Đang quét…</span><span class="tnum" id="sw-progress-pct">0%</span></div>
+            <div class="sw-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="sw-bar"><div class="sw-bar-fill" id="sw-bar-fill"></div></div>
+          </div>
           <div class="sw-stats">
             <button class="stat sw-filter on" data-f="all"><div class="k">Tổng domain</div><div class="v tnum" id="sw-n-all">0</div></button>
             <button class="stat sw-filter" data-f="flagged"><div class="k">Bị Google gắn cờ</div><div class="v tnum" id="sw-n-flagged" style="color:var(--crit)">0</div></button>
@@ -582,6 +607,12 @@
             <button class="stat sw-filter" data-f="down"><div class="k">Không truy cập</div><div class="v tnum" id="sw-n-down" style="color:var(--muted)">0</div></button>
             <button class="stat sw-filter" data-f="ok"><div class="k">Bình thường</div><div class="v tnum" id="sw-n-ok" style="color:var(--ok)">0</div></button>
           </div>
+          <div class="sw-tg">
+            <label class="fld" style="margin:0; flex:1; min-width:220px"><span>Nhận cảnh báo qua Telegram (Chat ID riêng của tài khoản bạn — để trống nếu chỉ xem trên web)</span>
+              <input class="inp mono" id="sw-tgchat" placeholder="VD: 123456789"></label>
+            <div style="display:flex; gap:8px"><button class="btn" id="sw-tgsave">Lưu</button><button class="btn ghost" id="sw-tgtest">Gửi thử</button></div>
+          </div>
+          <div class="sw-tg-hint">Lấy Chat ID: nhắn <code>/id</code> cho bot Telegram của Raccoon. Mỗi tài khoản chỉ nhận cảnh báo cho domain của chính mình.</div>
         </div>
       </div>
 
@@ -593,7 +624,7 @@
           </label>
           <div class="grid2" style="gap:14px; align-items:end">
             <label class="fld"><span>Nhóm / thương hiệu (tuỳ chọn)</span><input class="inp" id="sw-group" placeholder="VD: Bất động sản"></label>
-            <div style="display:flex; gap:8px; margin-bottom:12px"><button class="btn primary" id="sw-add">Thêm vào giám sát</button></div>
+            <div style="display:flex; gap:8px; margin-bottom:12px"><button class="btn primary" id="sw-add">Thêm &amp; quét ngay</button></div>
           </div>
         </div>
       </div>
@@ -613,6 +644,14 @@
           <div class="note" style="margin-top:14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><div>Khi một domain bị gắn cờ: mở Search Console › Vấn đề bảo mật để xem URL mẫu, dọn mã độc trước rồi mới bấm “Yêu cầu xem xét”. Kháng khi chưa dọn, Google gắn cờ lại và có thể khoá kháng cáo 30 ngày.</div></div>
         </div>
       </div>
+      <div class="panel" style="margin-top:18px">
+        <div class="phead">
+          <div><h2 style="font-size:1rem">Nhật ký quét</h2>
+            <p>Kết quả từng lượt quét và các domain thay đổi trạng thái, giống nội dung bot Telegram gửi.</p></div>
+        </div>
+        <div class="pbody"><div id="sw-runs"></div></div>
+      </div>
+
     </section>
 
     <!-- ============ XỬ LÝ HÀNG LOẠT ============ -->

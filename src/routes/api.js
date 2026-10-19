@@ -389,38 +389,56 @@ router.post("/campaigns/:id/finding", (req, res) => {
 });
 
 // ================= GIÁM SÁT WEBSITE CÔNG TY =================
+// Mỗi tài khoản chỉ thấy & thao tác domain của mình (owner = username đăng nhập).
+function swOwner(req) { return req.user ? String(req.user.username || "").toLowerCase() : ""; }
 router.get("/sitewatch", (req, res) => {
-  res.json({ sites: sitewatch.list(), status: sitewatch.status() });
+  const o = swOwner(req);
+  res.json({ sites: sitewatch.list(o), status: sitewatch.status(o), runs: sitewatch.getRuns(o, 30) });
+});
+// Trạng thái nhẹ để giao diện hỏi liên tục khi đang quét (thanh tiến trình).
+router.get("/sitewatch/status", (req, res) => { res.json(sitewatch.status(swOwner(req))); });
+// Cài đặt riêng của tài khoản: Telegram Chat ID nhận cảnh báo (trống = chỉ xem trên web).
+router.get("/sitewatch/settings", (req, res) => { res.json(sitewatch.getSettings(swOwner(req))); });
+router.put("/sitewatch/settings", (req, res) => {
+  res.json({ ok: true, settings: sitewatch.setSettings(swOwner(req), { tgChat: (req.body || {}).tgChat }) });
+});
+router.post("/sitewatch/settings/test", async (req, res) => {
+  const chats = sitewatch.chatsFor(swOwner(req));
+  if (!chats.length) return res.status(400).json({ ok: false, reason: "Chưa nhập Telegram Chat ID" });
+  const r = await sitewatchBot.testChats(chats);
+  res.status(r.ok ? 200 : 400).json({ ok: !!r.ok, reason: r.reason });
 });
 // Thêm hàng loạt: { domains: "a.com\nb.com" | [..], group: "Brand A" }
 router.post("/sitewatch", (req, res) => {
   const b = req.body || {};
-  const r = sitewatch.addMany(b.domains, b.group);
+  const r = sitewatch.addMany(swOwner(req), b.domains, b.group);
   if (!r.added.length && !r.existed.length) return res.status(400).json({ error: "Không có tên miền hợp lệ" });
   res.json(Object.assign({ ok: true }, r));
 });
+// Quét tất cả domain CỦA TÀI KHOẢN NÀY (chạy nền, giao diện hỏi tiến trình)
+router.post("/sitewatch/run", (req, res) => {
+  const o = swOwner(req);
+  if (sitewatch.status(o).running) return res.json({ ok: true, running: true });
+  sitewatch.runAll({ owner: o, trigger: (req.user && (req.user.name || req.user.username)) || "web" })
+    .catch((e) => console.error("sitewatch.run lỗi:", e.message));
+  res.json({ ok: true, started: true });
+});
 router.put("/sitewatch/:domain", (req, res) => {
-  const s = sitewatch.setGroup(req.params.domain, (req.body || {}).group);
+  const s = sitewatch.setGroup(swOwner(req), req.params.domain, (req.body || {}).group);
   if (!s) return res.status(404).json({ error: "Không tìm thấy tên miền" });
   res.json({ ok: true, site: s });
 });
 router.delete("/sitewatch/:domain", (req, res) => {
-  const ok = sitewatch.remove(req.params.domain);
+  const ok = sitewatch.remove(swOwner(req), req.params.domain);
   res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: "Không tìm thấy tên miền" });
 });
-// Quét tất cả ngay (chạy nền, giao diện tự làm mới)
-router.post("/sitewatch/run", (req, res) => {
-  if (sitewatch.status().running) return res.json({ ok: true, running: true });
-  sitewatch.runAll().catch((e) => console.error("sitewatch.run lỗi:", e.message));
-  res.json({ ok: true, started: true });
-});
 router.post("/sitewatch/:domain/allow-target", (req, res) => {
-  const s = sitewatch.allowTarget(req.params.domain);
+  const s = sitewatch.allowTarget(swOwner(req), req.params.domain);
   if (!s) return res.status(404).json({ error: "Không tìm thấy tên miền hoặc chưa có domain đích" });
   res.json({ ok: true, site: s });
 });
 router.post("/sitewatch/:domain/check", async (req, res) => {
-  const r = await sitewatch.checkOne(req.params.domain);
+  const r = await sitewatch.checkOne(swOwner(req), req.params.domain);
   res.status(r.ok ? 200 : 404).json(r);
 });
 

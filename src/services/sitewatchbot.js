@@ -1,8 +1,9 @@
 // BOT TELEGRAM RIÊNG CHO GIÁM SÁT WEBSITE
 // - Token riêng: SITEWATCH_BOT_TOKEN (tạo bot mới qua @BotFather).
 //   Không đặt -> cảnh báo vẫn gửi qua bot Raccoon chung (TELEGRAM_BOT_TOKEN), nhưng không có lệnh riêng.
-// - Chat được phép ra lệnh & nhận cảnh báo: SITEWATCH_CHAT_ID (nhiều chat cách nhau bằng dấu phẩy).
-//   Chat lạ chỉ dùng được /id (để lấy Chat ID của chính mình), mọi lệnh khác bị lờ đi.
+// - Mỗi tài khoản Raccoon tự gắn Chat ID của mình ở trang "Giám sát website".
+//   Chat đó chỉ nhận cảnh báo & ra lệnh cho domain của ĐÚNG tài khoản đó.
+//   Chat chưa gắn tài khoản chỉ dùng được /id (để lấy Chat ID), mọi lệnh khác bị lờ đi.
 // - Webhook: PUBLIC_URL + /api/sitewatch/telegram (tự đăng ký khi server khởi động).
 
 const config = require("../config");
@@ -12,12 +13,17 @@ const { sendTelegram } = require("./telegram");
 const HOOK_PATH = "/api/sitewatch/telegram";
 
 function hasOwnBot() { return !!config.sitewatchBotToken; }
-function chats() {
-  const own = String(config.sitewatchChatId || "").split(",").map((s) => s.trim()).filter(Boolean);
-  if (own.length) return own;
-  return config.telegramChatId ? [String(config.telegramChatId)] : [];
+// Bộ hàm sitewatch gắn sẵn 1 tài khoản -> mọi lệnh chỉ chạm tới domain của tài khoản đó.
+function scoped(owner) {
+  const S = require("./sitewatch"); // require trễ để tránh vòng lặp module
+  return {
+    owner,
+    list: () => S.list(owner), get: (d) => S.get(owner, d), addMany: (i, g) => S.addMany(owner, i, g),
+    remove: (d) => S.remove(owner, d), checkOne: (d) => S.checkOne(owner, d), status: () => S.status(owner),
+    runAll: (o) => S.runAll(Object.assign({}, o, { owner })), parseDomains: S.parseDomains, describe: S.describe,
+  };
 }
-function isAllowed(chatId) { return chats().indexOf(String(chatId)) >= 0; }
+function ownerOf(chatId) { return require("./sitewatch").ownerForChat(chatId); }
 function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
 
 async function tg(method, body) {
@@ -59,10 +65,9 @@ async function sendTo(chatId, text, buttons) {
   return last;
 }
 
-// Gửi cảnh báo tới mọi chat đã cấu hình.
-async function broadcast(text, buttons) {
-  const list = chats();
-  if (!list.length) return { ok: false, reason: "Chưa cấu hình chat nhận cảnh báo (SITEWATCH_CHAT_ID / TELEGRAM_CHAT_ID)" };
+// Gửi cảnh báo tới các chat của 1 tài khoản.
+async function sendToChats(list, text, buttons) {
+  if (!list || !list.length) return { ok: false, reason: "no_chat" };
   let last = { ok: false };
   for (const c of list) last = await sendTo(c, text, buttons);
   return last;
@@ -143,7 +148,7 @@ async function runAndReport(sw, chatId) {
   if (sw.status().running) return sendTo(chatId, "⏳ Đang có lượt quét chạy rồi, kết quả sẽ báo ngay khi xong.");
   if (!sw.list().length) return sendTo(chatId, "Chưa có domain nào. Thêm bằng: <code>/them abc.com</code>");
   await sendTo(chatId, "🔄 Bắt đầu quét " + sw.list().length + " domain… (thường mất 1–3 phút)");
-  const r = await sw.runAll();
+  const r = await sw.runAll({ trigger: "telegram" });
   if (!r.ok) return sendTo(chatId, "Không quét được: " + esc(r.reason || "lỗi"));
   return sendTo(chatId, "✔️ Quét xong trong " + Math.round((r.ms || 0) / 1000) + " giây.\n\n" + overview(sw), MENU);
 }
@@ -212,37 +217,44 @@ async function handleCommand(sw, chatId, cmd, arg) {
 
 // Xử lý update từ webhook của bot riêng.
 async function handleUpdate(update) {
-  const sw = require("./sitewatch"); // require trễ để tránh vòng lặp module
   if (update.callback_query) {
     const q = update.callback_query;
     const chatId = q.message && q.message.chat && q.message.chat.id;
     tg("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
-    if (!chatId || !isAllowed(chatId)) return;
+    const o = chatId ? ownerOf(chatId) : null;
+    if (o === null) return;
     const map = { "sw:tt": "tinhtrang", "sw:loi": "loi", "sw:quet": "quet" };
-    if (map[q.data]) return handleCommand(sw, chatId, map[q.data], "");
+    if (map[q.data]) return handleCommand(scoped(o), chatId, map[q.data], "");
     return;
   }
   const msg = update.message;
   if (!msg || !msg.text || !msg.chat) return;
   const chatId = msg.chat.id;
+  const owner = ownerOf(chatId);
+  const isAllowed = () => owner !== null;
   const m = String(msg.text).trim().match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?\s*([\s\S]*)$/);
   if (!m) {
-    if (isAllowed(chatId) && msg.chat.type === "private") return sendTo(chatId, "Gõ /help để xem các lệnh.", MENU);
+    if (isAllowed() && msg.chat.type === "private") return sendTo(chatId, "Gõ /help để xem các lệnh.", MENU);
     return;
   }
   const cmd = m[1].toLowerCase(); const arg = (m[2] || "").trim();
-  if (cmd === "id" || cmd === "myid" || (cmd === "start" && !isAllowed(chatId))) {
+  if (cmd === "id" || cmd === "myid" || (cmd === "start" && !isAllowed())) {
     return sendTo(chatId, "🦝 Chat ID của chat này: <code>" + chatId + "</code>\n" +
-      (isAllowed(chatId) ? "Chat này đã được phép dùng bot." :
-        "Thêm số này vào biến <code>SITEWATCH_CHAT_ID</code> trên DigitalOcean (nhiều chat cách nhau bằng dấu phẩy) để nhận cảnh báo và ra lệnh."));
+      (isAllowed() ? "Chat này đã gắn với tài khoản Raccoon <b>" + esc(owner || "mặc định") + "</b>." :
+        "Đăng nhập Raccoon › Giám sát website › dán số này vào ô “Telegram Chat ID” rồi bấm Lưu để nhận cảnh báo cho domain của bạn."));
   }
-  if (!isAllowed(chatId)) return; // chat lạ: im lặng
-  try { await handleCommand(sw, chatId, cmd, arg); }
+  if (!isAllowed()) return; // chat chưa gắn tài khoản: im lặng
+  try { await handleCommand(scoped(owner), chatId, cmd, arg); }
   catch (e) { await sendTo(chatId, "Lỗi: " + esc(e && e.message || e)); }
 }
 
 function info() {
-  return { ownBot: hasOwnBot(), chats: chats().length, webhook: hasOwnBot() && !!config.publicUrl };
+  return { ownBot: hasOwnBot(), webhook: hasOwnBot() && !!config.publicUrl };
 }
 
-module.exports = { broadcast, setup, handleUpdate, info, HOOK_PATH };
+// Gửi tin thử tới chat của 1 tài khoản (nút "Gửi thử" trên web).
+async function testChats(list) {
+  return sendToChats(list, "🦝 Raccoon · Giám sát website: kết nối Telegram thành công. Cảnh báo cho domain của bạn sẽ gửi về đây.");
+}
+
+module.exports = { sendToChats, testChats, setup, handleUpdate, info, HOOK_PATH };
