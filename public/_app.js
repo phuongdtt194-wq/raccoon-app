@@ -1387,7 +1387,7 @@
 
   /* ================= GIÁM SÁT WEBSITE ================= */
   Object.assign(EN, {
-    "Giám sát website": "Website monitoring",
+    "Giám sát domain": "Domain monitoring",
     "Theo dõi các website hợp lệ của công ty. Hệ thống tự kiểm tra định kỳ: bị Google gắn cờ “Dangerous site” (trang đỏ trên Chrome), có mã độc chuyển hướng/cloaking, hoặc không truy cập được. Có thay đổi là báo Telegram.": "Watch your company's legitimate websites. The system checks them on a schedule: flagged by Google as a “Dangerous site” (Chrome's red warning), malicious redirects/cloaking code, or unreachable. Any change triggers a Telegram alert.",
     "Quét tất cả ngay": "Scan all now", "Tải CSV": "Download CSV",
     "Tổng domain": "Total domains", "Bị Google gắn cờ": "Flagged by Google", "Nghi mã độc": "Suspected malware",
@@ -1408,7 +1408,10 @@
     "Đang quét": "Scanning", "Xoá domain": "Remove domain", "khỏi giám sát?": "from monitoring?",
     "Chuyển hướng sang": "Redirects to", "Mã nghi vấn": "Suspicious code", "Không tải được": "Failed to load",
     "Đã kiểm tra": "Checked", "từ": "since",
-    "Nhật ký quét": "Scan log", "Telegram: tắt (chỉ xem trên web)": "Telegram: off (web only)",
+    "Nhật ký quét": "Scan log", "Sao chép kết quả": "Copy results", "Không có dữ liệu để sao chép": "Nothing to copy",
+    "Đã sao chép": "Copied", "dòng — dán vào Google Sheets/Excel": "rows — paste into Google Sheets/Excel", "Bắt đầu sự cố": "Issue since", "Lần quét": "Scan", "Mới nhất (hiện tại)": "Latest (current)", "Kết quả quét (": "Scan results (",
+    "Đang xem kết quả lần quét lúc": "Viewing results of the scan at", "Về kết quả mới nhất": "Back to latest results",
+    "Thay đổi trong lần quét này": "Changes in this scan", "Thay đổi ở lần quét gần nhất": "Changes in the latest scan", "kiểm tra": "check", "Telegram: tắt (chỉ xem trên web)": "Telegram: off (web only)",
     "Nhận cảnh báo qua Telegram (Chat ID riêng của tài khoản bạn — để trống nếu chỉ xem trên web)": "Telegram alerts (your account's own Chat ID — leave empty to view on the web only)",
     "Lưu": "Save", "Gửi thử": "Send test", "Đã lưu": "Saved", "Đã gửi tin thử — kiểm tra Telegram": "Test sent — check Telegram",
     "Lấy Chat ID: nhắn": "Get your Chat ID: send", "cho bot Telegram của Raccoon. Mỗi tài khoản chỉ nhận cảnh báo cho domain của chính mình.": "to Raccoon's Telegram bot. Each account only gets alerts for its own domains.", "Kết quả từng lượt quét và các domain thay đổi trạng thái, giống nội dung bot Telegram gửi.": "Results of each scan and every domain that changed status — the same content the Telegram bot sends.",
@@ -1468,8 +1471,11 @@
   function swFmt(iso) { return iso ? new Date(iso).toLocaleString(LANG === "en" ? "en-GB" : "vi-VN") : "—"; }
   function swRender() {
     if (!$("#sw-rows")) return;
-    var sum = (swStatus && swStatus.summary) || {};
-    $("#sw-n-all").textContent = swSites.length;
+    var past = !!(swView && swViewRun);
+    var liveSum = (swStatus && swStatus.summary) || {};
+    var sum = past ? (swViewRun.summary || {}) : liveSum;
+    var src = past ? (swViewRun.rows || []) : swSites;
+    $("#sw-n-all").textContent = src.length;
     ["flagged", "suspicious", "down", "ok"].forEach(function (k) { $("#sw-n-" + k).textContent = sum[k] || 0; });
     $$(".sw-filter").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-f") === swFilter); });
     var st = [];
@@ -1480,20 +1486,23 @@
     st.push(swStatus.running ? "⏳ " + t("Đang quét") + "…" : t("Lần quét gần nhất") + ": " + (swStatus.lastRun ? swFmt(swStatus.lastRun) : t("chưa quét")));
     $("#sw-status").textContent = st.join(" · ");
     swRenderProgress(swStatus);
-    var nb = $("#sw-nav-badge"), nbad = (sum.flagged || 0) + (sum.suspicious || 0) + (sum.down || 0);
+    var nb = $("#sw-nav-badge"), nbad = (liveSum.flagged || 0) + (liveSum.suspicious || 0) + (liveSum.down || 0);
     if (nb) { nb.hidden = !nbad; nb.textContent = nbad; }
-    swRenderRuns();
+    swRenderRunPicker();
+    swRenderViewing(past);
     $("#sw-run").disabled = !!swStatus.running;
     $("#sw-run").textContent = swStatus.running ? t("Đang quét...") : t("Quét tất cả ngay");
 
     var q = ($("#sw-search").value || "").trim().toLowerCase();
     var order = { flagged: 0, suspicious: 1, down: 2, pending: 3, ok: 4 };
-    var rows = swSites.filter(function (s) {
+    var tbl = $("#sw-rows").closest("table"); if (tbl) tbl.classList.toggle("sw-past", past);
+    var rows = src.filter(function (s) {
       if (swFilter !== "all" && s.status !== swFilter) return false;
       return !q || s.domain.indexOf(q) >= 0 || String(s.group || "").toLowerCase().indexOf(q) >= 0;
     }).sort(function (a, b) { return (order[a.status] - order[b.status]) || a.domain.localeCompare(b.domain); });
     $("#sw-count").textContent = rows.length;
-    if (!swSites.length) { $("#sw-rows").innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + t("Chưa có domain nào. Dán danh sách ở trên để bắt đầu.") + '</td></tr>'; return; }
+    swShown = rows;
+    if (!src.length) { $("#sw-rows").innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + t("Chưa có domain nào. Dán danh sách ở trên để bắt đầu.") + '</td></tr>'; return; }
     if (!rows.length) { $("#sw-rows").innerHTML = '<tr><td colspan="7" style="color:var(--muted)">' + t("Không có domain nào khớp bộ lọc.") + '</td></tr>'; return; }
     $("#sw-rows").innerHTML = rows.map(function (s) {
       var det = swDetail(s);
@@ -1516,7 +1525,7 @@
         '</td></tr>';
     }).join("");
   }
-  var swRuns = [], swOpenRun = "";
+  var swRuns = [], swView = "", swViewRun = null, swShown = [];
   var LBL = { flagged: "Gắn cờ", suspicious: "Mã độc?", down: "Không truy cập", ok: "OK", pending: "Chờ quét" };
   function swRenderProgress(st) {
     var box = $("#sw-progress"); if (!box) return;
@@ -1533,35 +1542,38 @@
     $("#sw-progress-label").textContent = t("Đang kiểm tra") + " " + p.done + "/" + p.total + " domain";
     $("#sw-progress-pct").textContent = pct + "%";
   }
-  function swRenderRuns() {
-    var box = $("#sw-runs"); if (!box) return;
-    if (!swRuns.length) { box.innerHTML = '<div class="note">' + t("Chưa có lượt quét nào. Bấm “Quét tất cả ngay” để bắt đầu.") + '</div>'; return; }
-    var badge = function (st) { return swLabel(st); };
-    box.innerHTML = swRuns.map(function (r) {
-      var c = r.summary || {}, open = r.at === swOpenRun;
-      var who = r.trigger === "auto" ? t("Tự động") : r.trigger === "telegram" ? t("Bot Telegram") : (t("Quét bởi") + " " + esc(r.trigger || "web"));
-      var tg = r.telegram === "sent" ? t("Telegram: đã gửi") : r.telegram === "failed" ? t("Telegram: gửi lỗi") : t("Telegram: không cần gửi");
-      var chips = (c.flagged ? '<span class="badge b-crit">' + c.flagged + ' ' + t("Gắn cờ") + '</span>' : '') +
-        (c.suspicious ? '<span class="badge b-warn">' + c.suspicious + ' ' + t("Mã độc?") + '</span>' : '') +
-        (c.down ? '<span class="badge" style="background:var(--raised); color:var(--muted)">' + c.down + ' ' + t("Không truy cập") + '</span>' : '') +
-        '<span class="badge b-ok">' + (c.ok || 0) + ' OK</span>' +
-        ((r.changes || []).length ? '<span class="badge b-info">' + r.changes.length + ' ' + t("thay đổi") + '</span>' : '');
-      var head = '<button class="sw-run-head" data-run="' + esc(r.at) + '" aria-expanded="' + open + '">' +
-        '<span class="t">' + swFmt(r.at) + '</span>' +
-        '<span class="m">' + who + ' · ' + (r.checked || 0) + ' domain · ' + Math.round((r.ms || 0) / 1000) + ' ' + t("giây") + ' · ' + tg + '</span>' +
-        '<span class="chips">' + chips + '</span></button>';
-      if (!open) return '<div class="sw-run">' + head + '</div>';
-      var ch = (r.changes || []).length ? '<ul>' + r.changes.map(function (x) {
-        return '<li><b class="mono">' + esc(x.domain) + '</b>' + (x.group ? ' <span class="n">[' + esc(x.group) + ']</span>' : '') + ' ' + badge(x.from) + ' → ' + badge(x.to) + (x.note ? '<div class="n">' + esc(x.note) + '</div>' : '') + '</li>';
-      }).join("") + '</ul>' : '<div class="n">' + t("Không có thay đổi so với lượt trước.") + '</div>';
-      var pr = (r.problems || []).length ? '<ul>' + r.problems.map(function (x) {
-        return '<li><b class="mono">' + esc(x.domain) + '</b>' + (x.group ? ' <span class="n">[' + esc(x.group) + ']</span>' : '') + ' ' + badge(x.status) + (x.note ? '<div class="n">' + esc(x.note) + '</div>' : '') + '</li>';
-      }).join("") + '</ul>' : '<div class="n">' + t("Không có domain nào gặp vấn đề.") + '</div>';
-      return '<div class="sw-run">' + head + '<div class="sw-run-body">' +
-        (r.sbError ? '<div class="n" style="color:var(--crit)">' + t("Lỗi Safe Browsing") + ': ' + esc(r.sbError) + '</div>' : '') +
-        '<h5>' + t("Thay đổi trạng thái") + '</h5>' + ch +
-        '<h5>' + t("Domain đang có vấn đề") + '</h5>' + pr + '</div></div>';
+  function swRunLabel(r) {
+    var c = r.summary || {};
+    var who = r.trigger === "auto" ? t("Tự động") : r.trigger === "telegram" ? t("Bot Telegram") : (r.trigger || "web");
+    var what = r.single ? (t("kiểm tra") + " " + r.single) : ((r.checked || 0) + " domain");
+    var bad = (c.flagged || 0) + (c.suspicious || 0) + (c.down || 0);
+    return swFmt(r.at) + " · " + what + " · " + who + (bad ? " · ⚠ " + bad : " · ✓");
+  }
+  function swRenderRunPicker() {
+    var sel = $("#sw-runsel"); if (!sel) return;
+    var html = '<option value="">' + t("Mới nhất (hiện tại)") + '</option>' + swRuns.filter(function (r) { return r.hasRows; }).map(function (r) {
+      return '<option value="' + esc(r.id || r.at) + '"' + ((r.id || r.at) === swView ? " selected" : "") + '>' + esc(swRunLabel(r)) + '</option>';
     }).join("");
+    if (sel.__html !== html) { sel.innerHTML = html; sel.__html = html; }
+    sel.value = swView || "";
+  }
+  function swRenderViewing(past) {
+    var v = $("#sw-viewing"), ch = $("#sw-changes"); if (!v) return;
+    v.hidden = !past;
+    if (past) v.innerHTML = '<span>' + t("Đang xem kết quả lần quét lúc") + ' <b>' + swFmt(swViewRun.at) + '</b> (' + esc(swRunLabel(swViewRun).split(" · ").slice(1).join(" · ")) + ')</span>' +
+      '<button class="btn" id="sw-backlive">' + t("Về kết quả mới nhất") + '</button>';
+    var r = past ? swViewRun : swRuns[0];
+    var changes = (r && r.changes) || [];
+    ch.hidden = !(r && changes.length);
+    if (r && changes.length) ch.innerHTML = '<h5>' + (past ? t("Thay đổi trong lần quét này") : t("Thay đổi ở lần quét gần nhất") + " (" + swFmt(r.at) + ")") + '</h5><ul>' +
+      changes.map(function (x) { return '<li><b class="mono">' + esc(x.domain) + '</b> ' + swLabel(x.from) + ' → ' + swLabel(x.to) + (x.note ? ' <span style="color:var(--muted)">' + esc(x.note) + '</span>' : '') + '</li>'; }).join("") + '</ul>';
+  }
+  async function swSelectRun(id) {
+    swView = id || "";
+    if (!swView) { swViewRun = null; return swRender(); }
+    try { var d = await getJSON("/api/sitewatch/runs/" + encodeURIComponent(swView)); swViewRun = d.run; }
+    catch (e) { swView = ""; swViewRun = null; toast("Lỗi mạng"); }
+    swRender();
   }
   async function swPollStatus() {
     try {
@@ -1614,10 +1626,8 @@
       if ($("#sw-input").value.trim()) { $("#sw-add").click(); return; }
       try { await postJSON("/api/sitewatch/run", {}); toast("Đang quét nền — kết quả tự cập nhật"); setTimeout(swLoad, 400); } catch (e) { toast("Lỗi mạng"); }
     });
-    $("#sw-runs").addEventListener("click", function (e) {
-      var h = e.target.closest("[data-run]"); if (!h) return;
-      var at = h.getAttribute("data-run"); swOpenRun = swOpenRun === at ? "" : at; swRenderRuns();
-    });
+    $("#sw-runsel").addEventListener("change", function () { swSelectRun(this.value); });
+    $("#sw-viewing").addEventListener("click", function (e) { if (e.target.closest("#sw-backlive")) swSelectRun(""); });
     $("#sw-search").addEventListener("input", swRender);
     $("#sw-tgchat").addEventListener("input", function () { this.__dirty = true; });
     $("#sw-tgsave").addEventListener("click", async function () {
@@ -1652,16 +1662,40 @@
         swLoad();
       }
     });
+    // Sao chép bảng đang hiển thị (đúng lần quét + bộ lọc đang chọn) dạng TSV -> dán thẳng vào Google Sheets / Excel.
+    $("#sw-copy").addEventListener("click", function () {
+      if (!swShown.length) { toast("Không có dữ liệu để sao chép"); return; }
+      var clean = function (v) { return String(v == null ? "" : v).replace(/[\t\r\n]+/g, " ").trim(); };
+      var plainLbl = function (st) { return t(LBL[st] || st); };
+      var host = function (u) { try { return new URL(u).hostname + (new URL(u).pathname === "/" ? "" : new URL(u).pathname); } catch (e) { return u || ""; } };
+      var head = [t("Tên miền"), t("Nhóm"), t("Trạng thái"), t("Trỏ về"), t("Googlebot đến"), t("Chi tiết"), t("Bắt đầu sự cố"), t("Kiểm tra lúc")];
+      var at = swView && swViewRun ? swViewRun.at : null;
+      var lines = [head.join("\t")].concat(swShown.map(function (s) {
+        return [s.domain, s.group || "", plainLbl(s.status), host(s.target), s.targetBot ? host(s.targetBot) : "",
+          swDetail(s).join("; "), s.since ? swFmt(s.since) : "", s.lastCheck ? swFmt(s.lastCheck) : ""].map(clean).join("\t");
+      }));
+      var text = lines.join("\n");
+      var done = function () { toast(t("Đã sao chép") + " " + swShown.length + " " + t("dòng — dán vào Google Sheets/Excel") + (at ? " (" + swFmt(at) + ")" : "")); };
+      var fallback = function () {
+        var ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); done(); } catch (e) { toast("Hãy chọn và nhấn Ctrl/Cmd+C"); }
+        ta.remove();
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done).catch(fallback);
+      else fallback();
+    });
     $("#sw-csv").addEventListener("click", function () {
       var head = ["domain", "group", "status", "points_to", "googlebot_lands_on", "since", "details", "last_check"];
-      var lines = [head.join(",")].concat(swSites.map(function (s) {
+      var csvSrc = swView && swViewRun ? (swViewRun.rows || []) : swSites;
+      var lines = [head.join(",")].concat(csvSrc.map(function (s) {
         return [s.domain, s.group || "", s.status, s.target || "", s.targetBot || "", s.since || "", swDetail(s).join(" | "), s.lastCheck || ""].map(function (v) {
           return '"' + String(v).replace(/"/g, '""') + '"';
         }).join(",");
       }));
       var blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" });
       var a = document.createElement("a"); a.href = URL.createObjectURL(blob);
-      a.download = "raccoon-sitewatch-" + new Date().toISOString().slice(0, 10) + ".csv";
+      a.download = "raccoon-sitewatch-" + ((swView && swViewRun ? swViewRun.at : new Date().toISOString()).slice(0, 16).replace(/[:T]/g, "-")) + ".csv";
       document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     });
   }

@@ -79,14 +79,14 @@ async function load() {
         const lo = legacyOwner();
         const o = await p.query("SELECT data FROM sitewatch");
         sites = o.rows.map((x) => Object.assign({}, x.data, { owner: lo }));
-        if (sites.length) { persist(sites); console.log("  Giám sát website: chuyển " + sites.length + " domain cũ sang tài khoản '" + lo + "'."); }
+        if (sites.length) { persist(sites); console.log("  Giám sát domain: chuyển " + sites.length + " domain cũ sang tài khoản '" + lo + "'."); }
       }
       const rr = await p.query("SELECT data FROM sitewatch_runs ORDER BY id DESC LIMIT 2000");
       const lo2 = legacyOwner();
       runs = rr.rows.map((x) => (x.data.owner === undefined ? Object.assign({}, x.data, { owner: lo2 }) : x.data));
       const ss = await p.query("SELECT owner, data FROM sitewatch_settings");
       settings = {}; ss.rows.forEach((x) => { settings[x.owner] = x.data; });
-      console.log("  Giám sát website: nạp " + sites.length + " domain của " + new Set(sites.map((s) => s.owner)).size + " tài khoản từ Postgres.");
+      console.log("  Giám sát domain: nạp " + sites.length + " domain của " + new Set(sites.map((s) => s.owner)).size + " tài khoản từ Postgres.");
       return;
     } catch (e) { console.error("sitewatch.load (Postgres) lỗi:", e.message); }
   }
@@ -426,7 +426,7 @@ async function notify(owner, alerts, sbError) {
   if (!sec.length) return { ok: true, sent: false };
   const mine = list(owner);
   const bad = mine.filter((s) => s.status !== "ok" && s.status !== "pending").length;
-  let text = "🦝 <b>Raccoon · Giám sát website</b> — " + bad + "/" + mine.length + " domain đang có vấn đề\n\n" + sec.join("\n\n");
+  let text = "🦝 <b>Raccoon · Giám sát domain</b> — " + bad + "/" + mine.length + " domain đang có vấn đề\n\n" + sec.join("\n\n");
   if (alerts.flagged.length || alerts.suspicious.length) {
     text += "\n\n<i>Việc cần làm: vào Search Console › Vấn đề bảo mật xem URL mẫu, dọn mã độc TRƯỚC rồi mới yêu cầu xem xét (kháng khi chưa dọn dễ bị khoá kháng 30 ngày).</i>";
   }
@@ -435,7 +435,18 @@ async function notify(owner, alerts, sbError) {
   return { ok: !!last.ok, sent: true, reason: last.reason };
 }
 
+// Ảnh chụp kết quả từng domain tại thời điểm quét (để xem lại từng lần quét riêng biệt).
+function snapshotRow(s) {
+  return {
+    domain: s.domain, group: s.group || "", status: s.status, threats: s.threats || [],
+    detail: (s.detail || []).map((d) => ({ type: d.type, via: d.via, value: String(d.value || "").slice(0, 300) })),
+    target: s.target || null, targetBot: s.targetBot || null, since: s.since || null, lastCheck: s.lastCheck || null,
+  };
+}
+function runId() { return "run_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
 function recordRun(run) {
+  if (!run.id) run.id = runId();
   runs.unshift(run);
   // giữ tối đa MAX_RUNS_PER_OWNER lượt cho mỗi tài khoản
   const cnt = {}; runs = runs.filter((r) => (cnt[r.owner] = (cnt[r.owner] || 0) + 1) <= MAX_RUNS_PER_OWNER);
@@ -467,7 +478,7 @@ async function runAll(opts) {
       const tg = await notify(o, x.alerts, r.sbError).catch((e) => ({ ok: false, sent: true, reason: e.message }));
       recordRun({
         owner: o, at, ms: Date.now() - t0, trigger: opts.trigger || "auto",
-        checked: mine.length, summary: summary(o), changes: x.changes,
+        checked: mine.length, summary: summary(o), changes: x.changes, rows: mine.map(snapshotRow),
         problems: mine.filter((s) => s.status === "flagged" || s.status === "suspicious" || s.status === "down")
           .map((s) => ({ domain: s.domain, group: s.group || "", status: s.status, note: describe(s) })),
         sbError: r.sbError || null,
@@ -478,10 +489,19 @@ async function runAll(opts) {
   } finally { ownersIn.forEach((o) => active.delete(o)); }
 }
 
-async function checkOne(owner, domain) {
+async function checkOne(owner, domain, trigger) {
   const s = get(owner, cleanDomain(domain));
   if (!s) return { ok: false, reason: "not_found" };
-  await checkList([s]);
+  const t0 = Date.now();
+  const r = await checkList([s]);
+  const x = r.byOwner[s.owner];
+  const c = { total: 1, ok: 0, flagged: 0, suspicious: 0, down: 0, pending: 0 }; c[s.status]++;
+  recordRun({
+    owner: s.owner, at: new Date().toISOString(), ms: Date.now() - t0, trigger: trigger || "web", single: s.domain,
+    checked: 1, summary: c, changes: x.changes, rows: [snapshotRow(s)],
+    problems: s.status === "flagged" || s.status === "suspicious" || s.status === "down" ? [{ domain: s.domain, group: s.group || "", status: s.status, note: describe(s) }] : [],
+    sbError: r.sbError || null, telegram: "none",
+  });
   return { ok: true, site: s };
 }
 
@@ -491,9 +511,16 @@ function summary(owner) {
   return c;
 }
 
+// Danh sách lần quét (không kèm bảng chi tiết cho nhẹ).
 function getRuns(owner, limit) {
   const o = normOwner(owner);
-  return runs.filter((r) => r.owner === o).slice(0, Math.max(1, Math.min(MAX_RUNS_PER_OWNER, limit || 30)));
+  return runs.filter((r) => r.owner === o).slice(0, Math.max(1, Math.min(MAX_RUNS_PER_OWNER, limit || 30)))
+    .map((r) => { const x = Object.assign({}, r); delete x.rows; delete x.problems; x.hasRows = Array.isArray(r.rows); return x; });
+}
+// Một lần quét đầy đủ (kèm bảng kết quả từng domain lúc đó). Chỉ trả về nếu đúng chủ.
+function getRun(owner, id) {
+  const o = normOwner(owner);
+  return runs.find((r) => r.owner === o && (r.id === id || r.at === id)) || null;
 }
 
 function status(owner) {
@@ -518,6 +545,6 @@ function startScheduler(intervalMinutes) {
 }
 
 module.exports = {
-  load, list, get, addMany, remove, setGroup, allowTarget, runAll, checkOne, status, getRuns,
+  load, list, get, addMany, remove, setGroup, allowTarget, runAll, checkOne, status, getRuns, getRun,
   getSettings, setSettings, chatsFor, ownerForChat, startScheduler, parseDomains, describe,
 };

@@ -1,7 +1,7 @@
 // BOT TELEGRAM RIÊNG CHO GIÁM SÁT WEBSITE
 // - Token riêng: SITEWATCH_BOT_TOKEN (tạo bot mới qua @BotFather).
 //   Không đặt -> cảnh báo vẫn gửi qua bot Raccoon chung (TELEGRAM_BOT_TOKEN), nhưng không có lệnh riêng.
-// - Mỗi tài khoản Raccoon tự gắn Chat ID của mình ở trang "Giám sát website".
+// - Mỗi tài khoản Raccoon tự gắn Chat ID của mình ở trang "Giám sát domain".
 //   Chat đó chỉ nhận cảnh báo & ra lệnh cho domain của ĐÚNG tài khoản đó.
 //   Chat chưa gắn tài khoản chỉ dùng được /id (để lấy Chat ID), mọi lệnh khác bị lờ đi.
 // - Webhook: PUBLIC_URL + /api/sitewatch/telegram (tự đăng ký khi server khởi động).
@@ -19,7 +19,7 @@ function scoped(owner) {
   return {
     owner,
     list: () => S.list(owner), get: (d) => S.get(owner, d), addMany: (i, g) => S.addMany(owner, i, g),
-    remove: (d) => S.remove(owner, d), checkOne: (d) => S.checkOne(owner, d), status: () => S.status(owner),
+    remove: (d) => S.remove(owner, d), checkOne: (d) => S.checkOne(owner, d, "telegram"), status: () => S.status(owner),
     runAll: (o) => S.runAll(Object.assign({}, o, { owner })), parseDomains: S.parseDomains, describe: S.describe,
   };
 }
@@ -119,7 +119,7 @@ function siteLine(sw, s) {
 
 function overview(sw) {
   const st = sw.status(); const c = st.summary;
-  return "🦝 <b>Giám sát website</b>\n" +
+  return "🦝 <b>Giám sát domain</b>\n" +
     "Tổng: <b>" + c.total + "</b> domain\n" +
     "🚨 Bị Google gắn cờ: <b>" + (c.flagged || 0) + "</b>\n" +
     "⚠️ Nghi mã độc: <b>" + (c.suspicious || 0) + "</b>\n" +
@@ -131,7 +131,7 @@ function overview(sw) {
 const MENU = [[{ text: "📊 Tình trạng", callback_data: "sw:tt" }, { text: "🚨 Domain lỗi", callback_data: "sw:loi" }, { text: "🔄 Quét ngay", callback_data: "sw:quet" }]];
 
 function helpText() {
-  return "🦝 <b>Bot giám sát website</b>\n" +
+  return "🦝 <b>Bot giám sát domain</b>\n" +
     "Bot tự nhắn khi domain bị Google gắn cờ, có mã độc chuyển hướng hoặc không truy cập được, và báo lại khi đã bình thường.\n\n" +
     "/tinhtrang — tổng quan\n" +
     "/loi — domain đang có vấn đề\n" +
@@ -241,7 +241,7 @@ async function handleUpdate(update) {
   if (cmd === "id" || cmd === "myid" || (cmd === "start" && !isAllowed())) {
     return sendTo(chatId, "🦝 Chat ID của chat này: <code>" + chatId + "</code>\n" +
       (isAllowed() ? "Chat này đã gắn với tài khoản Raccoon <b>" + esc(owner || "mặc định") + "</b>." :
-        "Đăng nhập Raccoon › Giám sát website › dán số này vào ô “Telegram Chat ID” rồi bấm Lưu để nhận cảnh báo cho domain của bạn."));
+        "Đăng nhập Raccoon › Giám sát domain › dán số này vào ô “Telegram Chat ID” rồi bấm Lưu để nhận cảnh báo cho domain của bạn."));
   }
   if (!isAllowed()) return; // chat chưa gắn tài khoản: im lặng
   try { await handleCommand(scoped(owner), chatId, cmd, arg); }
@@ -254,7 +254,7 @@ function info() {
 
 // Gửi tin thử tới chat của 1 tài khoản (nút "Gửi thử" trên web).
 async function testChats(list) {
-  return sendToChats(list, "🦝 Raccoon · Giám sát website: kết nối Telegram thành công. Cảnh báo cho domain của bạn sẽ gửi về đây.");
+  return sendToChats(list, "🦝 Raccoon · Giám sát domain: kết nối Telegram thành công. Cảnh báo cho domain của bạn sẽ gửi về đây.");
 }
 
 module.exports = { sendToChats, testChats, setup, handleUpdate, info, HOOK_PATH };

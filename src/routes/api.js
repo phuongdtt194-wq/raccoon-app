@@ -397,6 +397,12 @@ router.get("/sitewatch", (req, res) => {
 });
 // Trạng thái nhẹ để giao diện hỏi liên tục khi đang quét (thanh tiến trình).
 router.get("/sitewatch/status", (req, res) => { res.json(sitewatch.status(swOwner(req))); });
+// Kết quả đầy đủ của 1 lần quét (chỉ của tài khoản đang đăng nhập).
+router.get("/sitewatch/runs/:id", (req, res) => {
+  const r = sitewatch.getRun(swOwner(req), req.params.id);
+  if (!r) return res.status(404).json({ error: "Không tìm thấy lần quét" });
+  res.json({ run: r });
+});
 // Cài đặt riêng của tài khoản: Telegram Chat ID nhận cảnh báo (trống = chỉ xem trên web).
 router.get("/sitewatch/settings", (req, res) => { res.json(sitewatch.getSettings(swOwner(req))); });
 router.put("/sitewatch/settings", (req, res) => {
@@ -438,7 +444,7 @@ router.post("/sitewatch/:domain/allow-target", (req, res) => {
   res.json({ ok: true, site: s });
 });
 router.post("/sitewatch/:domain/check", async (req, res) => {
-  const r = await sitewatch.checkOne(swOwner(req), req.params.domain);
+  const r = await sitewatch.checkOne(swOwner(req), req.params.domain, (req.user && (req.user.name || req.user.username)) || "web");
   res.status(r.ok ? 200 : 404).json(r);
 });
 
