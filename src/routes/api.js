@@ -21,6 +21,7 @@ const { provider: serpProvider } = require("../services/serp");
 const { getBotInfo } = require("../services/telegram");
 const auth = require("../services/auth");
 const { lookupRegistrar, PORTALS } = require("../registrars");
+const sitewatch = require("../services/sitewatch");
 
 // Trạng thái cấu hình — frontend dùng để biết tính năng nào đã bật
 router.get("/health", (req, res) => {
@@ -157,6 +158,27 @@ router.post("/evidence/screenshot", async (req, res) => {
   const shot = await screenshot(url, { attempt: attempt, force: !!b.force });
   if (shot.ok) shot.text = evidenceText(Object.assign({}, shot, { blocked: false }), b.lang === "en");
   res.json(shot);
+});
+
+// ---- Bằng chứng: ảnh người dùng tải lên / dán từ clipboard ----
+const { saveImage } = require("../services/evidence");
+router.post("/evidence/upload", async (req, res) => {
+  const b = req.body || {};
+  try {
+    const r = await saveImage({ dataUrl: b.image, domain: cleanDomain(b.domain || ""), owner: req.user && (req.user.username || req.user.email) });
+    if (!r.ok) return res.status(400).json(r);
+    const proto = (req.get("x-forwarded-proto") || req.protocol || "https").split(",")[0];
+    r.url = proto + "://" + req.get("host") + "/e/" + r.id;
+    res.json(r);
+  } catch (e) { res.status(500).json({ ok: false, reason: String(e && e.message || e) }); }
+});
+
+// ---- Registrar thật của tên miền (RDAP) — để điền đúng "Kính gửi" trong đơn ----
+router.get("/whois", async (req, res) => {
+  const d = cleanDomain(req.query.domain || "");
+  if (!d) return res.status(400).json({ ok: false, reason: "Tên miền không hợp lệ" });
+  const r = await lookupRdap(d).catch((e) => ({ ok: false, error: String(e && e.message || e) }));
+  res.json({ ok: !!r.ok, domain: d, registrar: r.registrar || null, abuseEmail: r.abuseEmail || null, abusePhone: r.abusePhone || null, registrarIana: r.registrarIana || null, error: r.error || null });
 });
 
 // ---- Soạn đơn (không gửi) ----
@@ -355,6 +377,37 @@ router.post("/campaigns/:id/finding", (req, res) => {
   else if (status) c.findings[idx].status = status;
   store.save();
   res.json({ ok: true, campaign: c });
+});
+
+// ================= GIÁM SÁT WEBSITE CÔNG TY =================
+router.get("/sitewatch", (req, res) => {
+  res.json({ sites: sitewatch.list(), status: sitewatch.status() });
+});
+// Thêm hàng loạt: { domains: "a.com\nb.com" | [..], group: "Brand A" }
+router.post("/sitewatch", (req, res) => {
+  const b = req.body || {};
+  const r = sitewatch.addMany(b.domains, b.group);
+  if (!r.added.length && !r.existed.length) return res.status(400).json({ error: "Không có tên miền hợp lệ" });
+  res.json(Object.assign({ ok: true }, r));
+});
+router.put("/sitewatch/:domain", (req, res) => {
+  const s = sitewatch.setGroup(req.params.domain, (req.body || {}).group);
+  if (!s) return res.status(404).json({ error: "Không tìm thấy tên miền" });
+  res.json({ ok: true, site: s });
+});
+router.delete("/sitewatch/:domain", (req, res) => {
+  const ok = sitewatch.remove(req.params.domain);
+  res.status(ok ? 200 : 404).json(ok ? { ok: true } : { error: "Không tìm thấy tên miền" });
+});
+// Quét tất cả ngay (chạy nền, giao diện tự làm mới)
+router.post("/sitewatch/run", (req, res) => {
+  if (sitewatch.status().running) return res.json({ ok: true, running: true });
+  sitewatch.runAll().catch((e) => console.error("sitewatch.run lỗi:", e.message));
+  res.json({ ok: true, started: true });
+});
+router.post("/sitewatch/:domain/check", async (req, res) => {
+  const r = await sitewatch.checkOne(req.params.domain);
+  res.status(r.ok ? 200 : 404).json(r);
 });
 
 // Webhook Telegram nhận lệnh bấm nút (Duyệt & gửi). Xác thực bằng secret token.

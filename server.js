@@ -9,11 +9,15 @@ const store = require("./src/services/store");
 const authSvc = require("./src/services/auth");
 const { startScheduler } = require("./src/services/monitor");
 const { setWebhook, setCommands } = require("./src/services/telegram");
+const sitewatch = require("./src/services/sitewatch");
 
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // chạy sau proxy của DigitalOcean -> cookie secure hoạt động
-app.use(express.json({ limit: "256kb" }));
+// Riêng tải ảnh bằng chứng cho phép body lớn (ảnh base64); còn lại giữ 256kb.
+const jsonSmall = express.json({ limit: "256kb" });
+const jsonBig = express.json({ limit: "9mb" });
+app.use((req, res, next) => (req.path === "/api/evidence/upload" ? jsonBig : jsonSmall)(req, res, next));
 
 // CORS: giới hạn theo CORS_ORIGINS nếu có, không thì cho tất cả (tiện khi dev).
 app.use(cors(config.corsOrigins.length
@@ -31,6 +35,20 @@ app.use("/api", rateLimit({
 
 app.use("/api", api);
 
+// Ảnh bằng chứng công khai (link gắn vào đơn để bên nhận báo cáo mở xem, không cần đăng nhập).
+// id ngẫu nhiên 96-bit nên không đoán được.
+const { getImage } = require("./src/services/evidence");
+app.get("/e/:id", async (req, res) => {
+  try {
+    const f = await getImage(req.params.id);
+    if (!f) return res.status(404).send("Not found");
+    res.set("Content-Type", f.mime);
+    res.set("Cache-Control", "public, max-age=31536000, immutable");
+    res.set("X-Content-Type-Options", "nosniff");
+    res.send(f.data);
+  } catch (e) { res.status(500).send("Error"); }
+});
+
 // Phục vụ frontend tĩnh (public/index.html gọi vào /api).
 app.use(express.static(path.join(__dirname, "public")));
 app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
@@ -38,6 +56,7 @@ app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.ht
 (async function boot() {
   try { await store.load(); } catch (e) { console.error("store.load lỗi:", e.message); }
   try { await authSvc.load(); } catch (e) { console.error("auth.load lỗi:", e.message); }
+  try { await sitewatch.load(); } catch (e) { console.error("sitewatch.load lỗi:", e.message); }
   app.listen(config.port, () => {
   console.log(`\n  Raccoon chạy tại  http://localhost:${config.port}`);
   console.log("  Tính năng đã bật:", JSON.stringify(config.has));
@@ -50,6 +69,9 @@ app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.ht
   } else {
     console.log("  (chưa cấu hình nguồn tìm kiếm — giám sát thương hiệu chỉ chạy khi bấm 'Quét ngay')");
   }
+  // Giám sát website của công ty: luôn chạy (Safe Browsing cần SAFEBROWSING_API_KEY).
+  const swMs = sitewatch.startScheduler(config.sitewatchIntervalMin);
+  console.log("  Giám sát website: kiểm tra mỗi " + Math.round(swMs / 60000) + " phút" + (config.has.sb ? "." : " (chưa có SAFEBROWSING_API_KEY — chỉ kiểm tra mã độc/truy cập)."));
   // Đăng ký webhook Telegram để nhận lệnh "Duyệt & gửi" từ nút bấm.
   if (config.telegramBotToken && config.publicUrl) {
     const hook = config.publicUrl + "/api/telegram/webhook";

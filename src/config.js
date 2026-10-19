@@ -25,6 +25,9 @@ const config = {
   telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",
   // --- Chu kỳ quét (phút) ---
   monitorIntervalMin: parseInt(process.env.MONITOR_INTERVAL_MIN || "60", 10),
+  // --- Giám sát website của công ty (Safe Browsing + mã độc cloaking) ---
+  sitewatchIntervalMin: parseInt(process.env.SITEWATCH_INTERVAL_MIN || "60", 10),
+  sitewatchChatId: process.env.SITEWATCH_CHAT_ID || "", // trống = dùng TELEGRAM_CHAT_ID
   // --- Đăng nhập nhiều người ---
   sessionSecret: process.env.SESSION_SECRET || "",
   authUsers: process.env.AUTH_USERS || "", // user seed (JSON hoặc user|pass|name|email|role)
