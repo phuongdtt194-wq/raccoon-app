@@ -74,15 +74,15 @@ async function sendToChats(list, text, buttons) {
 }
 
 const COMMANDS = [
-  { command: "tinhtrang", description: "Tổng quan: bao nhiêu domain OK / đang lỗi" },
-  { command: "loi", description: "Danh sách domain đang có vấn đề" },
-  { command: "check", description: "Kiểm tra ngay 1 domain: /check abc.com" },
-  { command: "quet", description: "Quét lại toàn bộ domain ngay" },
-  { command: "them", description: "Thêm domain: /them a.com b.com (#nhom tuỳ chọn)" },
-  { command: "xoa", description: "Bỏ giám sát domain: /xoa abc.com" },
-  { command: "ds", description: "Danh sách domain đang giám sát" },
-  { command: "id", description: "Xem Chat ID của chat này" },
-  { command: "help", description: "Hướng dẫn" },
+  { command: "tinhtrang", description: "Tổng quan domain OK / đang lỗi · Overview: healthy vs problem domains" },
+  { command: "loi", description: "Domain đang có vấn đề · List domains with problems" },
+  { command: "check", description: "Kiểm tra ngay 1 domain · Check one domain now: /check abc.com" },
+  { command: "quet", description: "Quét lại toàn bộ · Rescan all your domains now" },
+  { command: "them", description: "Thêm domain · Add domains: /them a.com b.com #group" },
+  { command: "xoa", description: "Bỏ giám sát · Stop monitoring: /xoa abc.com" },
+  { command: "ds", description: "Danh sách domain · List monitored domains" },
+  { command: "id", description: "Xem Chat ID · Show this chat's ID" },
+  { command: "help", description: "Hướng dẫn · Help" },
 ];
 
 async function setup() {
@@ -130,17 +130,19 @@ function overview(sw) {
 const MENU = [[{ text: "📊 Tình trạng", callback_data: "sw:tt" }, { text: "🚨 Domain lỗi", callback_data: "sw:loi" }, { text: "🔄 Quét ngay", callback_data: "sw:quet" }]];
 
 function helpText() {
-  return "🦝 <b>Bot giám sát domain</b>\n" +
-    "Bot tự nhắn khi domain bị Google gắn cờ, có mã độc chuyển hướng hoặc không truy cập được, và báo lại khi đã bình thường.\n\n" +
-    "/tinhtrang — tổng quan\n" +
-    "/loi — domain đang có vấn đề\n" +
-    "/check abc.com — kiểm tra ngay 1 domain\n" +
-    "/quet — quét lại toàn bộ\n" +
-    "/them a.com b.com #nhom — thêm domain (nhóm tuỳ chọn)\n" +
-    "/xoa abc.com — bỏ giám sát\n" +
-    "/ds [từ khoá] — danh sách domain\n" +
-    "/id — Chat ID của chat này\n\n" +
-    "<i>Lưu ý: bot KHÔNG tự kháng cáo Google. Khi bị gắn cờ, dọn mã độc trước rồi mới yêu cầu xem xét trong Search Console.</i>";
+  return "🦝 <b>Bot giám sát domain · Domain monitoring bot</b>\n" +
+    "Bot tự nhắn khi domain bị Google gắn cờ hoặc không truy cập được, và báo lại khi đã bình thường.\n" +
+    "<i>Alerts you when a domain is flagged by Google or unreachable, and again when it recovers.</i>\n\n" +
+    "/tinhtrang — tổng quan · <i>overview</i>\n" +
+    "/loi — domain đang có vấn đề · <i>domains with problems</i>\n" +
+    "/check abc.com — kiểm tra ngay 1 domain · <i>check one domain now</i>\n" +
+    "/quet — quét lại toàn bộ · <i>rescan all</i>\n" +
+    "/them a.com b.com #nhom — thêm domain · <i>add domains (group optional)</i>\n" +
+    "/xoa abc.com — bỏ giám sát · <i>stop monitoring</i>\n" +
+    "/ds [từ khoá] — danh sách domain · <i>list domains (optional filter)</i>\n" +
+    "/id — Chat ID của chat này · <i>show this chat's ID</i>\n\n" +
+    "<i>Lưu ý: bot KHÔNG tự kháng cáo Google. Khi bị gắn cờ, dọn mã độc trước rồi mới yêu cầu xem xét trong Search Console.\n" +
+    "Note: the bot does NOT file Google appeals. Clean the site first, then request a review in Search Console.</i>";
 }
 
 async function runAndReport(sw, chatId) {
