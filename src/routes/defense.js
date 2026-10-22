@@ -1,0 +1,77 @@
+// API module "Domain phòng thủ" — gắn tại /api/defense (sau middleware đăng nhập).
+// Mọi dữ liệu tách theo tài khoản đăng nhập: owner = username của Raccoon.
+const express = require("express");
+const conns = require("../services/defense/connections");
+const redirects = require("../services/defense/redirects");
+const store = require("../services/defense/store");
+const monitor = require("../services/defense/monitor");
+
+const router = express.Router();
+
+function lang(req) {
+  return String(req.get("x-rc-lang") || "").toLowerCase() === "en" ? "en" : "vi";
+}
+function owner(req) {
+  // Khi Raccoon tắt đăng nhập (chạy thử nội bộ) → dùng chung một chủ "_local"
+  return (req.user && (req.user.username || req.user.email)) || "_local";
+}
+const ah = (fn) => (req, res) =>
+  Promise.resolve(fn(req, res)).catch((e) => {
+    const status = e.status || 500;
+    if (status >= 500) console.error("defense:", e);
+    res.status(status).json({ error: lang(req) === "en" ? e.en || e.message : e.vi || e.message });
+  });
+
+// Khi Raccoon bật đăng nhập mà chưa đăng nhập → chặn (an toàn kép, middleware gốc đã chặn)
+let authSvc = null;
+try { authSvc = require("../services/auth"); } catch (e) { /* chạy độc lập khi test */ }
+router.use((req, res, next) => {
+  const authOn = authSvc && authSvc.authEnabled ? authSvc.authEnabled() : false;
+  if (authOn && !req.user) return res.status(401).json({ error: "Chưa đăng nhập", needLogin: true });
+  next();
+});
+
+// ---- Kết nối Cloudflare ----
+router.get("/connections", ah(async (req, res) => res.json({ connections: await conns.list(owner(req)) })));
+router.post("/connections", ah(async (req, res) => res.json({ ok: true, connection: await conns.add(owner(req), req.body || {}) })));
+router.put("/connections/:id", ah(async (req, res) => res.json({ ok: true, connection: await conns.update(owner(req), req.params.id, req.body || {}) })));
+router.post("/connections/:id/test", ah(async (req, res) => res.json({ ok: true, connection: await conns.test(owner(req), req.params.id) })));
+router.delete("/connections/:id", ah(async (req, res) => { await conns.remove(owner(req), req.params.id); res.json({ ok: true }); }));
+
+// ---- Domain (gộp mọi kết nối) ----
+router.get("/domains", ah(async (req, res) => {
+  const o = owner(req);
+  const { zones, errors } = await conns.allZones(o, { refresh: req.query.refresh === "1" });
+  res.json({ domains: zones, errors });
+}));
+
+// ---- 301 hàng loạt ----
+router.post("/redirects/preview", ah(async (req, res) => {
+  const b = req.body || {};
+  res.json(await redirects.plan(owner(req), b.text, b.options || {}));
+}));
+router.post("/redirects/apply", ah(async (req, res) => {
+  const b = req.body || {};
+  res.json(await redirects.startApply(owner(req), b.text, b.options || {}));
+}));
+router.get("/jobs/:id", ah(async (req, res) => res.json(redirects.getJob(owner(req), req.params.id))));
+router.get("/redirects", ah(async (req, res) => res.json(await redirects.listAll(owner(req)))));
+router.post("/redirects/delete", ah(async (req, res) => res.json(await redirects.remove(owner(req), (req.body || {}).items))));
+router.post("/redirects/verify", ah(async (req, res) => res.json({ results: await redirects.verify(owner(req), (req.body || {}).pairs) })));
+
+// ---- Canonical qua Cloudflare Worker (mọi loại web) ----
+const canonical = require("../services/defense/canonical");
+router.get("/canonical", ah(async (req, res) => res.json({ domains: await canonical.overview(owner(req)) })));
+router.get("/canonical/:domain", ah(async (req, res) => res.json(await canonical.status(owner(req), req.params.domain))));
+router.post("/canonical/:domain/rules", ah(async (req, res) => res.json(await canonical.setRules(owner(req), req.params.domain, (req.body || {}).items))));
+router.post("/canonical/:domain/mode", ah(async (req, res) => res.json(await canonical.setMode(owner(req), req.params.domain, String((req.body || {}).mode || ""), !!(req.body || {}).keepQuery))));
+router.post("/canonical/:domain/deploy", ah(async (req, res) => res.json(await canonical.redeploy(owner(req), req.params.domain))));
+router.post("/canonical/:domain/audit", ah(async (req, res) => res.json({ results: await canonical.audit(owner(req), req.params.domain, (req.body || {}).list) })));
+
+// ---- Nhật ký ----
+router.get("/log", ah(async (req, res) => res.json({ log: await store.getLog(owner(req), 100) })));
+
+// Bật giám sát định kỳ khi module được nạp
+monitor.start();
+
+module.exports = router;
