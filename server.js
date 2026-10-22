@@ -33,6 +33,7 @@ app.use("/api", rateLimit({
   message: { error: "Quá nhiều yêu cầu, thử lại sau một phút." },
 }));
 
+app.use("/api/defense", require("./src/services/auth").middleware, require("./src/routes/defense"));
 app.use("/api", api);
 
 // Ảnh bằng chứng công khai (link gắn vào đơn để bên nhận báo cáo mở xem, không cần đăng nhập).
