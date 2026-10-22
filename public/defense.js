@@ -87,6 +87,10 @@
     "Ô phải chỉ có 1 dòng → áp dụng cho tất cả URL cũ": "Right box has 1 line → applied to all old URLs",
     "Dòng trống bên phải = tự trỏ về chính nó": "Empty line on the right = points to itself", "Xem trước": "Preview",
     "Lỗi ở dòng": "Error on line", "không phải URL đầy đủ (https://…)": "is not a full URL (https://…)", "Xóa 2 ô": "Clear both",
+    "Domain / URL cũ": "Old domains / URLs", "301 sang": "301 to", "Thiếu đích ở dòng": "Missing target on line",
+    "Ô phải chỉ có 1 dòng → mọi domain bên trái cùng 301 về đích này": "Right box has 1 line → every domain on the left redirects there",
+    "Ô phải nhiều dòng hơn ô trái": "Right box has more lines than the left",
+    "Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.": "Left: one old domain or URL per line. Right: the 301 target on the matching line — a single line on the right = every domain on the left goes there. A bare domain = redirect the whole domain; no need for http/https on the left.",
     "Raccoon tạo": "By Raccoon", "Tạo trên Cloudflare": "Made on Cloudflare", "Mọi kiểu": "All types", "Đang tắt": "Disabled",
   };
   function T(vi) { return LANG() === "en" && EN[vi] ? EN[vi] : vi; }
@@ -315,8 +319,15 @@
       '<div class="grid2" style="grid-template-columns:3fr 2fr;align-items:start">' +
       '<div class="panel"><div class="phead" style="align-items:center"><h2 style="font-size:1rem">' + T("Danh sách chuyển hướng") + "</h2>" +
         '<label class="btn ghost" style="cursor:pointer">' + T("Nhập file CSV/TXT") + '<input type="file" id="df-file" accept=".csv,.txt,.tsv" hidden></label></div>' +
-        '<div class="pbody"><textarea class="inp mono" id="df-text" rows="15" placeholder="old-brand.com        https://brand.com\nbrand-sale.net       https://brand.com\nbrand.com/old-page/  https://brand.com/new-page/">' + esc(draft) + "</textarea>" +
-        '<p class="df-muted" style="margin:10px 0 0">' + T("Mỗi dòng: nguồn  đích. Nguồn chỉ có tên miền = chuyển cả domain (giữ nguyên đường dẫn). Nguồn có đường dẫn = chuyển đúng URL đó. Không cần ghi http/https ở nguồn.") + "</p></div></div>" +
+        '<div class="pbody"><textarea id="df-text" hidden></textarea>' +
+          '<div class="cn-pair">' +
+            '<label class="fld"><span>' + T("Domain / URL cũ") + ' <em class="df-muted" id="df-lc"></em></span>' +
+              '<div class="cn-box"><div class="cn-nums" id="df-ln"></div><textarea class="inp mono" id="df-old" rows="14" wrap="off" spellcheck="false" placeholder="old-brand.com\nbrand-sale.net\nbrand.com/old-page/"></textarea></div></label>' +
+            '<div class="cn-arrow">→</div>' +
+            '<label class="fld"><span>' + T("301 sang") + ' <em class="df-muted" id="df-rc"></em></span>' +
+              '<div class="cn-box"><div class="cn-nums" id="df-rn"></div><textarea class="inp mono" id="df-new" rows="14" wrap="off" spellcheck="false" placeholder="https://brand.com\nhttps://brand.com\nhttps://brand.com/new-page/"></textarea></div></label></div>' +
+          '<div id="df-pcheck" class="df-muted" style="margin-top:8px;min-height:18px"></div>' +
+        '<p class="df-muted" style="margin:6px 0 0">' + T("Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.") + "</p></div></div>" +
       '<div class="panel"><div class="phead"><h2 style="font-size:1rem">' + T("Tùy chọn") + '</h2></div><div class="pbody">' +
         '<label class="fld"><span>' + T("Kiểu chuyển hướng") + '</span><select class="inp" id="df-mode">' +
           '<option value="rule">' + T("Redirect Rules — theo từng domain (khuyên dùng)") + '</option><option value="pagerule">' + T("Page Rules — Forwarding URL (kiểu cũ)") + '</option>' +
@@ -348,16 +359,66 @@
     function opts() {
       return { mode: $("#df-mode").value, statusCode: +$("#df-code").value, keepQuery: $("#df-q").checked, keepPath: $("#df-path").checked, includeSubdomains: $("#df-subd").checked, subpaths: $("#df-subp").checked, createDns: $("#df-dns").checked };
     }
-    $("#df-text").oninput = function (e) { try { localStorage.setItem("rc_df_draft", e.target.value); } catch (x) {} };
+    // ---- 2 ô đối xứng: dòng i bên trái → dòng i bên phải; ghép thành văn bản "nguồn<TAB>đích" cho máy chủ ----
+    var oldB = $("#df-old"), newB = $("#df-new"), hid = $("#df-text");
+    var lns = function (t) { return t.value.split(/\r?\n/); };
+    function loadPairs(text) { // văn bản 2 cột (nháp, CSV, từ tab Tên miền) → 2 ô
+      var L = [], R = [];
+      String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).forEach(function (l) {
+        var p = l.trim().split(/\s*(?:->|→|=>|\t|;|,)\s*|\s+/).filter(Boolean);
+        L.push(p[0] || ""); R.push(p[1] || "");
+      });
+      while (L.length && !L[L.length - 1] && !R[R.length - 1]) { L.pop(); R.pop(); }
+      var tg = R.filter(Boolean);
+      // mọi dòng cùng 1 đích → gọn thành 1 dòng bên phải
+      if (L.length > 1 && tg.length === L.filter(Boolean).length && tg.every(function (x) { return x === tg[0]; })) R = [tg[0]];
+      oldB.value = L.join("\n"); newB.value = R.join("\n");
+    }
+    function combine() {
+      var L = lns(oldB), R = lns(newB);
+      while (L.length && !L[L.length - 1].trim()) L.pop();
+      while (R.length && !R[R.length - 1].trim()) R.pop();
+      var one = R.length === 1 && R[0].trim() && L.length > 1;
+      var miss = [], out = L.map(function (l, i) {
+        l = l.trim(); if (!l) return "";
+        var t = (one ? R[0] : R[i] || "").trim();
+        if (!t) miss.push(i + 1);
+        return t ? l + "\t" + t : l;
+      });
+      return { text: out.join("\n"), one: one, miss: miss, nL: L.filter(function (x) { return x.trim(); }).length, nR: R.filter(function (x) { return x.trim(); }).length, rawL: L.length, rawR: R.length };
+    }
+    function pnums(box, el) { var n = Math.max(lns(box).length, 14), h = ""; for (var i = 1; i <= n; i++) h += i + "\n"; el.textContent = h; el.scrollTop = box.scrollTop; }
+    function prefresh() {
+      pnums(oldB, $("#df-ln")); pnums(newB, $("#df-rn"));
+      var c = combine();
+      hid.value = c.text;
+      try { localStorage.setItem("rc_df_draft", c.text); } catch (x) {}
+      $("#df-lc").textContent = "(" + c.nL + ")"; $("#df-rc").textContent = "(" + c.nR + ")";
+      var m = [];
+      if (c.one) m.push('<span style="color:var(--accent)">' + T("Ô phải chỉ có 1 dòng → mọi domain bên trái cùng 301 về đích này") + "</span>");
+      else if (c.miss.length) m.push('<span style="color:var(--warn)">' + T("Thiếu đích ở dòng") + " " + c.miss.slice(0, 8).join(", ") + (c.miss.length > 8 ? "…" : "") + "</span>");
+      if (!c.one && c.rawR > c.rawL && c.nR) m.push('<span style="color:var(--warn)">' + T("Ô phải nhiều dòng hơn ô trái") + " (" + c.rawL + " / " + c.rawR + ")</span>");
+      $("#df-pcheck").innerHTML = m.join(" · ");
+    }
+    var psync = false;
+    [[oldB, newB], [newB, oldB]].forEach(function (pr) {
+      pr[0].addEventListener("scroll", function () {
+        if (psync) return; psync = true;
+        pr[1].scrollTop = pr[0].scrollTop; $("#df-ln").scrollTop = oldB.scrollTop; $("#df-rn").scrollTop = newB.scrollTop;
+        psync = false;
+      });
+      pr[0].addEventListener("input", prefresh);
+    });
+    loadPairs(draft); prefresh();
     $("#df-file").onchange = async function (e) {
       var f = e.target.files[0]; if (!f) return;
-      $("#df-text").value = (await f.text()).replace(/^﻿/, "");
-      $("#df-text").dispatchEvent(new Event("input"));
+      loadPairs(await f.text()); prefresh();
     };
     $("#df-prev").onclick = function (e) { busy(e.currentTarget, preview); };
-    if (state.autoPreview) { state.autoPreview = false; $("#df-text").dispatchEvent(new Event("input")); busy($("#df-prev"), preview); }
+    if (state.autoPreview) { state.autoPreview = false; busy($("#df-prev"), preview); }
 
     async function preview() {
+      prefresh();
       var text = $("#df-text").value;
       var o = opts();
       var p = await api("POST", "/redirects/preview", { text: text, options: o });
