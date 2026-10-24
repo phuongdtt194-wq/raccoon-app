@@ -44,6 +44,10 @@
     "Thêm kết nối": "Add connection", "Tên gợi nhớ": "Label", "Ghi chú (tùy chọn)": "Note (optional)", "Kiểm tra & lưu": "Verify & save",
     "Mỗi tài khoản Cloudflare cần một API Token. Có domain ở nhiều tài khoản Cloudflare thì thêm nhiều kết nối — Raccoon tự biết domain nào ở tài khoản nào.": "Each Cloudflare account needs an API token. Domains spread across several Cloudflare accounts? Add several connections — Raccoon works out which domain lives where.",
     "Cách tạo API Token": "How to create the API token", "Quyền": "Permissions", "Tài khoản": "Accounts", "Số domain": "Domains", "Kiểm tra lần cuối": "Last verified",
+    "Bulk dùng được ở": "Bulk usable on", "tài khoản Cloudflare": "Cloudflare accounts", "Thiếu quyền Bulk ở": "Missing Bulk permission on", "tài khoản": "accounts",
+    "Các domain ở những tài khoản này vẫn 301 được bằng Redirect Rules hoặc Page Rules.": "Domains in these accounts can still be redirected with Redirect Rules or Page Rules.",
+    "Bulk chưa dùng được — không bắt buộc, Redirect Rules / Page Rules vẫn 301 bình thường.": "Bulk is not available — optional; Redirect Rules / Page Rules still redirect normally.",
+    "Hướng dẫn": "Guide", "Mục lục": "Contents", "Xem hướng dẫn đầy đủ": "Read the full guide", "Lần đầu dùng? Xem hướng dẫn 3 bước": "First time? Read the 3-step guide",
     "Đổi token": "Replace token", "Gỡ": "Remove", "Thiếu quyền 301": "Missing 301 permission", "Đủ quyền": "OK",
     "Token được mã hóa trên máy chủ và chỉ tài khoản của bạn dùng được. Raccoon chỉ dùng token để đọc danh sách domain, tạo chuyển hướng và bản ghi DNS cho chuyển hướng.": "Tokens are encrypted on the server and usable only by your account. Raccoon uses them only to list domains, create redirects and DNS records for redirects.",
     "Mẹo: nếu một email được mời làm thành viên ở nhiều tài khoản Cloudflare, tạo token bằng email đó và chọn “All accounts” — một token bao luôn mọi tài khoản.": "Tip: if one email is a member of several Cloudflare accounts, create the token from that email and pick “All accounts” — one token covers them all.",
@@ -87,6 +91,10 @@
     "Ô phải chỉ có 1 dòng → áp dụng cho tất cả URL cũ": "Right box has 1 line → applied to all old URLs",
     "Dòng trống bên phải = tự trỏ về chính nó": "Empty line on the right = points to itself", "Xem trước": "Preview",
     "Lỗi ở dòng": "Error on line", "không phải URL đầy đủ (https://…)": "is not a full URL (https://…)", "Xóa 2 ô": "Clear both",
+    "Domain / URL cũ": "Old domains / URLs", "301 sang": "301 to", "Thiếu đích ở dòng": "Missing target on line",
+    "Ô phải chỉ có 1 dòng → mọi domain bên trái cùng 301 về đích này": "Right box has 1 line → every domain on the left redirects there",
+    "Ô phải nhiều dòng hơn ô trái": "Right box has more lines than the left",
+    "Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.": "Left: one old domain or URL per line. Right: the 301 target on the matching line — a single line on the right = every domain on the left goes there. A bare domain = redirect the whole domain; no need for http/https on the left.",
     "Raccoon tạo": "By Raccoon", "Tạo trên Cloudflare": "Made on Cloudflare", "Mọi kiểu": "All types", "Đang tắt": "Disabled",
   };
   function T(vi) { return LANG() === "en" && EN[vi] ? EN[vi] : vi; }
@@ -156,7 +164,7 @@
   var LOADING = '<div class="df-loading"><span class="df-spin"></span></div>';
 
   /* ================= Khung trang ================= */
-  var TABS = [["domains", "Tên miền"], ["bulk", "301 hàng loạt"], ["active", "Đang hoạt động"], ["canon", "Canonical"], ["conn", "Kết nối Cloudflare"], ["log", "Nhật ký"]];
+  var TABS = [["domains", "Tên miền"], ["bulk", "301 hàng loạt"], ["active", "Đang hoạt động"], ["canon", "Canonical"], ["conn", "Kết nối Cloudflare"], ["log", "Nhật ký"], ["guide", "Hướng dẫn"]];
   var state = { tab: "domains", draft: null };
   var section;
 
@@ -189,7 +197,12 @@
       ".cn-box textarea{border:0!important;border-radius:0!important;flex:1 1 auto;min-width:0;font-size:.8rem!important;line-height:22px!important;padding:10px 12px!important;resize:vertical;white-space:pre;overflow-x:auto}" +
       ".cn-nums{flex:0 0 auto;width:34px;padding:10px 6px 10px 0;text-align:right;color:var(--faint);font:.72rem/22px 'IBM Plex Mono',monospace;white-space:pre;overflow:hidden;background:var(--panel);border-right:1px solid var(--line-soft);user-select:none}" +
       ".fld em{font-style:normal;font-weight:500}" +
-      "@media (max-width:820px){.df-grid4{grid-template-columns:1fr 1fr!important}.cn-pair{grid-template-columns:1fr}.cn-arrow{transform:rotate(90deg);justify-self:center;padding:0}}";
+      ".dg-wrap{display:grid;grid-template-columns:240px 1fr;gap:16px;align-items:start}.dg-toc{position:sticky;top:12px}.dg-toc a{display:block;color:var(--muted);font-size:.8rem;padding:6px 0;text-decoration:none;border-bottom:1px solid var(--line-soft)}.dg-toc a:hover{color:var(--accent)}" +
+      ".dg-sec{margin:0 0 12px;scroll-margin-top:12px}.dg-sec>summary{cursor:pointer;list-style:none;padding:14px 18px;font:600 .95rem 'Sora',sans-serif;display:flex;justify-content:space-between;align-items:center}.dg-sec>summary::-webkit-details-marker{display:none}" +
+      ".dg-sec>summary::after{content:'+';color:var(--accent);font-size:1.2rem}.dg-sec[open]>summary::after{content:'−'}.dg-sec[open]>summary{border-bottom:1px solid var(--line)}" +
+      ".dg-body{font-size:.84rem;line-height:1.6}.dg-body p{margin:0 0 10px}.dg-body a{color:var(--accent)}.dg-body td,.dg-body th{font-size:.78rem;vertical-align:top}" +
+      ".dg-step{display:flex;gap:12px;margin:0 0 14px}.dg-n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font:700 .78rem 'Sora',sans-serif}.dg-t{color:var(--muted);margin-top:2px}" +
+      "@media (max-width:820px){.dg-wrap{grid-template-columns:1fr}.dg-toc{position:static}.df-grid4{grid-template-columns:1fr 1fr!important}.cn-pair{grid-template-columns:1fr}.cn-arrow{transform:rotate(90deg);justify-self:center;padding:0}}";
     document.head.appendChild(st);
 
     // Mục menu: đặt ở cuối nhóm "Xử lý" (trước nhóm "Hệ thống")
@@ -236,7 +249,7 @@
       '<div id="df-body">' + LOADING + "</div>";
     $$(".df-tabs button", section).forEach(function (b) { b.onclick = function () { state.tab = b.getAttribute("data-tab"); render(); }; });
     var body = $("#df-body", section);
-    var fn = { domains: tabDomains, bulk: tabBulk, active: tabActive, canon: tabCanon, conn: tabConn, log: tabLog }[state.tab];
+    var fn = { domains: tabDomains, bulk: tabBulk, active: tabActive, canon: tabCanon, conn: tabConn, log: tabLog, guide: tabGuide }[state.tab];
     Promise.resolve(fn(body)).catch(function (e) { body.innerHTML = errBox(e); });
   }
   function go(tab) { state.tab = tab; render(); }
@@ -302,8 +315,10 @@
   }
   function emptyConn(body) {
     body.innerHTML = '<div class="panel"><div class="pbody" style="text-align:center;padding:40px 20px"><p class="df-muted" style="margin:0 0 14px">' + T("Chưa có kết nối Cloudflare nào.") + "</p>" +
-      '<button class="btn primary" id="df-first">' + T("Thêm kết nối đầu tiên") + "</button></div></div>";
+      '<button class="btn primary" id="df-first">' + T("Thêm kết nối đầu tiên") + "</button>" +
+      '<p style="margin:14px 0 0"><a href="#" id="df-firstg" style="color:var(--accent);font-size:.82rem">' + T("Lần đầu dùng? Xem hướng dẫn 3 bước") + " →</a></p></div></div>";
     $("#df-first").onclick = function () { go("conn"); };
+    $("#df-firstg").onclick = function (e) { e.preventDefault(); openGuide("quick"); };
   }
 
   /* ================= Tab: 301 hàng loạt ================= */
@@ -315,8 +330,15 @@
       '<div class="grid2" style="grid-template-columns:3fr 2fr;align-items:start">' +
       '<div class="panel"><div class="phead" style="align-items:center"><h2 style="font-size:1rem">' + T("Danh sách chuyển hướng") + "</h2>" +
         '<label class="btn ghost" style="cursor:pointer">' + T("Nhập file CSV/TXT") + '<input type="file" id="df-file" accept=".csv,.txt,.tsv" hidden></label></div>' +
-        '<div class="pbody"><textarea class="inp mono" id="df-text" rows="15" placeholder="old-brand.com        https://brand.com\nbrand-sale.net       https://brand.com\nbrand.com/old-page/  https://brand.com/new-page/">' + esc(draft) + "</textarea>" +
-        '<p class="df-muted" style="margin:10px 0 0">' + T("Mỗi dòng: nguồn  đích. Nguồn chỉ có tên miền = chuyển cả domain (giữ nguyên đường dẫn). Nguồn có đường dẫn = chuyển đúng URL đó. Không cần ghi http/https ở nguồn.") + "</p></div></div>" +
+        '<div class="pbody"><textarea id="df-text" hidden></textarea>' +
+          '<div class="cn-pair">' +
+            '<label class="fld"><span>' + T("Domain / URL cũ") + ' <em class="df-muted" id="df-lc"></em></span>' +
+              '<div class="cn-box"><div class="cn-nums" id="df-ln"></div><textarea class="inp mono" id="df-old" rows="14" wrap="off" spellcheck="false" placeholder="old-brand.com\nbrand-sale.net\nbrand.com/old-page/"></textarea></div></label>' +
+            '<div class="cn-arrow">→</div>' +
+            '<label class="fld"><span>' + T("301 sang") + ' <em class="df-muted" id="df-rc"></em></span>' +
+              '<div class="cn-box"><div class="cn-nums" id="df-rn"></div><textarea class="inp mono" id="df-new" rows="14" wrap="off" spellcheck="false" placeholder="https://brand.com\nhttps://brand.com\nhttps://brand.com/new-page/"></textarea></div></label></div>' +
+          '<div id="df-pcheck" class="df-muted" style="margin-top:8px;min-height:18px"></div>' +
+        '<p class="df-muted" style="margin:6px 0 0">' + T("Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.") + "</p></div></div>" +
       '<div class="panel"><div class="phead"><h2 style="font-size:1rem">' + T("Tùy chọn") + '</h2></div><div class="pbody">' +
         '<label class="fld"><span>' + T("Kiểu chuyển hướng") + '</span><select class="inp" id="df-mode">' +
           '<option value="rule">' + T("Redirect Rules — theo từng domain (khuyên dùng)") + '</option><option value="pagerule">' + T("Page Rules — Forwarding URL (kiểu cũ)") + '</option>' +
@@ -348,16 +370,66 @@
     function opts() {
       return { mode: $("#df-mode").value, statusCode: +$("#df-code").value, keepQuery: $("#df-q").checked, keepPath: $("#df-path").checked, includeSubdomains: $("#df-subd").checked, subpaths: $("#df-subp").checked, createDns: $("#df-dns").checked };
     }
-    $("#df-text").oninput = function (e) { try { localStorage.setItem("rc_df_draft", e.target.value); } catch (x) {} };
+    // ---- 2 ô đối xứng: dòng i bên trái → dòng i bên phải; ghép thành văn bản "nguồn<TAB>đích" cho máy chủ ----
+    var oldB = $("#df-old"), newB = $("#df-new"), hid = $("#df-text");
+    var lns = function (t) { return t.value.split(/\r?\n/); };
+    function loadPairs(text) { // văn bản 2 cột (nháp, CSV, từ tab Tên miền) → 2 ô
+      var L = [], R = [];
+      String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).forEach(function (l) {
+        var p = l.trim().split(/\s*(?:->|→|=>|\t|;|,)\s*|\s+/).filter(Boolean);
+        L.push(p[0] || ""); R.push(p[1] || "");
+      });
+      while (L.length && !L[L.length - 1] && !R[R.length - 1]) { L.pop(); R.pop(); }
+      var tg = R.filter(Boolean);
+      // mọi dòng cùng 1 đích → gọn thành 1 dòng bên phải
+      if (L.length > 1 && tg.length === L.filter(Boolean).length && tg.every(function (x) { return x === tg[0]; })) R = [tg[0]];
+      oldB.value = L.join("\n"); newB.value = R.join("\n");
+    }
+    function combine() {
+      var L = lns(oldB), R = lns(newB);
+      while (L.length && !L[L.length - 1].trim()) L.pop();
+      while (R.length && !R[R.length - 1].trim()) R.pop();
+      var one = R.length === 1 && R[0].trim() && L.length > 1;
+      var miss = [], out = L.map(function (l, i) {
+        l = l.trim(); if (!l) return "";
+        var t = (one ? R[0] : R[i] || "").trim();
+        if (!t) miss.push(i + 1);
+        return t ? l + "\t" + t : l;
+      });
+      return { text: out.join("\n"), one: one, miss: miss, nL: L.filter(function (x) { return x.trim(); }).length, nR: R.filter(function (x) { return x.trim(); }).length, rawL: L.length, rawR: R.length };
+    }
+    function pnums(box, el) { var n = Math.max(lns(box).length, 14), h = ""; for (var i = 1; i <= n; i++) h += i + "\n"; el.textContent = h; el.scrollTop = box.scrollTop; }
+    function prefresh() {
+      pnums(oldB, $("#df-ln")); pnums(newB, $("#df-rn"));
+      var c = combine();
+      hid.value = c.text;
+      try { localStorage.setItem("rc_df_draft", c.text); } catch (x) {}
+      $("#df-lc").textContent = "(" + c.nL + ")"; $("#df-rc").textContent = "(" + c.nR + ")";
+      var m = [];
+      if (c.one) m.push('<span style="color:var(--accent)">' + T("Ô phải chỉ có 1 dòng → mọi domain bên trái cùng 301 về đích này") + "</span>");
+      else if (c.miss.length) m.push('<span style="color:var(--warn)">' + T("Thiếu đích ở dòng") + " " + c.miss.slice(0, 8).join(", ") + (c.miss.length > 8 ? "…" : "") + "</span>");
+      if (!c.one && c.rawR > c.rawL && c.nR) m.push('<span style="color:var(--warn)">' + T("Ô phải nhiều dòng hơn ô trái") + " (" + c.rawL + " / " + c.rawR + ")</span>");
+      $("#df-pcheck").innerHTML = m.join(" · ");
+    }
+    var psync = false;
+    [[oldB, newB], [newB, oldB]].forEach(function (pr) {
+      pr[0].addEventListener("scroll", function () {
+        if (psync) return; psync = true;
+        pr[1].scrollTop = pr[0].scrollTop; $("#df-ln").scrollTop = oldB.scrollTop; $("#df-rn").scrollTop = newB.scrollTop;
+        psync = false;
+      });
+      pr[0].addEventListener("input", prefresh);
+    });
+    loadPairs(draft); prefresh();
     $("#df-file").onchange = async function (e) {
       var f = e.target.files[0]; if (!f) return;
-      $("#df-text").value = (await f.text()).replace(/^﻿/, "");
-      $("#df-text").dispatchEvent(new Event("input"));
+      loadPairs(await f.text()); prefresh();
     };
     $("#df-prev").onclick = function (e) { busy(e.currentTarget, preview); };
-    if (state.autoPreview) { state.autoPreview = false; $("#df-text").dispatchEvent(new Event("input")); busy($("#df-prev"), preview); }
+    if (state.autoPreview) { state.autoPreview = false; busy($("#df-prev"), preview); }
 
     async function preview() {
+      prefresh();
       var text = $("#df-text").value;
       var o = opts();
       var p = await api("POST", "/redirects/preview", { text: text, options: o });
@@ -650,6 +722,237 @@
     }
   }
 
+  /* ================= Tab: Hướng dẫn ================= */
+  // Nội dung hướng dẫn đầy đủ cho khách — 2 bản VI / EN viết riêng cho tự nhiên
+  function gStep(n, title, html) { return '<div class="dg-step"><div class="dg-n">' + n + '</div><div><b>' + title + "</b>" + (html ? '<div class="dg-t">' + html + "</div>" : "") + "</div></div>"; }
+  function gSec(id, title, html, open) { return '<details class="panel dg-sec" id="dg-' + id + '"' + (open ? " open" : "") + '><summary>' + title + '</summary><div class="pbody dg-body">' + html + "</div></details>"; }
+  function gTable(head, rows) {
+    return '<div class="tbl-wrap" style="margin:10px 0"><table><thead><tr>' + head.map(function (h) { return "<th>" + h + "</th>"; }).join("") + "</tr></thead><tbody>" +
+      rows.map(function (r) { return "<tr>" + r.map(function (c) { return "<td>" + c + "</td>"; }).join("") + "</tr>"; }).join("") + "</tbody></table></div>";
+  }
+  var gOk = '<span class="badge b-ok">✓</span>', gWarn = '<span class="badge b-warn">5/8</span>', gNo = '<span class="badge b-warn">✕</span>';
+  function gNote(kind, html) { return '<div class="note ' + (kind || "") + '" style="margin:10px 0">' + ICON_INFO + "<div>" + html + "</div></div>"; }
+
+  var GUIDE = {
+    vi: function () {
+      var code = function (s) { return '<span class="df-mono">' + s + "</span>"; };
+      return [
+        ["quick", "Bắt đầu nhanh trong 3 bước",
+          gStep(1, "Tạo API Token trên Cloudflare", "Làm theo mục <a href=\"#\" data-gj=\"token\">Tạo API Token</a> bên dưới (khoảng 3 phút). Có domain ở nhiều tài khoản Cloudflare cũng thường chỉ cần 1 token.") +
+          gStep(2, "Dán token vào Raccoon", "Tab <a href=\"#\" data-go=\"conn\">Kết nối Cloudflare</a> → ô <b>API Token</b> → bấm <b>Kiểm tra &amp; lưu</b>. Raccoon tự lấy toàn bộ domain trong các tài khoản Cloudflare mà token truy cập được.") +
+          gStep(3, "301 domain", "Tab <a href=\"#\" data-go=\"bulk\">301 hàng loạt</a>: ô trái dán domain cũ, ô phải dán domain mới → <b>Xem trước</b> → <b>Áp dụng</b>. Xong. Raccoon tự kiểm tra 301 có chạy đúng không.") +
+          gNote("df-good", "Bạn <b>không cần</b> đủ mọi dấu ✓. Chỉ cần <b>Redirect Rules</b> hoặc <b>Page Rules</b> có ✓ là đã 301 được toàn bộ domain."), true],
+
+        ["token", "Tạo API Token Cloudflare (chi tiết từng bước)",
+          gStep(1, "Mở trang tạo token", "Đăng nhập " + code("dash.cloudflare.com") + " → bấm ảnh đại diện góc phải → <b>My Profile</b> → <b>API Tokens</b> → <b>Create Token</b> → kéo xuống cuối, mục <b>Custom token</b> → <b>Get started</b>.") +
+          gStep(2, "Đặt tên token", "Ví dụ " + code("Raccoon") + ".") +
+          gStep(3, "Thêm quyền (Permissions)", "Bấm <b>+ Add more</b> để thêm từng dòng. Cột cuối cho biết dòng đó dùng cho tính năng nào — không dùng tính năng nào thì bỏ qua dòng đó." +
+            gTable(["Cột 1", "Cột 2", "Cột 3", "Dùng cho"], [
+              ["Zone", "Zone", "Read", "<b>Bắt buộc</b> — đọc danh sách domain"],
+              ["Zone", "DNS", "Edit", "Nên có — tạo bản ghi cho domain không còn hosting"],
+              ["Zone", "Single Redirect <span class=\"df-muted\">(có nơi ghi Dynamic Redirect)</span>", "Edit", "Kiểu <b>Redirect Rules</b> (khuyên dùng)"],
+              ["Zone", "Page Rules", "Edit", "Kiểu <b>Page Rules</b>"],
+              ["Account", "Account Filter Lists", "Edit", "Kiểu <b>Bulk</b>"],
+              ["Account", "Bulk URL Redirects", "Edit", "Kiểu <b>Bulk</b>"],
+              ["Account", "Workers Scripts", "Edit", "Tab <b>Canonical</b>"],
+              ["Zone", "Workers Routes", "Edit", "Tab <b>Canonical</b>"],
+            ])) +
+          gStep(4, "Chọn phạm vi", "<b>Account Resources</b>: " + code("Include → All accounts") + ".<br><b>Zone Resources</b>: " + code("Include → All zones") + ".<br>Chọn “All” để token bao luôn mọi tài khoản và domain — kể cả domain bạn thêm sau này, khỏi phải sửa token.") +
+          gStep(5, "Bỏ trống phần còn lại", "<b>Client IP Address Filtering</b> và <b>TTL</b> để trống (token không hết hạn). Nếu đặt TTL, khi hết hạn bạn phải vào Raccoon bấm <b>Đổi token</b>.") +
+          gStep(6, "Tạo và sao chép", "<b>Continue to summary</b> → <b>Create Token</b> → bấm <b>Copy</b>. Cloudflare <b>chỉ hiện token 1 lần</b> — dán ngay vào Raccoon.") +
+          gNote("df-warn", "<b>Sửa quyền token đã có?</b> Vào API Tokens → ⋯ → <b>Edit</b>, thêm quyền → <b>Update token</b>. Chuỗi token <b>giữ nguyên</b>, nên trong Raccoon chỉ cần bấm <b>Kiểm tra</b>, không cần “Đổi token”.")],
+
+        ["multi", "Domain nằm ở nhiều tài khoản Cloudflare",
+          "<p>Có 2 trường hợp:</p>" +
+          gStep("A", "Một email được mời vào nhiều tài khoản", "Ví dụ email của bạn là thành viên của 8 tài khoản Cloudflare. Tạo <b>1 token</b> bằng email đó, chọn " + code("All accounts") + " → Raccoon thấy domain của cả 8 tài khoản trong <b>1 kết nối</b>. Cột “Tài khoản” liệt kê đủ các tài khoản.") +
+          gStep("B", "Mỗi tài khoản một email riêng", "Đăng nhập từng tài khoản, tạo token cho từng cái, rồi <b>thêm nhiều kết nối</b> trong Raccoon. Raccoon tự gộp domain và tự biết domain nào thuộc tài khoản nào khi tạo 301.") +
+          gNote("", "<b>Thành viên bị giới hạn quyền:</b> nếu bạn chỉ được mời với vai trò hạn chế (ví dụ chỉ quản lý DNS hoặc vài domain), Cloudflare <b>không cho</b> token có quyền cấp tài khoản (Bulk, Workers) ở tài khoản đó — dù token chọn All accounts. Redirect Rules / Page Rules vẫn chạy nếu bạn có quyền trên domain. Muốn dùng Bulk/Canonical ở tài khoản đó, nhờ chủ tài khoản nâng bạn lên <b>Administrator</b>.") +
+          gNote("", "Hai kết nối cùng thấy một domain: Raccoon dùng kết nối thêm trước.")],
+
+        ["status", "Đọc trạng thái kết nối (✓ ✕)",
+          "<p>Ở tab Kết nối Cloudflare, bấm <b>Kiểm tra</b> để Raccoon thử từng quyền:</p>" +
+          gTable(["Hiển thị", "Ý nghĩa", "Cần làm gì"], [
+            ['<span class="badge b-ok">OK</span>', "Token còn hoạt động, đọc được domain", "—"],
+            ['<span class="badge b-crit">Lỗi</span>', "Token sai, bị xóa, hết hạn hoặc mất quyền đọc domain", "Rê chuột lên chữ Lỗi xem lý do → tạo token mới → <b>Đổi token</b>"],
+            [gOk + " Redirect Rules / Page Rules", "Dùng được kiểu 301 đó cho mọi domain", "—"],
+            [gNo + " Redirect Rules / Page Rules", "Token thiếu quyền Edit tương ứng", "Thêm quyền ở bước 3 mục Tạo API Token"],
+            [gOk + " Bulk 8/8", "Bulk dùng được ở cả 8 tài khoản Cloudflare", "—"],
+            [gWarn + " Bulk", "Bulk chỉ dùng được ở 5/8 tài khoản. Bấm dòng “Thiếu quyền Bulk ở…” để xem tài khoản nào", "Không bắt buộc. Domain ở tài khoản thiếu quyền vẫn 301 bằng Redirect Rules / Page Rules"],
+            [gNo + " Bulk 0/8", "Chưa có quyền Bulk", "Không bắt buộc — chỉ cần khi chuyển hàng nghìn URL lẻ"],
+          ]) +
+          gNote("df-good", "Dấu ✕ ở Bulk <b>không phải lỗi</b> và không ảnh hưởng việc 301 bằng Redirect Rules / Page Rules.")],
+
+        ["types", "Chọn kiểu 301 nào?",
+          gTable(["", "Redirect Rules", "Page Rules", "Bulk Redirects"], [
+            ["Nên dùng khi", "<b>Mặc định cho mọi trường hợp</b> — 301 cả domain hoặc vài URL", "Bạn quen kiểu Forwarding URL cũ của Cloudflare", "Hàng nghìn URL lẻ, vượt hạn mức 2 kiểu kia"],
+            ["Nằm ở đâu trên Cloudflare", "Từng domain → Rules → Redirect Rules", "Từng domain → Rules → Page Rules", "Tài khoản → Rules → Bulk Redirects"],
+            ["Hạn mức gói Free", "10 rule / domain", "3 rule / domain", "10.000 / tài khoản"],
+            ["Mã hỗ trợ", "301 302 307 308", "301 302", "301 302 307 308"],
+            ["Quyền cần", "Single Redirect · Edit", "Page Rules · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
+          ]) +
+          "<p>Mỗi dòng 301 dùng <b>1 rule</b> trên domain nguồn. 301 cả domain chỉ tốn 1 rule, nên gói Free thoải mái. Nếu domain đã có rule cho cùng nguồn (kể cả Page Rule bạn tạo tay), Raccoon <b>sửa luôn rule đó</b> chứ không tạo trùng.</p>"],
+
+        ["bulk", "301 hàng loạt bằng 2 ô",
+          gStep(1, "Ô trái — domain / URL cũ", "Mỗi dòng 1 nguồn. Không cần " + code("https://") + ".<br>• Chỉ tên miền (" + code("cu.com") + ") = chuyển <b>cả domain</b>.<br>• Có đường dẫn (" + code("cu.com/trang-a/") + ") = chỉ chuyển <b>đúng URL đó</b>.") +
+          gStep(2, "Ô phải — đích 301", "Dòng nào ghép với dòng đó (dòng 1 trái → dòng 1 phải). Ô phải <b>chỉ có 1 dòng</b> = mọi nguồn bên trái cùng về đích đó. Đích nên ghi đủ " + code("https://") + ".") +
+          gStep(3, "Chọn tùy chọn", "• <b>Giữ nguyên đường dẫn</b>: " + code("cu.com/abc") + " → " + code("moi.com/abc") + ". Bỏ tick = mọi trang về trang chủ đích.<br>• <b>Áp dụng cho cả www và subdomain</b>: chuyển luôn " + code("www.cu.com") + ".<br>• <b>Giữ query string</b>: giữ " + code("?utm=…") + ".<br>• <b>Tự tạo bản ghi A proxied</b>: cho domain không còn bản ghi DNS nào (đã hết hosting) — 301 chỉ chạy khi domain đi qua Cloudflare (đám mây cam).") +
+          gStep(4, "Xem trước", "Raccoon kiểm tra từng dòng trước khi làm thật và báo: vòng lặp (A→B→A), chuyển hướng nối chuỗi, dòng trùng, domain không có trong Cloudflare của bạn, zone chưa active, DNS chưa bật proxy, token thiếu quyền, vượt hạn mức gói, dòng sẽ thay thế rule cũ.") +
+          gStep(5, "Áp dụng", "Chạy nền, có thanh tiến độ, tối đa 3.000 dòng/lần. Bạn có thể đóng trang — kết quả vẫn được lưu.") +
+          gStep(6, "Kiểm tra thực tế", "Raccoon truy cập từng nguồn và xác nhận trả về đúng 301 tới đúng đích.") +
+          gNote("", "Có file Excel/CSV? Bấm <b>Nhập file CSV/TXT</b> — mỗi dòng " + code("nguồn, đích") + " (dấu phẩy, chấm phẩy, tab hoặc " + code("->") + " đều được).") +
+          gNote("", "Cách nhanh khác: tab <a href=\"#\" data-go=\"domains\">Tên miền</a> → tick nhiều domain → <b>301 các domain đã chọn về…</b> → nhập đích.")],
+
+        ["active", "Xem, xuất và gỡ chuyển hướng",
+          "<p>Tab <a href=\"#\" data-go=\"active\">Đang hoạt động</a> liệt kê mọi chuyển hướng của cả 3 kiểu trên mọi domain — kể cả rule bạn tạo tay trên Cloudflare (nhãn <b>Tạo trên Cloudflare</b>).</p>" +
+          "<p>• Lọc theo trạng thái <b>Chạy đúng / Lỗi / Chưa kiểm tra</b>.<br>• <b>Xuất CSV</b> để lưu trữ hoặc gửi khách.<br>• Tick chọn → <b>Xóa</b> để gỡ chuyển hướng trên Cloudflare. Rule khác của bạn không bị ảnh hưởng.</p>" +
+          "<p>Raccoon tự kiểm tra lại mọi chuyển hướng định kỳ (mặc định 6 giờ/lần). Chuyển hướng hỏng hiện đỏ ở tab Tên miền và Đang hoạt động.</p>"],
+
+        ["canon", "Canonical cho web không phải WordPress",
+          "<p>Tab <a href=\"#\" data-go=\"canon\">Canonical</a> đặt thẻ " + code("&lt;link rel=\"canonical\"&gt;") + " cho mọi loại web (HTML tĩnh, Laravel, Shopify…) miễn domain chạy qua Cloudflare. Raccoon cài một Cloudflare Worker sửa thẻ khi trang đi qua Cloudflare — không cần sửa code web.</p>" +
+          gStep(1, "Chọn domain", "") +
+          gStep(2, "Nhập 2 ô", "Ô trái: URL cũ. Ô phải: URL canonical tương ứng. Ô phải để trống dòng nào = dòng đó trỏ về chính nó. Ô phải chỉ 1 dòng = áp dụng cho mọi URL bên trái.") +
+          gStep(3, "Chọn chế độ", "<b>Chỉ các URL có quy tắc</b> (mặc định, gần như không tốn lượt Worker) hoặc <b>Mọi trang</b> (trang không có quy tắc tự trỏ về chính nó, bỏ " + code("?utm=") + ", " + code("?page=") + "…).") +
+          gNote("", "Cần quyền <b>Workers Scripts · Edit</b> và <b>Workers Routes · Edit</b>. Gói Workers Free: 100.000 request/ngày cho cả tài khoản Cloudflare.")],
+
+        ["faq", "Lỗi thường gặp",
+          gTable(["Hiện tượng", "Nguyên nhân & cách xử lý"], [
+            ["Đã áp dụng nhưng mở domain cũ không chuyển", "• DNS của domain đang <b>đám mây xám</b> (DNS only) → bật đám mây cam (Proxied).<br>• Zone còn <b>Pending</b> → đổi nameserver tại nhà đăng ký sang nameserver Cloudflare.<br>• Trình duyệt nhớ kết quả cũ → thử tab ẩn danh."],
+            ["Chuyển sai đích hoặc không đúng như mong muốn", "Domain còn rule khác ưu tiên cao hơn (Page Rule, Redirect Rule, Worker cũ). Xem tab Đang hoạt động, gỡ rule thừa."],
+            ["“Vượt hạn mức gói”", "Domain đã đủ 10 Redirect Rules / 3 Page Rules (gói Free). Gỡ rule không dùng, chuyển sang kiểu khác, hoặc dùng Bulk."],
+            ["“Token thiếu quyền”", "Thêm quyền tương ứng cho token (mục Tạo API Token, bước 3) → bấm Kiểm tra."],
+            ["“Domain không có trong Cloudflare của bạn”", "Domain chưa được thêm vào Cloudflare, hoặc nằm ở tài khoản mà token chưa truy cập được → thêm kết nối hoặc sửa token sang All accounts."],
+            ["Kết nối báo Lỗi", "Token bị xóa / hết hạn / bị đổi quyền. Tạo token mới → Đổi token."],
+            ["Thiếu domain mới thêm", "Bấm <b>Tải lại</b> ở tab Tên miền (Raccoon lưu danh sách 10 phút)."],
+          ])],
+
+        ["safe", "Bảo mật & dữ liệu",
+          "<p>• Token được <b>mã hóa</b> trên máy chủ, không bao giờ gửi lại trình duyệt và chỉ tài khoản Raccoon của bạn dùng được.<br>" +
+          "• Mỗi tài khoản Raccoon chỉ thấy kết nối, chuyển hướng và nhật ký của chính mình.<br>" +
+          "• Raccoon chỉ thêm/sửa rule do chính nó tạo (mã " + code("raccoon_…") + ") và rule cùng nguồn bạn yêu cầu thay; mọi rule khác giữ nguyên.<br>" +
+          "• Raccoon không tự bật proxy cho bản ghi DNS đang chạy web.<br>" +
+          "• Muốn thu hồi quyền: xóa token trên Cloudflare hoặc bấm <b>Gỡ</b> trong Raccoon.</p>"],
+      ];
+    },
+    en: function () {
+      var code = function (s) { return '<span class="df-mono">' + s + "</span>"; };
+      return [
+        ["quick", "Get started in 3 steps",
+          gStep(1, "Create a Cloudflare API token", "Follow <a href=\"#\" data-gj=\"token\">Create an API token</a> below (about 3 minutes). Even with domains across several Cloudflare accounts, one token is usually enough.") +
+          gStep(2, "Paste the token into Raccoon", "<a href=\"#\" data-go=\"conn\">Cloudflare connections</a> tab → <b>API Token</b> → <b>Verify &amp; save</b>. Raccoon loads every domain in the Cloudflare accounts the token can access.") +
+          gStep(3, "Redirect your domains", "<a href=\"#\" data-go=\"bulk\">Bulk 301</a> tab: old domains on the left, new domains on the right → <b>Preview</b> → <b>Apply</b>. Done — Raccoon then checks the redirects actually work.") +
+          gNote("df-good", "You <b>don't need</b> every ✓. Either <b>Redirect Rules</b> or <b>Page Rules</b> with ✓ is enough to redirect all your domains."), true],
+
+        ["token", "Create a Cloudflare API token (step by step)",
+          gStep(1, "Open the token page", "Log in to " + code("dash.cloudflare.com") + " → profile icon (top right) → <b>My Profile</b> → <b>API Tokens</b> → <b>Create Token</b> → scroll to <b>Custom token</b> → <b>Get started</b>.") +
+          gStep(2, "Name the token", "e.g. " + code("Raccoon") + ".") +
+          gStep(3, "Add permissions", "Click <b>+ Add more</b> for each row. The last column tells which feature needs it — skip rows for features you won't use." +
+            gTable(["Column 1", "Column 2", "Column 3", "Used for"], [
+              ["Zone", "Zone", "Read", "<b>Required</b> — list domains"],
+              ["Zone", "DNS", "Edit", "Recommended — create records for domains with no hosting"],
+              ["Zone", "Single Redirect <span class=\"df-muted\">(sometimes Dynamic Redirect)</span>", "Edit", "<b>Redirect Rules</b> (recommended)"],
+              ["Zone", "Page Rules", "Edit", "<b>Page Rules</b>"],
+              ["Account", "Account Filter Lists", "Edit", "<b>Bulk</b>"],
+              ["Account", "Bulk URL Redirects", "Edit", "<b>Bulk</b>"],
+              ["Account", "Workers Scripts", "Edit", "<b>Canonical</b> tab"],
+              ["Zone", "Workers Routes", "Edit", "<b>Canonical</b> tab"],
+            ])) +
+          gStep(4, "Set the scope", "<b>Account Resources</b>: " + code("Include → All accounts") + ".<br><b>Zone Resources</b>: " + code("Include → All zones") + ".<br>“All” covers every account and domain — including ones you add later, so you never need to edit the token.") +
+          gStep(5, "Leave the rest empty", "Leave <b>Client IP Address Filtering</b> and <b>TTL</b> empty (no expiry). If you set a TTL, use <b>Replace token</b> in Raccoon when it expires.") +
+          gStep(6, "Create and copy", "<b>Continue to summary</b> → <b>Create Token</b> → <b>Copy</b>. Cloudflare <b>shows the token only once</b> — paste it into Raccoon right away.") +
+          gNote("df-warn", "<b>Editing an existing token?</b> API Tokens → ⋯ → <b>Edit</b>, add permissions → <b>Update token</b>. The token string <b>stays the same</b>, so just click <b>Check</b> in Raccoon — no need to replace it.")],
+
+        ["multi", "Domains across several Cloudflare accounts",
+          gStep("A", "One email invited to several accounts", "E.g. your email is a member of 8 Cloudflare accounts. Create <b>one token</b> with that email and choose " + code("All accounts") + " → Raccoon sees all 8 accounts in <b>one connection</b>.") +
+          gStep("B", "Each account has its own email", "Log in to each account, create a token in each, and <b>add several connections</b>. Raccoon merges the domains and knows which account each belongs to.") +
+          gNote("", "<b>Restricted members:</b> if you were invited with a limited role (e.g. DNS only or a few domains), Cloudflare will <b>not</b> grant account-level permissions (Bulk, Workers) on that account — even with All accounts. Redirect Rules / Page Rules still work if you have access to the domain. To use Bulk/Canonical there, ask the owner to make you an <b>Administrator</b>.") +
+          gNote("", "If two connections see the same domain, Raccoon uses the one added first.")],
+
+        ["status", "Reading connection status (✓ ✕)",
+          "<p>On the Cloudflare connections tab, click <b>Check</b> to test each permission:</p>" +
+          gTable(["Shown", "Meaning", "What to do"], [
+            ['<span class="badge b-ok">OK</span>', "Token works and can read domains", "—"],
+            ['<span class="badge b-crit">Failing</span>', "Token wrong, deleted, expired or can't read domains", "Hover to see why → create a new token → <b>Replace token</b>"],
+            [gOk + " Redirect Rules / Page Rules", "That redirect type works for all domains", "—"],
+            [gNo + " Redirect Rules / Page Rules", "Token lacks the matching Edit permission", "Add it (step 3 of Create an API token)"],
+            [gOk + " Bulk 8/8", "Bulk works on all 8 Cloudflare accounts", "—"],
+            [gWarn + " Bulk", "Bulk works on 5 of 8 accounts. Open “Missing Bulk permission on…” to see which", "Optional. Domains in those accounts still redirect with Redirect Rules / Page Rules"],
+            [gNo + " Bulk 0/8", "No Bulk permission", "Optional — only needed for thousands of single URLs"],
+          ]) +
+          gNote("df-good", "✕ on Bulk is <b>not an error</b> and doesn't affect Redirect Rules / Page Rules.")],
+
+        ["types", "Which redirect type?",
+          gTable(["", "Redirect Rules", "Page Rules", "Bulk Redirects"], [
+            ["Use when", "<b>Default for everything</b> — whole domains or a few URLs", "You prefer Cloudflare's classic Forwarding URL", "Thousands of single URLs, beyond the other limits"],
+            ["Where on Cloudflare", "Each domain → Rules → Redirect Rules", "Each domain → Rules → Page Rules", "Account → Rules → Bulk Redirects"],
+            ["Free plan limit", "10 per domain", "3 per domain", "10,000 per account"],
+            ["Status codes", "301 302 307 308", "301 302", "301 302 307 308"],
+            ["Permission", "Single Redirect · Edit", "Page Rules · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
+          ]) +
+          "<p>Each line uses <b>one rule</b> on the source domain; a whole-domain redirect uses just one. If the domain already has a rule for the same source (even one you made by hand), Raccoon <b>updates it</b> instead of creating a duplicate.</p>"],
+
+        ["bulk", "Bulk 301 with the two boxes",
+          gStep(1, "Left box — old domains / URLs", "One source per line, no " + code("https://") + " needed.<br>• Domain only (" + code("old.com") + ") = redirect the <b>whole domain</b>.<br>• With a path (" + code("old.com/page-a/") + ") = redirect <b>that URL only</b>.") +
+          gStep(2, "Right box — targets", "Line 1 left → line 1 right, and so on. <b>Only one line</b> on the right = every source goes to that target. Write targets with " + code("https://") + ".") +
+          gStep(3, "Options", "• <b>Keep path</b>: " + code("old.com/abc") + " → " + code("new.com/abc") + ". Unticked = everything goes to the target home page.<br>• <b>Include www and subdomains</b>.<br>• <b>Keep query string</b> (" + code("?utm=…") + ").<br>• <b>Create a proxied A record</b>: for domains with no DNS record left (no hosting) — redirects only work through Cloudflare's proxy (orange cloud).") +
+          gStep(4, "Preview", "Raccoon checks every line first and flags loops (A→B→A), chains, duplicates, domains not in your Cloudflare, inactive zones, unproxied DNS, missing permissions, plan limits, and lines that replace an existing rule.") +
+          gStep(5, "Apply", "Runs in the background with a progress bar, up to 3,000 lines per run. You can close the page.") +
+          gStep(6, "Live check", "Raccoon requests each source and confirms it returns the right redirect to the right target.") +
+          gNote("", "Have a spreadsheet? <b>Import CSV/TXT</b> — one " + code("source, target") + " per line (comma, semicolon, tab or " + code("->") + ").") +
+          gNote("", "Quicker: <a href=\"#\" data-go=\"domains\">Domains</a> tab → tick domains → <b>301 selected domains to…</b>.")],
+
+        ["active", "View, export and remove redirects",
+          "<p>The <a href=\"#\" data-go=\"active\">Active redirects</a> tab lists every redirect of all 3 types — including rules made by hand on Cloudflare (labelled <b>Made on Cloudflare</b>).</p>" +
+          "<p>• Filter by <b>Working / Failing / Not checked</b>.<br>• <b>Export CSV</b>.<br>• Tick → <b>Delete</b> to remove from Cloudflare. Your other rules are untouched.</p>" +
+          "<p>Raccoon re-checks every redirect periodically (every 6 hours by default); broken ones show in red.</p>"],
+
+        ["canon", "Canonical for non-WordPress sites",
+          "<p>The <a href=\"#\" data-go=\"canon\">Canonical</a> tab sets " + code("&lt;link rel=\"canonical\"&gt;") + " on any site (static HTML, Laravel, Shopify…) running through Cloudflare, using a Cloudflare Worker — no site code changes.</p>" +
+          gStep(1, "Pick a domain", "") +
+          gStep(2, "Fill the two boxes", "Left: old URLs. Right: matching canonical URLs. Empty right line = self-canonical. One right line = applies to every left URL.") +
+          gStep(3, "Pick a mode", "<b>Only URLs with rules</b> (default, uses almost no Worker requests) or <b>Every page</b> (pages without a rule become self-canonical, stripping " + code("?utm=") + ", " + code("?page=") + "…).") +
+          gNote("", "Needs <b>Workers Scripts · Edit</b> and <b>Workers Routes · Edit</b>. Workers Free: 100,000 requests/day per Cloudflare account.")],
+
+        ["faq", "Troubleshooting",
+          gTable(["Problem", "Cause & fix"], [
+            ["Applied, but the old domain doesn't redirect", "• DNS is <b>grey cloud</b> (DNS only) → switch to orange (Proxied).<br>• Zone is <b>Pending</b> → point the registrar's nameservers to Cloudflare.<br>• Browser cached the old result → try a private window."],
+            ["Redirects to the wrong place", "Another higher-priority rule exists (Page Rule, Redirect Rule, old Worker). Check Active redirects and remove extras."],
+            ["“Plan limit reached”", "The domain already has 10 Redirect Rules / 3 Page Rules (Free). Remove unused rules, switch type, or use Bulk."],
+            ["“Missing permission”", "Add the permission to the token (Create an API token, step 3) → Check."],
+            ["“Domain not in your Cloudflare”", "Not added to Cloudflare, or in an account the token can't reach → add a connection or set the token to All accounts."],
+            ["Connection shows Failing", "Token deleted / expired / permissions changed. Create a new token → Replace token."],
+            ["Newly added domain missing", "Click <b>Reload</b> on the Domains tab (the list is cached for 10 minutes)."],
+          ])],
+
+        ["safe", "Security & data",
+          "<p>• Tokens are <b>encrypted</b> on the server, never sent back to the browser, and usable only by your Raccoon account.<br>" +
+          "• Each Raccoon account sees only its own connections, redirects and log.<br>" +
+          "• Raccoon only adds/edits its own rules (" + code("raccoon_…") + ") and same-source rules you asked to replace; everything else is kept.<br>" +
+          "• Raccoon never turns on the proxy for DNS records serving a live site.<br>" +
+          "• To revoke access, delete the token on Cloudflare or click <b>Remove</b> in Raccoon.</p>"],
+      ];
+    },
+  };
+
+  function tabGuide(body) {
+    var secs = GUIDE[LANG()]();
+    body.innerHTML =
+      '<div class="dg-wrap"><nav class="panel dg-toc"><div class="pbody"><div class="df-sub" style="margin-top:0">' + T("Mục lục") + "</div>" +
+        secs.map(function (s) { return '<a href="#" data-gj="' + s[0] + '">' + s[1] + "</a>"; }).join("") + "</div></nav>" +
+      '<div class="dg-main">' + secs.map(function (s) { return gSec(s[0], s[1], s[2], s[3]); }).join("") + "</div></div>";
+    $$("[data-gj]", body).forEach(function (a) {
+      a.onclick = function (e) {
+        e.preventDefault();
+        var d = $("#dg-" + a.getAttribute("data-gj"), body);
+        if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); }
+      };
+    });
+    $$("[data-go]", body).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); go(a.getAttribute("data-go")); }; });
+  }
+  function openGuide(sec) {
+    go("guide");
+    if (sec) setTimeout(function () { var d = $("#dg-" + sec); if (d) { d.open = true; d.scrollIntoView({ behavior: "smooth", block: "start" }); } }, 50);
+  }
+
   /* ================= Tab: Kết nối Cloudflare ================= */
   var PERMS = [
     ["Zone → Zone → Read", ""], ["Zone → DNS → Edit", ""],
@@ -674,7 +977,7 @@
         '<label class="fld" style="margin-top:10px"><span>API Token</span><input class="inp mono" id="df-ctok" type="password" autocomplete="off"></label>' +
         '<label class="fld" style="margin-top:10px"><span>' + T("Ghi chú (tùy chọn)") + '</span><input class="inp" id="df-cnote"></label>' +
         '<div class="df-row" style="margin-top:12px"><button class="btn primary" id="df-csave">' + T("Kiểm tra & lưu") + '</button><button class="btn ghost" id="df-ccancel" hidden>' + T("Hủy") + "</button></div>" +
-        '<div class="df-sub" style="margin-top:18px">' + T("Cách tạo API Token") + "</div>" +
+        '<div class="df-sub" style="margin-top:18px">' + T("Cách tạo API Token") + ' · <a href="#" class="df-gl" data-gs="token" style="color:var(--accent);text-transform:none;letter-spacing:0">' + T("Xem hướng dẫn đầy đủ") + " →</a></div>" +
         '<ol class="df-muted" style="padding-left:18px;margin:6px 0">' +
           "<li>dash.cloudflare.com → My Profile → API Tokens → Create Token → Create Custom Token</li>" +
           "<li>" + T("Quyền") + ":<br>" + PERMS.map(function (p) { return '<span class="df-mono">' + p[0] + "</span>" + (p[1] ? ' <span class="badge b-info">' + p[1] + "</span>" : ""); }).join("<br>") + "</li>" +
@@ -686,9 +989,22 @@
     function resetForm() { $("#df-cid").value = ""; $("#df-cname").value = ""; $("#df-ctok").value = ""; $("#df-cnote").value = ""; $("#df-ftitle").textContent = T("Thêm kết nối"); $("#df-ccancel").hidden = true; }
     function showPerm(c) {
       var box = $("#df-perm-" + c.id); if (!box || !c.permissions) return;
-      var P = c.permissions, bulkOk = (c.accounts || []).length && (c.accounts || []).every(function (a) { return P.bulk && P.bulk[a.id]; });
+      var P = c.permissions, accs = c.accounts || [];
+      var okAccs = accs.filter(function (a) { return P.bulk && P.bulk[a.id]; }), badAccs = accs.filter(function (a) { return !(P.bulk && P.bulk[a.id]); });
       var b = function (ok, label) { return '<span class="badge ' + (ok ? "b-ok" : "b-warn") + '" style="margin:2px 2px 0 0">' + (ok ? "✓ " : "✕ ") + label + "</span>"; };
-      box.innerHTML = '<div style="margin-top:4px">' + b(P.rules, "Redirect Rules") + b(P.pageRules, "Page Rules") + b(bulkOk, "Bulk") + "</div>";
+      var bulk;
+      if (!accs.length || !okAccs.length) bulk = b(false, "Bulk" + (accs.length > 1 ? " 0/" + accs.length : ""));
+      else if (!badAccs.length) bulk = b(true, "Bulk" + (accs.length > 1 ? " " + accs.length + "/" + accs.length : ""));
+      else bulk = '<span class="badge b-warn" style="margin:2px 2px 0 0" title="' + esc(T("Bulk dùng được ở") + " " + okAccs.length + "/" + accs.length + " " + T("tài khoản Cloudflare")) + '">Bulk ' + okAccs.length + "/" + accs.length + "</span>";
+      var detail = "";
+      if (accs.length > 1 && badAccs.length && okAccs.length) {
+        detail = '<details style="margin-top:4px;font-size:.78rem"><summary class="df-muted" style="cursor:pointer">' + T("Thiếu quyền Bulk ở") + " " + badAccs.length + " " + T("tài khoản") + "</summary>" +
+          '<div class="df-muted" style="margin-top:4px;line-height:1.5">' + badAccs.map(function (a) { return "✕&nbsp;" + esc(a.name); }).join("<br>") + "</div>" +
+          '<div class="df-muted" style="margin-top:4px">' + T("Các domain ở những tài khoản này vẫn 301 được bằng Redirect Rules hoặc Page Rules.") + "</div></details>";
+      } else if (accs.length && !okAccs.length) {
+        detail = '<div class="df-muted" style="margin-top:4px;font-size:.78rem">' + T("Bulk chưa dùng được — không bắt buộc, Redirect Rules / Page Rules vẫn 301 bình thường.") + "</div>";
+      }
+      box.innerHTML = '<div style="margin-top:4px">' + b(P.rules, "Redirect Rules") + b(P.pageRules, "Page Rules") + bulk + "</div>" + detail;
     }
     $("#df-csave").onclick = function (e) {
       busy(e.currentTarget, async function () {
@@ -700,6 +1016,7 @@
       });
     };
     $("#df-ccancel").onclick = resetForm;
+    $$(".df-gl", body).forEach(function (a) { a.onclick = function (e) { e.preventDefault(); openGuide(a.getAttribute("data-gs")); }; });
     $$("[data-test]", body).forEach(function (b) {
       b.onclick = function () {
         busy(b, async function () {
