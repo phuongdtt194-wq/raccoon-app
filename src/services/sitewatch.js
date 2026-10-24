@@ -120,7 +120,8 @@ function writeFile() {
 function persist(changed) {
   if (!useDb()) return writeFile();
   const p = db.getPool();
-  Promise.all((changed || sites).map((s) => p.query(
+  // Chỉ ghi domain còn trong danh sách: lượt quét đang chạy không được "hồi sinh" domain vừa bị xoá
+  Promise.all((changed || sites).filter((s) => sites.indexOf(s) >= 0).map((s) => p.query(
     "INSERT INTO sitewatch_v2 (id,owner,data,updated_at) VALUES ($1,$2,$3::jsonb,now()) ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=now()",
     [key(s.owner, s.domain), s.owner, JSON.stringify(s)]
   ))).catch((e) => console.error("sitewatch.save (Postgres) lỗi:", e.message));
