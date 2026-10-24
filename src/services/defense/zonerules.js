@@ -87,6 +87,53 @@ const pageVal = (pr) => (((pr.targets || [])[0] || {}).constraint || {}).value |
 const pageKey = (v) => String(v).toLowerCase().replace(/^https?:\/\//, "").replace(/^\*\.?/, "");
 const findPage = (rules, row) => rules.find((x) => pageFwd(x) && pageKey(pageVal(x)) === pageKey(pagePattern(row)));
 
+// ---------- "Đè" mọi chuyển hướng cũ của cùng nguồn (kể cả rule tạo tay trên Cloudflare) ----------
+const reEsc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const bareHost = (h) => String(h || "").toLowerCase().replace(/^www\./, "");
+// Redirect Rule có nhắm tới tên miền này không (http.host eq "x.com" / "www.x.com" / wildcard "*.x.com")
+// Có tick "Áp dụng cho cả www và subdomain" thì đè cả rule của www./*.; không tick thì chỉ đè rule của đúng tên miền
+const withSub = (row) => !!(row.redirect && row.redirect.include_subdomains);
+const exprHitsHost = (expr, row) => new RegExp('"' + (withSub(row) ? "(\\*\\.|www\\.)?" : "") + reEsc(String(row.host).toLowerCase()) + '"', "i").test(String(expr || ""));
+const pageHostRaw = (pr) => pageKey(pageVal(pr)).split("/")[0].toLowerCase();
+function ruleHits(rule, row) {
+  if (rule.action !== "redirect") return false;
+  if (rule.ref === refOf(row.source)) return true;
+  return row.wholeDomain ? exprHitsHost(rule.expression, row) : false;
+}
+function pageHits(pr, row) {
+  if (!pageFwd(pr)) return false;
+  if (!row.wholeDomain) return pageKey(pageVal(pr)) === pageKey(pagePattern(row));
+  const h = pageHostRaw(pr), host = String(row.host).toLowerCase();
+  if (h === host) return true;
+  return withSub(row) && bareHost(h) === bareHost(host);
+}
+const ruleLabel = (x) => {
+  const fv = (x.action_parameters && x.action_parameters.from_value) || {};
+  const t = fv.target_url ? fv.target_url.value || fv.target_url.expression || "" : "";
+  return "Redirect Rule " + (String(x.ref || "").startsWith(REF_PREFIX) ? (x.description || "").replace(/^Raccoon: /, "") : (x.description || x.expression) + (t ? " → " + t : ""));
+};
+const pageLabel = (pr) => "Page Rule " + pageVal(pr) + " → " + ((pageFwd(pr).value || {}).url || "");
+// Các rule cấp domain sẽ bị gỡ khi áp dụng 1 batch. keepRefs = rule Raccoon tạo trong chính batch này (không gỡ lẫn nhau).
+function zoneConflicts(info, rows, mode) {
+  const keepRefs = mode === "rule" ? new Set(rows.map((r) => refOf(r.source))) : new Set();
+  const keepPages = mode === "pagerule" ? new Set(rows.map((r) => (findPage(info.pages.rules, r) || {}).id).filter(Boolean)) : new Set();
+  const per = new Map(); // row -> [labels]
+  const ruleIds = new Set(), pageIds = new Set();
+  for (const r of rows) {
+    const lab = [];
+    if (info.rules.ok) for (const x of info.rules.rules) {
+      if (keepRefs.has(x.ref) || !ruleHits(x, r)) continue;
+      ruleIds.add(x.id); lab.push(ruleLabel(x));
+    }
+    if (info.pages.ok) for (const pr of info.pages.rules) {
+      if (keepPages.has(pr.id) || !pageHits(pr, r)) continue;
+      pageIds.add(pr.id); lab.push(pageLabel(pr));
+    }
+    per.set(r, lab);
+  }
+  return { per, ruleIds, pageIds };
+}
+
 async function inspect(token, zone) {
   const [rules, pages] = await Promise.all([readRules(token, zone.id), readPageRules(token, zone.id)]);
   return { rules, pages, limits: limits(zone.plan) };
@@ -95,13 +142,14 @@ async function inspect(token, zone) {
 // Đánh dấu dòng nào thay thế / trùng / thiếu quyền / vượt hạn mức — cho một zone
 function annotate(rows, zone, info, mode) {
   const L = info.limits;
+  const gone = zoneConflicts(info, rows, mode); // rule cũ sẽ bị gỡ → không tính vào hạn mức
   if (mode === "rule") {
     if (!info.rules.ok) {
       rows.forEach((r) => r.issues.push(msg("Token thiếu quyền Single Redirect (Zone → Single Redirect → Edit)", "Token lacks Single Redirect permission (Zone → Single Redirect → Edit)")));
       return;
     }
     const byRef = new Map(info.rules.rules.map((x) => [x.ref, x]));
-    let next = info.rules.rules.length;
+    let next = info.rules.rules.filter((x) => !gone.ruleIds.has(x.id)).length;
     for (const r of rows) {
       const want = buildRule(r);
       const old = byRef.get(want.ref);
@@ -118,7 +166,7 @@ function annotate(rows, zone, info, mode) {
       rows.forEach((r) => r.issues.push(msg("Token thiếu quyền Page Rules (Zone → Page Rules → Edit)", "Token lacks Page Rules permission (Zone → Page Rules → Edit)")));
       return;
     }
-    let next = info.pages.rules.length;
+    let next = info.pages.rules.filter((x) => !gone.pageIds.has(x.id)).length;
     for (const r of rows) {
       const want = buildPageRule(r);
       const old = findPage(info.pages.rules, r);
@@ -131,25 +179,55 @@ function annotate(rows, zone, info, mode) {
       }
     }
   }
-  // Cảnh báo chồng chéo với chuyển hướng kiểu còn lại đang có sẵn
+  annotateConflicts(rows, info, mode);
+}
+// Báo trước những rule cũ sẽ bị gỡ (đè) khi áp dụng
+function annotateConflicts(rows, info, mode) {
+  const c = zoneConflicts(info, rows, mode);
   for (const r of rows) {
-    if (mode === "rule" && info.pages.ok) {
-      const pr = info.pages.rules.find((x) => pageFwd(x) && pageVal(x).replace(/^\*/, "").startsWith(r.host + "/"));
-      if (pr) r.warnings.push(msg(`Domain đang có Page Rule chuyển về ${pageFwd(pr).value.url} — Redirect Rule mới sẽ được ưu tiên, nên gỡ Page Rule cũ cho gọn`, `Domain already has a Page Rule redirecting to ${pageFwd(pr).value.url} — the new Redirect Rule takes priority; consider removing the old Page Rule`));
+    const lab = c.per.get(r) || [];
+    if (lab.length) {
+      r.unchanged = false;
+      r.overrides = (r.overrides || []).concat(lab);
+      r.warnings.push(msg("Sẽ gỡ chuyển hướng cũ: " + lab.join(" · "), "Will remove old redirects: " + lab.join(" · ")));
     }
-    if (mode === "pagerule" && info.rules.ok && info.rules.rules.some((x) => x.ref === refOf(r.source))) {
-      r.warnings.push(msg("Domain đang có Redirect Rule cho nguồn này — Redirect Rule chạy trước Page Rule", "Domain already has a Redirect Rule for this source — it runs before Page Rules"));
-    }
+    // Không đọc được loại rule kia → không đè được, báo rõ
+    if (mode !== "rule" && !info.rules.ok) r.warnings.push(msg("Không đọc được Redirect Rules của domain (token thiếu quyền Single Redirect) — nếu domain còn Redirect Rule cũ, nó sẽ chạy trước và che mất rule mới", "Cannot read the domain's Redirect Rules (token lacks Single Redirect permission) — an old Redirect Rule would run first and hide the new one"));
+    if (mode !== "pagerule" && !info.pages.ok) r.warnings.push(msg("Không đọc được Page Rules của domain (token thiếu quyền Page Rules) — Page Rule cũ (nếu có) sẽ không được gỡ", "Cannot read the domain's Page Rules (token lacks Page Rules permission) — old Page Rules (if any) won't be removed"));
   }
 }
 
 // ---------- Áp dụng cho 1 zone ----------
+const slimRule = ({ id, ref, expression, description, action, action_parameters, enabled }) => ({ id, ref, expression, description, action, action_parameters, enabled });
+
+// Gỡ các chuyển hướng cấp domain đè lên nguồn của batch. mode "bulk" = gỡ hết (Redirect Rules + Page Rules).
+async function removeConflicts(token, zone, rows, mode, info) {
+  info = info || { rules: await readRules(token, zone.id), pages: await readPageRules(token, zone.id) };
+  const c = zoneConflicts(info, rows, mode);
+  let removed = 0;
+  if (c.ruleIds.size) {
+    const keep = info.rules.rules.filter((x) => !c.ruleIds.has(x.id)).map(slimRule);
+    await cf.cf(token, `/zones/${zone.id}/rulesets/phases/${PHASE}/entrypoint`, { method: "PUT", body: { rules: keep } });
+    info.rules.rules = info.rules.rules.filter((x) => !c.ruleIds.has(x.id));
+    removed += c.ruleIds.size;
+  }
+  for (const id of c.pageIds) {
+    try { await cf.cf(token, `/zones/${zone.id}/pagerules/${encodeURIComponent(id)}`, { method: "DELETE" }); removed++; } catch (e) { /* thiếu quyền: đã báo ở bước xem trước */ }
+  }
+  info.pages.rules = info.pages.rules.filter((x) => !c.pageIds.has(x.id));
+  return removed;
+}
+
 async function applyZone(token, zone, rows, mode) {
-  const out = { added: 0, replaced: 0 };
+  const out = { added: 0, replaced: 0, removed: 0 };
+  const info = { rules: await readRules(token, zone.id), pages: await readPageRules(token, zone.id) };
   if (mode === "rule") {
-    const cur = await readRules(token, zone.id);
+    const cur = info.rules;
     if (!cur.ok) throw new Error(cur.error);
-    const rules = cur.rules.map(({ id, ref, expression, description, action, action_parameters, enabled }) => ({ id, ref, expression, description, action, action_parameters, enabled }));
+    // Gỡ rule cũ (Redirect Rule khác + Page Rule) của cùng nguồn trước
+    const c = zoneConflicts(info, rows, mode);
+    const rules = cur.rules.filter((x) => !c.ruleIds.has(x.id)).map(slimRule);
+    out.removed += c.ruleIds.size;
     for (const r of rows) {
       const want = buildRule(r);
       const i = rules.findIndex((x) => x.ref === want.ref);
@@ -157,9 +235,14 @@ async function applyZone(token, zone, rows, mode) {
       else { rules.push(want); out.added++; }
     }
     await cf.cf(token, `/zones/${zone.id}/rulesets/phases/${PHASE}/entrypoint`, { method: "PUT", body: { rules } });
+    for (const id of c.pageIds) {
+      try { await cf.cf(token, `/zones/${zone.id}/pagerules/${encodeURIComponent(id)}`, { method: "DELETE" }); out.removed++; } catch (e) { /* thiếu quyền Page Rules */ }
+    }
   } else {
-    const cur = await readPageRules(token, zone.id);
+    const cur = info.pages;
     if (!cur.ok) throw new Error(cur.error);
+    // Gỡ Redirect Rule cũ (chạy trước Page Rule nên phải gỡ) + Page Rule thừa của cùng domain
+    out.removed += await removeConflicts(token, zone, rows, mode, info);
     for (const r of rows) {
       const want = buildPageRule(r);
       const old = findPage(cur.rules, r);
@@ -233,4 +316,4 @@ async function checkPermissions(token, zoneId) {
   return { rules: a.ok, pageRules: b.ok };
 }
 
-module.exports = { buildRule, buildPageRule, inspect, annotate, applyZone, listZone, removeZoneItems, checkPermissions, limits };
+module.exports = { buildRule, buildPageRule, inspect, annotate, annotateConflicts, applyZone, removeConflicts, listZone, removeZoneItems, checkPermissions, limits, bareHost };

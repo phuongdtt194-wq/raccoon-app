@@ -34,7 +34,7 @@
     "Theo kết nối:": "By connection:", "đang có": "existing", "Giới hạn gói Free của Cloudflare: 10.000 chuyển hướng mỗi tài khoản.": "Cloudflare Free plan limit: 10,000 redirects per account.",
     "tên miền nguồn đang DNS only (đám mây xám): chuyển hướng sẽ không chạy cho tới khi bật proxy. Raccoon không tự bật vì có thể ảnh hưởng site đang chạy.": "source domains are DNS only (grey cloud): redirects won't work until proxy is on. Raccoon doesn't switch it automatically because it may affect a live site.",
     "tên miền nguồn chưa có bản ghi DNS nên chuyển hướng sẽ không chạy. Bật “Tự tạo bản ghi A proxied” hoặc tự thêm.": "source domains have no DNS record so redirects won't work. Enable “Create a proxied A record” or add one yourself.",
-    "Đang áp dụng…": "Applying…", "Kết quả": "Result", "thêm": "added", "thay thế": "replaced", "tạo bản ghi DNS": "DNS records created",
+    "Đang áp dụng…": "Applying…", "Kết quả": "Result", "thêm": "added", "thay thế": "replaced", "gỡ": "remove", "rule cũ bị đè": "overridden old rules", "gỡ rule cũ": "old rules removed", "tạo bản ghi DNS": "DNS records created",
     "Cloudflare thường áp dụng trong vòng 1 phút.": "Cloudflare usually applies within a minute.", "Kiểm tra thực tế": "Live check",
     "URL chuyển hướng đúng.": "URLs redirect correctly.", "Nếu vừa áp dụng, đợi 1–2 phút rồi kiểm tra lại. Domain chưa proxied hoặc zone chưa active sẽ không chạy.": "If you just applied, wait 1–2 minutes and check again. Non-proxied domains or inactive zones won't work.",
     "Lọc nguồn hoặc đích…": "Filter source or target…", "Xuất CSV": "Export CSV", "Kiểm tra mục đang lọc": "Check filtered", "Xóa mục đã chọn": "Delete selected",
@@ -436,10 +436,12 @@
       var bad = p.rows.filter(function (r) { return r.issues.length; }), same = p.rows.filter(function (r) { return r.unchanged; });
       var ready = p.rows.filter(function (r) { return !r.issues.length && !r.unchanged; });
       var repl = ready.filter(function (r) { return r.replaces; });
+      var ovr = ready.reduce(function (n, r) { return n + ((r.overrides || []).length); }, 0);
       var dnsOff = ready.filter(function (r) { return r.dns === "not_proxied"; }), dnsMiss = ready.filter(function (r) { return r.dns === "missing"; });
       $("#df-res").innerHTML =
         '<div class="panel"><div class="phead" style="align-items:center"><div class="df-row"><h2 style="font-size:1rem">' + T("Xem trước kết quả") + "</h2>" +
           '<span class="badge b-ok">' + ready.length + " " + T("sẽ áp dụng") + "</span>" + (repl.length ? '<span class="badge b-warn">' + repl.length + " " + T("thay thế cái cũ") + "</span>" : "") +
+          (ovr ? '<span class="badge b-warn">' + T("gỡ") + " " + ovr + " " + T("rule cũ bị đè") + "</span>" : "") +
           (same.length ? '<span class="badge b-info">' + same.length + " " + T("đã có, bỏ qua") + "</span>" : "") + (bad.length ? '<span class="badge b-crit">' + bad.length + " " + T("lỗi, bỏ qua") + "</span>" : "") + "</div>" +
           '<button class="btn primary" id="df-apply" ' + (ready.length ? "" : "disabled") + ">" + T("Áp dụng") + " " + ready.length + " " + T("chuyển hướng") + "</button></div>" +
         '<div class="pbody">' +
@@ -489,7 +491,7 @@
         (j.applied.length ? '<button class="btn" id="df-verify">' + T("Kiểm tra thực tế") + " (" + Math.min(j.applied.length, 500) + ")</button>" : "") + '</div><div class="pbody">' +
         j.results.map(function (x) {
           return x.error ? '<div class="note df-bad" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + esc(M(x.error)) + "</div></div>"
-            : '<div class="note df-good" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + T("thêm") + " " + x.added + ", " + T("thay thế") + " " + x.replaced + (x.dnsCreated ? ", " + T("tạo bản ghi DNS") + " " + x.dnsCreated : "") + "</div></div>";
+            : '<div class="note df-good" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + T("thêm") + " " + x.added + ", " + T("thay thế") + " " + x.replaced + (x.removed ? ", " + T("gỡ rule cũ") + " " + x.removed : "") + (x.dnsCreated ? ", " + T("tạo bản ghi DNS") + " " + x.dnsCreated : "") + "</div></div>";
         }).join("") +
         '<p class="df-muted" style="margin:6px 0 0">' + T("Cloudflare thường áp dụng trong vòng 1 phút.") + "</p><div id=\"df-vres\"></div></div></div>";
       var vb = $("#df-verify");
@@ -790,7 +792,8 @@
             ["Mã hỗ trợ", "301 302 307 308", "301 302", "301 302 307 308"],
             ["Quyền cần", "Single Redirect · Edit", "Page Rules · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
           ]) +
-          "<p>Mỗi dòng 301 dùng <b>1 rule</b> trên domain nguồn. 301 cả domain chỉ tốn 1 rule, nên gói Free thoải mái. Nếu domain đã có rule cho cùng nguồn (kể cả Page Rule bạn tạo tay), Raccoon <b>sửa luôn rule đó</b> chứ không tạo trùng.</p>"],
+          "<p>Mỗi dòng 301 dùng <b>1 rule</b> trên domain nguồn. 301 cả domain chỉ tốn 1 rule, nên gói Free thoải mái. Lệnh 301 trên Raccoon luôn <b>đè lên mọi chuyển hướng cũ</b> của cùng domain/URL — kể cả Page Rule, Redirect Rule hay Bulk tạo tay trên Cloudflare, dù khác kiểu: rule cũ bị gỡ, chỉ còn rule mới. Bước Xem trước liệt kê trước các rule sẽ bị gỡ.</p>" +
+          "<p><b>Muốn đúng kiểu Forwarding URL có đuôi /$1</b> (" + code("cu.com/*") + " → " + code("https://moi.com/$1") + "): chọn kiểu <b>Page Rules</b>, giữ tick <b>Giữ nguyên đường dẫn</b>, <b>bỏ tick</b> “Áp dụng cho cả www và subdomain” (để tick sẽ thành " + code("*cu.com/*") + " → " + code(".../$2") + ").</p>"],
 
         ["bulk", "301 hàng loạt bằng 2 ô",
           gStep(1, "Ô trái — domain / URL cũ", "Mỗi dòng 1 nguồn. Không cần " + code("https://") + ".<br>• Chỉ tên miền (" + code("cu.com") + ") = chuyển <b>cả domain</b>.<br>• Có đường dẫn (" + code("cu.com/trang-a/") + ") = chỉ chuyển <b>đúng URL đó</b>.") +
@@ -828,7 +831,7 @@
         ["safe", "Bảo mật & dữ liệu",
           "<p>• Token được <b>mã hóa</b> trên máy chủ, không bao giờ gửi lại trình duyệt và chỉ tài khoản Raccoon của bạn dùng được.<br>" +
           "• Mỗi tài khoản Raccoon chỉ thấy kết nối, chuyển hướng và nhật ký của chính mình.<br>" +
-          "• Raccoon chỉ thêm/sửa rule do chính nó tạo (mã " + code("raccoon_…") + ") và rule cùng nguồn bạn yêu cầu thay; mọi rule khác giữ nguyên.<br>" +
+          "• Raccoon chỉ gỡ chuyển hướng cũ của đúng các domain/URL bạn đang 301 (để rule mới không bị che); rule của domain khác và các loại rule khác (cache, bảo mật…) giữ nguyên.<br>" +
           "• Raccoon không tự bật proxy cho bản ghi DNS đang chạy web.<br>" +
           "• Muốn thu hồi quyền: xóa token trên Cloudflare hoặc bấm <b>Gỡ</b> trong Raccoon.</p>"],
       ];
@@ -888,7 +891,8 @@
             ["Status codes", "301 302 307 308", "301 302", "301 302 307 308"],
             ["Permission", "Single Redirect · Edit", "Page Rules · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
           ]) +
-          "<p>Each line uses <b>one rule</b> on the source domain; a whole-domain redirect uses just one. If the domain already has a rule for the same source (even one you made by hand), Raccoon <b>updates it</b> instead of creating a duplicate.</p>"],
+          "<p>Each line uses <b>one rule</b> on the source domain; a whole-domain redirect uses just one. A Raccoon redirect always <b>overrides every older redirect</b> for the same domain/URL — including Page Rules, Redirect Rules or Bulk entries made by hand on Cloudflare, of any type: the old ones are removed and only the new one remains. Preview lists what will be removed.</p>" +
+          "<p><b>Want the classic Forwarding URL with /$1</b> (" + code("old.com/*") + " → " + code("https://new.com/$1") + ")? Choose <b>Page Rules</b>, keep <b>Keep path</b> ticked and <b>untick</b> “Include www and subdomains” (ticked gives " + code("*old.com/*") + " → " + code(".../$2") + ").</p>"],
 
         ["bulk", "Bulk 301 with the two boxes",
           gStep(1, "Left box — old domains / URLs", "One source per line, no " + code("https://") + " needed.<br>• Domain only (" + code("old.com") + ") = redirect the <b>whole domain</b>.<br>• With a path (" + code("old.com/page-a/") + ") = redirect <b>that URL only</b>.") +
@@ -926,7 +930,7 @@
         ["safe", "Security & data",
           "<p>• Tokens are <b>encrypted</b> on the server, never sent back to the browser, and usable only by your Raccoon account.<br>" +
           "• Each Raccoon account sees only its own connections, redirects and log.<br>" +
-          "• Raccoon only adds/edits its own rules (" + code("raccoon_…") + ") and same-source rules you asked to replace; everything else is kept.<br>" +
+          "• Raccoon only removes old redirects of the exact domains/URLs you are redirecting (so the new rule isn't hidden); other domains and other rule types (cache, security…) are kept.<br>" +
           "• Raccoon never turns on the proxy for DNS records serving a live site.<br>" +
           "• To revoke access, delete the token on Cloudflare or click <b>Remove</b> in Raccoon.</p>"],
       ];

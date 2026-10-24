@@ -141,6 +141,34 @@ async function ensureRule(token, accountId) {
   await cf.cf(token, p, { method: "PUT", body: { rules: keep } });
 }
 
+// Mục Bulk Redirect (danh sách raccoon_redirects) bị nguồn mới đè lên
+function bulkHits(it, row) {
+  const src = String(it.redirect.source_url || "").toLowerCase();
+  if (src === row.source.toLowerCase()) return true;
+  return row.wholeDomain && zr.bareHost(src.split("/")[0]) === zr.bareHost(row.host);
+}
+const bulkLabel = (it) => "Bulk " + it.redirect.source_url + " → " + it.redirect.target_url;
+function markBulkConflicts(rows, items, skipSame) {
+  for (const r of rows) {
+    const lab = items.filter((it) => bulkHits(it, r) && !(skipSame && it.redirect.source_url.toLowerCase() === r.source.toLowerCase())).map(bulkLabel);
+    if (!lab.length) continue;
+    r.unchanged = false;
+    r.overrides = (r.overrides || []).concat(lab);
+    r.warnings.push(msg("Sẽ gỡ chuyển hướng cũ: " + lab.join(" · "), "Will remove old redirects: " + lab.join(" · ")));
+  }
+}
+// Xoá các mục Bulk cũ bị đè (bỏ qua nếu token không có quyền Bulk)
+async function removeBulkConflicts(token, accountId, rows, keepSame) {
+  let ex;
+  try { ex = await currentItems(token, accountId); } catch (e) { return 0; }
+  if (!ex.list) return 0;
+  const del = ex.items.filter((it) => rows.some((r) => bulkHits(it, r) && !(keepSame && it.redirect.source_url.toLowerCase() === r.source.toLowerCase())));
+  if (!del.length) return 0;
+  const d = await cf.cf(token, `/accounts/${accountId}/rules/lists/${ex.list.id}/items`, { method: "DELETE", body: { items: del.map((it) => ({ id: it.id })) } });
+  if (d.result && d.result.operation_id) await waitOp(token, accountId, d.result.operation_id);
+  return del.length;
+}
+
 // ---------- Xem trước ----------
 async function plan(owner, text, opt = {}) {
   const rows = parse(text, opt);
@@ -158,12 +186,12 @@ async function plan(owner, text, opt = {}) {
   }
   const mode = modeOf(opt);
   const groups = group(rows.filter((r) => !r.issues.length && r.connId));
-  if (mode !== "bulk") {
-    await mapLimit(Object.values(groupZone(rows.filter((r) => !r.issues.length && r.connId))), 4, async (zg) => {
-      const token = await conns.tokenFor(owner, zg.connId);
-      zr.annotate(zg.rows, zg.zone, await zr.inspect(token, zg.zone), mode);
-    });
-  }
+  await mapLimit(Object.values(groupZone(rows.filter((r) => !r.issues.length && r.connId))), 4, async (zg) => {
+    const token = await conns.tokenFor(owner, zg.connId);
+    const info = await zr.inspect(token, zg.zone);
+    if (mode !== "bulk") zr.annotate(zg.rows, zg.zone, info, mode);
+    else zr.annotateConflicts(zg.rows, info, "bulk"); // Bulk: gỡ Redirect Rule / Page Rule cũ của cùng domain
+  });
   await mapLimit(Object.values(groups), 3, async (g) => {
     const token = await conns.tokenFor(owner, g.connId);
     if (mode === "bulk") try {
@@ -173,13 +201,19 @@ async function plan(owner, text, opt = {}) {
       for (const r of g.rows) {
         const old = byKey.get(r.source.toLowerCase());
         if (!old) continue;
-        if (old.redirect.target_url === r.target && (old.redirect.status_code || 301) === r.redirect.status_code) r.unchanged = true;
+        if (old.redirect.target_url === r.target && (old.redirect.status_code || 301) === r.redirect.status_code && !(r.overrides || []).length) r.unchanged = true;
         else r.replaces = old.redirect.target_url;
       }
+      markBulkConflicts(g.rows, ex.items, true);
     } catch (e) {
       g.permissionError = e.message;
       g.rows.forEach((r) => r.issues.push(msg("Token của kết nối này thiếu quyền chuyển hướng hàng loạt (Account Filter Lists / Bulk URL Redirects)", "This connection's token lacks bulk redirect permissions (Account Filter Lists / Bulk URL Redirects)")));
     }
+    else try {
+      // Kiểu Redirect Rules / Page Rules: mục Bulk cũ của cùng nguồn cũng bị gỡ
+      const ex = await currentItems(token, g.accountId);
+      markBulkConflicts(g.rows, ex.items, false);
+    } catch (e) { /* token không có quyền Bulk → bỏ qua */ }
     // DNS: tên miền nguồn phải có bản ghi đi qua proxy Cloudflare
     const byZone = {};
     g.rows.forEach((r) => (byZone[r.zoneId] = byZone[r.zoneId] || []).push(r));
@@ -271,12 +305,15 @@ async function run(job, owner, text, opt) {
     valid.forEach((r) => { r.redirect = parsed.get(r.line); r.zoneObj = zones.get(r.zoneId); });
     const byConn = {};
     for (const zg of Object.values(groupZone(valid))) {
-      const res = byConn[zg.connId] = byConn[zg.connId] || { connName: zg.connName, accountName: "", added: 0, replaced: 0, dnsCreated: 0, error: null, zoneErrors: [] };
+      const res = byConn[zg.connId] = byConn[zg.connId] || { connName: zg.connName, accountName: "", added: 0, replaced: 0, removed: 0, dnsCreated: 0, error: null, zoneErrors: [] };
       try {
         const token = await conns.tokenFor(owner, zg.connId);
         const o = await zr.applyZone(token, zg.zone, zg.rows, mode);
         res.added += o.added;
         res.replaced += o.replaced;
+        res.removed += o.removed || 0;
+        const accId = zg.zone.accountId || (zg.rows[0] && zg.rows[0].accountId);
+        if (accId) try { res.removed += await removeBulkConflicts(token, accId, zg.rows, false); } catch (e) { /* bỏ qua */ }
         if (opt.createDns) res.dnsCreated += await createMissingDns(token, zg.rows);
         job.applied.push(...zg.rows.map((r) => ({ source: r.source, target: r.target, statusCode: mode === "pagerule" && r.statusCode !== 302 && r.statusCode !== 307 ? 301 : r.statusCode })));
       } catch (e) {
@@ -291,17 +328,25 @@ async function run(job, owner, text, opt) {
     }
   }
   if (mode === "bulk") for (const g of Object.values(groups)) {
-    const res = { connName: g.connName, accountName: g.accountName, added: 0, replaced: 0, dnsCreated: 0, error: null };
+    const res = { connName: g.connName, accountName: g.accountName, added: 0, replaced: 0, removed: 0, dnsCreated: 0, error: null };
     try {
       const token = await conns.tokenFor(owner, g.connId);
+      // Gỡ Redirect Rule / Page Rule cũ của cùng domain (chúng chạy trước Bulk và che mất chuyển hướng mới)
+      const zmap = new Map((await conns.allZones(owner)).zones.map((z) => [z.id, z]));
+      g.rows.forEach((r) => { r.redirect = r.redirect || parsed.get(r.line); });
+      for (const zg of Object.values(groupZone(g.rows))) {
+        try { res.removed += await zr.removeConflicts(token, zmap.get(zg.zone.id) || zg.zone, zg.rows, "bulk"); } catch (e) { /* thiếu quyền */ }
+      }
       const list = await ensureList(token, g.accountId);
       const existing = await listItems(token, g.accountId, list.id);
       const byKey = new Map(existing.map((it) => [it.redirect.source_url.toLowerCase(), it]));
-      const toDelete = g.rows.map((r) => byKey.get(r.source.toLowerCase())).filter(Boolean);
+      const same = new Set(g.rows.map((r) => byKey.get(r.source.toLowerCase())).filter(Boolean));
+      const toDelete = existing.filter((it) => same.has(it) || g.rows.some((r) => bulkHits(it, r)));
+      res.removed += toDelete.length - same.size;
       if (toDelete.length) {
         const d = await cf.cf(token, `/accounts/${g.accountId}/rules/lists/${list.id}/items`, { method: "DELETE", body: { items: toDelete.map((it) => ({ id: it.id })) } });
         if (d.result && d.result.operation_id) await waitOp(token, g.accountId, d.result.operation_id);
-        res.replaced = toDelete.length;
+        res.replaced = same.size;
       }
       for (let i = 0; i < g.rows.length; i += 1000) {
         const chunk = g.rows.slice(i, i + 1000);
