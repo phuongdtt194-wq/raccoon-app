@@ -35,6 +35,12 @@ app.use("/api", rateLimit({
 
 app.use("/api/recover", require("./src/routes/recover"));
 app.use("/api/defense", require("./src/services/auth").middleware, require("./src/routes/defense"));
+// Gói & Thanh toán — nạp trong try/catch: nếu module này lỗi thì chỉ tắt riêng nó, đăng nhập và mọi tính năng cũ vẫn chạy.
+try {
+  const billingRoutes = require("./src/routes/billing");
+  app.use("/api/billing-hook", billingRoutes.hooks);
+  app.use("/api/billing", require("./src/services/auth").middleware, billingRoutes);
+} catch (e) { console.error("  Module thanh toán lỗi, tạm tắt:", e.message); }
 app.use("/api", api);
 
 // Ảnh bằng chứng công khai (link gắn vào đơn để bên nhận báo cáo mở xem, không cần đăng nhập).

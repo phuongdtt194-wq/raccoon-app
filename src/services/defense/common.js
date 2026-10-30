@@ -59,11 +59,13 @@ async function mapLimit(items, limit, fn) {
 
 // Cache trong bộ nhớ
 const cache = new Map();
+// Lưu cả Promise: nhiều yêu cầu cùng lúc chỉ gọi Cloudflare 1 lần; lỗi thì không giữ trong cache.
 async function cached(k, ttl, fn) {
   const h = cache.get(k);
   if (h && h.exp > Date.now()) return h.val;
-  const val = await fn();
+  const val = Promise.resolve().then(fn);
   cache.set(k, { val, exp: Date.now() + ttl });
+  val.catch(() => { if (cache.get(k) && cache.get(k).val === val) cache.delete(k); });
   return val;
 }
 function clearCache(prefix) { for (const k of cache.keys()) if (k.startsWith(prefix)) cache.delete(k); }

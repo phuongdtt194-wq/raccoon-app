@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const cf = require("./cf");
 const conns = require("./connections");
 const store = require("./store");
-const { DErr, msg, mapLimit } = require("./common");
+const { DErr, msg, mapLimit, cached, clearCache } = require("./common");
 const zr = require("./zonerules");
 
 // Kiểu chuyển hướng: "rule" = Redirect Rules theo từng domain (mặc định), "pagerule" = Page Rules, "bulk" = Bulk Redirects cấp tài khoản
@@ -369,11 +369,23 @@ async function run(job, owner, text, opt) {
   }
   const n = job.applied.length;
   if (n) await store.log(owner, "redirect.apply", "[" + mode + "] " + n + ": " + job.applied.slice(0, 30).map((x) => x.source + " → " + x.target).join("; "));
+  invalidate(owner);
   job.status = "done";
 }
 
 // ---------- Đang hoạt động ----------
-async function listAll(owner) {
+// Đọc rule của MỌI domain rất tốn thời gian khi khách có hàng trăm domain (2 lệnh Cloudflare / domain)
+// → lưu kết quả 10 phút cho mỗi tài khoản; tạo / xoá chuyển hướng hoặc bấm "Tải lại" thì đọc lại.
+const READ_TTL = 10 * 60e3;
+function invalidate(owner) { clearCache("ra:" + owner); }
+async function listAll(owner, { refresh = false } = {}) {
+  if (refresh) invalidate(owner);
+  const res = await cached("ra:" + owner, READ_TTL, () => readAll(owner));
+  const checks = await store.getChecks(owner);
+  const items = res.items.map((i) => Object.assign({}, i, { check: i.checkSource ? checks[i.checkSource] || null : null }));
+  return { items, errors: res.errors, readAt: res.readAt };
+}
+async function readAll(owner) {
   const { zones, errors } = await conns.allZones(owner);
   const pairs = new Map();
   for (const z of zones) if (z.accountId) pairs.set(z.connId + ":" + z.accountId, z);
@@ -400,7 +412,7 @@ async function listAll(owner) {
   });
   // Chuyển hướng cấp domain: Redirect Rules + Page Rules (kể cả cái tạo tay trên Cloudflare)
   const failByConn = {};
-  await mapLimit(zones, 6, async (z) => {
+  await mapLimit(zones, 8, async (z) => {
     try {
       const token = await conns.tokenFor(owner, z.connId);
       const r = await zr.listZone(token, z);
@@ -413,10 +425,8 @@ async function listAll(owner) {
   for (const [connName, n] of Object.entries(failByConn)) {
     errs.push({ connName, error: `Không đọc được Redirect Rules / Page Rules của ${n} domain — token có thể thiếu quyền Zone → Single Redirect / Page Rules (Read hoặc Edit)` });
   }
-  const checks = await store.getChecks(owner);
-  items.forEach((i) => { i.check = i.checkSource ? checks[i.checkSource] || null : null; });
   items.sort((a, b) => a.source.localeCompare(b.source));
-  return { items, errors: errs };
+  return { items, errors: errs, readAt: new Date().toISOString() };
 }
 
 async function remove(owner, list) {
@@ -438,6 +448,7 @@ async function remove(owner, list) {
   }
   const sources = (list || []).map((x) => x.checkSource || x.source).filter(Boolean);
   if (sources.length) await store.deleteChecks(owner, sources);
+  invalidate(owner);
   if (removed) await store.log(owner, "redirect.remove", removed + ": " + sources.slice(0, 30).join("; "));
   return { removed };
 }

@@ -12,8 +12,16 @@
     "Phát hiện": "Detection", "Trợ lý": "Assistant", "Tra cứu tên miền": "Domain lookup",
     "Kiểm tra VirusTotal": "VirusTotal check", "Báo cáo URLhaus": "URLhaus report",
     "Kiểm tra Spamhaus": "Spamhaus check", "Quản lý thương hiệu": "Brand monitoring",
-    "Xử lý": "Actions", "Xử lý hàng loạt": "Bulk processing", "Báo cáo vi phạm": "Abuse report",
+    "Xử lý": "Respond", "Xử lý hàng loạt": "Bulk processing", "Báo cáo vi phạm": "Abuse report",
     "Kháng cáo domain": "Domain appeal", "Hệ thống": "System", "Thông báo Telegram": "Telegram alerts",
+    // tên menu & tiêu đề trang (bản chuẩn hoá theo quy trình Monitor → Investigate → Respond)
+    "Giám sát": "Monitor", "Điều tra": "Investigate", "Tài sản số": "Digital assets",
+    "Giám sát thương hiệu trên Google": "Brand SERP Monitoring", "Giám sát website chính chủ": "Owned Site Health",
+    "Trợ lý điều tra": "Investigation Assistant", "Tra cứu WHOIS & DNS": "WHOIS & DNS Lookup",
+    "Tra cứu URLhaus": "URLhaus Lookup", "Tra cứu Spamhaus": "Spamhaus Lookup", "Phân tích Sandbox": "Sandbox Analysis",
+    "Gỡ bỏ hàng loạt": "Bulk Takedown", "Gửi yêu cầu gỡ bỏ": "Takedown Request", "Gỡ khỏi danh sách đen": "Blocklist Delisting",
+    "Cảnh báo Telegram": "Telegram Alerts", "Website chính chủ": "Owned Site Health", "Gửi yêu cầu gỡ bỏ tới nhà cung cấp": "Send a takedown request to the provider",
+    "Tra cứu & báo cáo URLhaus": "URLhaus lookup & report",
     "Chủ thương hiệu": "Brand owner", "Đăng xuất": "Log out",
     "Tìm trang, tác vụ, cài đặt...": "Search pages, tasks, settings...",
     "Nguồn dữ liệu: Trực tuyến": "Data source: Live",
@@ -46,7 +54,7 @@
     // triage
     "Điểm đe doạ": "Threat score", "Nhật ký hành vi": "Behavior log",
     // brand monitoring
-    "Giám sát thương hiệu": "Brand monitoring",
+    "Giám sát thương hiệu": "Brand SERP Monitoring",
     "Mỗi chiến dịch theo dõi một brand với nhiều từ khoá. Hệ thống quét trang 1 kết quả tìm kiếm theo chu kỳ; nếu có domain lạ (ngoài whitelist) lọt trang 1 → báo Telegram và tự soạn sẵn đơn báo cáo.":
       "Each campaign tracks one brand with multiple keywords. The system scans page 1 of search results on a schedule; if an unknown domain (outside your whitelist) appears on page 1 → it alerts Telegram and auto-drafts a report.",
     "+ Thêm chiến dịch": "+ Add campaign", "Chiến dịch": "Campaigns", "Từ khoá giám sát": "Monitored keywords",

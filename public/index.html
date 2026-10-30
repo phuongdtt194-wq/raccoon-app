@@ -248,22 +248,24 @@
     <span class="tag">Web</span>
   </div>
   <nav id="nav">
-    <div class="nav-sep">Phát hiện</div>
-    <button class="nav-item active" data-view="assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5Z"/></svg><span>Trợ lý</span></button>
-    <button class="nav-item" data-view="recon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><span>Tra cứu tên miền</span></button>
-    <button class="nav-item" data-view="virustotal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h.01M7 13h.01M11 9h6M11 13h6"/></svg><span>Kiểm tra VirusTotal</span></button>
-    <button class="nav-item" data-view="urlhaus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.5 3M16 2l-1.5 3M5 8h14l-1 12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Z"/><path d="M10 13v4M14 13v4"/></svg><span>Báo cáo URLhaus</span></button>
+    <div class="nav-sep">Giám sát</div>
+    <button class="nav-item" data-view="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a3.5 3.5 0 0 1 7 0"/></svg><span>Giám sát thương hiệu</span></button>
+    <button class="nav-item" data-view="sitewatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Website chính chủ</span><span class="nav-badge" id="sw-nav-badge" hidden></span></button>
+    <div class="nav-sep">Điều tra</div>
+    <button class="nav-item active" data-view="assistant"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3v4M3 5h4M6 17v4M4 19h4M13 3l2.5 6.5L22 12l-6.5 2.5L13 21l-2.5-6.5L4 12l6.5-2.5Z"/></svg><span>Trợ lý điều tra</span></button>
+    <button class="nav-item" data-view="recon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg><span>Tra cứu WHOIS &amp; DNS</span></button>
+    <button class="nav-item" data-view="virustotal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h.01M7 13h.01M11 9h6M11 13h6"/></svg><span>VirusTotal</span></button>
+    <button class="nav-item" data-view="urlhaus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 2 1.5 3M16 2l-1.5 3M5 8h14l-1 12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2Z"/><path d="M10 13v4M14 13v4"/></svg><span>Tra cứu URLhaus</span></button>
     <button class="nav-item" data-view="safebrowsing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>Google Safe Browsing</span></button>
-    <button class="nav-item" data-view="spamhaus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z"/><path d="M4.9 4.9 19 19M9 9l6 6M15 9l-6 6"/></svg><span>Kiểm tra Spamhaus</span></button>
-    <button class="nav-item" data-view="triage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3M3 8h18M3 8v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8M9 13h6"/></svg><span>Triage Sandbox</span></button>
-    <button class="nav-item" data-view="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/><circle cx="12" cy="10" r="2.5"/><path d="M8.5 16a3.5 3.5 0 0 1 7 0"/></svg><span>Quản lý thương hiệu</span></button>
-    <button class="nav-item" data-view="sitewatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span>Giám sát domain</span><span class="nav-badge" id="sw-nav-badge" hidden></span></button>
+    <button class="nav-item" data-view="spamhaus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Z"/><path d="M4.9 4.9 19 19M9 9l6 6M15 9l-6 6"/></svg><span>Tra cứu Spamhaus</span></button>
+    <button class="nav-item" data-view="triage"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3M3 8h18M3 8v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8M9 13h6"/></svg><span>Phân tích Sandbox</span></button>
     <div class="nav-sep">Xử lý</div>
-    <button class="nav-item" data-view="batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span>Xử lý hàng loạt</span></button>
-    <button class="nav-item" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg><span>Báo cáo vi phạm</span></button>
-    <button class="nav-item" data-view="dispute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10M14 13l6-6M14 13 9 8m11-1-2-2a2.8 2.8 0 0 0-4 0l-1 1 6 6 1-1a2.8 2.8 0 0 0 0-4Z"/></svg><span>Kháng cáo domain</span></button>
+    <button class="nav-item" data-view="batch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg><span>Gỡ bỏ hàng loạt</span></button>
+    <button class="nav-item" data-view="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h4"/></svg><span>Gửi yêu cầu gỡ bỏ</span></button>
+    <button class="nav-item" data-view="dispute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10M14 13l6-6M14 13 9 8m11-1-2-2a2.8 2.8 0 0 0-4 0l-1 1 6 6 1-1a2.8 2.8 0 0 0 0-4Z"/></svg><span>Gỡ khỏi danh sách đen</span></button>
+    <div class="nav-sep">Tài sản số</div>
     <div class="nav-sep">Hệ thống</div>
-    <button class="nav-item" data-view="telegram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 3-10 9M22 3l-7 18-4-8-8-4Z"/></svg><span>Thông báo Telegram</span></button>
+    <button class="nav-item" data-view="telegram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 3-10 9M22 3l-7 18-4-8-8-4Z"/></svg><span>Cảnh báo Telegram</span></button>
   </nav>
   <div class="me">
     <span class="av">DP</span>
@@ -316,7 +318,7 @@
       <div class="panel" style="margin-bottom:18px">
         <div class="phead">
           <div>
-            <h2>Tra cứu thông tin tên miền</h2>
+            <h2>Tra cứu WHOIS &amp; DNS</h2>
             <p>Tra cứu WHOIS, DNS, MX và chấm điểm rủi ro theo thời gian thực (qua RDAP). Thông tin WHOIS đầy đủ hiển thị ngay bên dưới.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap">
@@ -399,7 +401,7 @@
     <section id="view-urlhaus" class="page wide" hidden>
       <div class="panel" style="margin-bottom:18px">
         <div class="phead">
-          <div><h2>Kiểm tra &amp; báo cáo URLhaus</h2>
+          <div><h2>Tra cứu &amp; báo cáo URLhaus</h2>
             <p>Đối chiếu URL với cơ sở dữ liệu phát tán mã độc của abuse.ch (URLhaus). Nếu là URL độc hại, soạn báo cáo để bạn gửi thủ công.</p></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap">
             <input class="inp mono" id="uh-dom" style="width:230px" value="brand-verify.vn/login" spellcheck="false">
@@ -482,7 +484,7 @@
     <section id="view-triage" class="page wide" hidden>
       <div class="panel" style="margin-bottom:18px">
         <div class="phead">
-          <div><h2>Triage Sandbox</h2>
+          <div><h2>Phân tích Sandbox</h2>
             <p>Gửi URL vào sandbox để quan sát hành vi (chuyển hướng, form thu thập thông tin, tải mã độc) trước khi kết luận và báo cáo.</p></div>
           <div style="display:flex; gap:8px; flex-wrap:wrap">
             <input class="inp mono" id="tr-dom" style="width:230px" value="https://brand-verify.vn/login" spellcheck="false">
@@ -510,7 +512,7 @@
       <div class="panel">
         <div class="phead">
           <div>
-            <h2>Giám sát thương hiệu</h2>
+            <h2>Giám sát thương hiệu trên Google</h2>
             <p>Mỗi chiến dịch theo dõi một brand với nhiều từ khoá. Hệ thống quét trang 1 kết quả tìm kiếm theo chu kỳ; nếu có domain lạ (ngoài whitelist) lọt trang 1 → báo Telegram và tự soạn sẵn đơn báo cáo.</p>
           </div>
           <button class="btn primary" id="brand-add">+ Thêm chiến dịch</button>
@@ -595,7 +597,7 @@
       <div class="panel" style="margin-bottom:18px">
         <div class="phead">
           <div>
-            <h2>Giám sát domain</h2>
+            <h2>Giám sát website chính chủ</h2>
             <p>Theo dõi các website hợp lệ của công ty. Hệ thống tự kiểm tra định kỳ: bị Google gắn cờ “Dangerous site” (trang đỏ trên Chrome), có mã độc chuyển hướng/cloaking, hoặc không truy cập được. Có thay đổi là báo Telegram.</p>
           </div>
           <div style="display:flex; gap:8px; flex-wrap:wrap">
@@ -665,7 +667,7 @@
     <section id="view-batch" class="page wide" hidden>
       <div class="panel" style="margin-bottom:18px">
         <div class="phead">
-          <div><h2>Xử lý hàng loạt</h2>
+          <div><h2>Gỡ bỏ hàng loạt</h2>
             <p>Dán danh sách tên miền giả mạo → quét một lượt (rủi ro + nhà cung cấp + kênh báo cáo) → soạn toàn bộ đơn. Kênh email gửi thẳng được qua backend; kênh cổng web xếp hàng để bạn duyệt.</p></div>
         </div>
         <div class="pbody">
@@ -707,7 +709,7 @@ my-brand-pay.net</textarea>
       <div class="panel">
         <div class="phead">
           <div>
-            <h2>Báo cáo vi phạm tới nhà cung cấp</h2>
+            <h2>Gửi yêu cầu gỡ bỏ tới nhà cung cấp</h2>
             <p>Soạn đơn khiếu nại abuse gửi tới registrar / hosting / CDN của tên miền giả mạo. Raccoon chuẩn bị nội dung và mở cổng chính thức — bạn kiểm tra rồi tự gửi.</p>
           </div>
         </div>
@@ -757,7 +759,7 @@ my-brand-pay.net</textarea>
       <div class="panel">
         <div class="phead">
           <div>
-            <div style="display:flex; align-items:center; gap:9px"><h2>Kháng cáo domain bị gắn cờ nhầm</h2><span class="badge b-warn">False Positive</span></div>
+            <div style="display:flex; align-items:center; gap:9px"><h2>Gỡ khỏi danh sách đen</h2><span class="badge b-warn">False Positive</span></div>
             <p>Gỡ cờ đỏ / blocklist cho <b>tên miền của chính bạn</b> bị đánh dấu nhầm bởi Cloudflare, Google Safe Browsing, Spamhaus, URLhaus hoặc registrar. Soạn thư giải trình để bạn gửi.</p>
           </div>
           <button class="btn primary" id="dp-new">+ Case mới</button>
@@ -827,7 +829,7 @@ my-brand-pay.net</textarea>
     <!-- ============ TELEGRAM ============ -->
     <section id="view-telegram" class="page" hidden>
       <div class="panel">
-        <div class="phead"><div><h2>Thông báo Telegram</h2><p>Nhận cảnh báo domain lạ và điều khiển Raccoon ngay trong Telegram.</p></div></div>
+        <div class="phead"><div><h2>Cảnh báo Telegram</h2><p>Nhận cảnh báo domain lạ và điều khiển Raccoon ngay trong Telegram.</p></div></div>
         <div class="pbody" style="display:flex; flex-direction:column; gap:16px">
           <div class="note" id="tg-status"><div>Đang kiểm tra bot…</div></div>
 
@@ -970,5 +972,6 @@ my-brand-pay.net</textarea>
 <script src="/recover.js" defer></script>
 <script src="/defense.js" defer></script>
 <script src="/sitewatch-bulk.js" defer></script>
+<script src="/billing.js" defer></script>
 </body>
 </html>

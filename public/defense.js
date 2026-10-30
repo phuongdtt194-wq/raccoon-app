@@ -11,11 +11,11 @@
   /* ================= Song ngữ ================= */
   function LANG() { try { return localStorage.getItem("rc_lang") === "en" ? "en" : "vi"; } catch (e) { return "vi"; } }
   var EN = {
-    "Điều hướng 301": "301 Redirects",
+    "Điều hướng 301": "301 Redirects", "Điều hướng & Canonical": "Redirects & Canonical",
     "Chuyển hướng 301 và đặt canonical cho tên miền từ mọi tài khoản Cloudflare của bạn, hàng loạt, và theo dõi chúng luôn chạy đúng.": "301-redirect and set canonicals for domains across all your Cloudflare accounts, in bulk, and keep watching that they work.",
     "Tên miền": "Domains", "301 hàng loạt": "Bulk 301", "Đang hoạt động": "Active redirects", "Kết nối Cloudflare": "Cloudflare connections", "Nhật ký": "Activity log",
     "Tên miền đã kết nối": "Connected domains", "Kết nối Cloudflare đang dùng": "Cloudflare connections", "Chuyển hướng đang chạy": "Active redirects", "Chuyển hướng lỗi": "Failing redirects",
-    "Lọc tên miền…": "Filter domains…", "Mọi kết nối": "All connections", "Tải lại": "Reload", "Đã chọn": "Selected",
+    "Lọc tên miền…": "Filter domains…", "Đang đọc chuyển hướng của": "Reading redirects of", "domain… lần đầu có thể mất 1–2 phút, bạn vẫn thao tác được bình thường.": "domains… the first time can take 1–2 minutes; you can keep working.", "Không đọc được danh sách chuyển hướng": "Could not read redirects", "đọc lúc": "read at", "Đang đọc Redirect Rules, Page Rules và Bulk của mọi domain… với hàng trăm domain, lần đầu có thể mất 1–2 phút. Các lần sau mở ngay (lưu 10 phút).": "Reading Redirect Rules, Page Rules and Bulk of every domain… with hundreds of domains the first load can take 1–2 minutes. Later loads are instant (cached 10 minutes).", "Mọi kết nối": "All connections", "Tải lại": "Reload", "Đã chọn": "Selected",
     "301 các domain đã chọn về…": "301 selected domains to…", "Tài khoản CF": "CF account", "Trạng thái": "Status", "Đang chuyển về": "Redirects to", "Kiểm tra": "Check",
     "Chưa có kết nối Cloudflare nào.": "No Cloudflare connection yet.", "Thêm kết nối đầu tiên": "Add your first connection",
     "Danh sách chuyển hướng": "Redirect list", "Nhập file CSV/TXT": "Import CSV/TXT",
@@ -239,11 +239,11 @@
     });
     label();
   }
-  function label() { var l = $("#df-navlbl"); if (l) l.textContent = T("Điều hướng 301"); }
+  function label() { var l = $("#df-navlbl"); if (l) l.textContent = T("Điều hướng & Canonical"); }
 
   function render() {
     section.innerHTML =
-      '<div style="margin-bottom:16px"><h2 style="font-size:1.25rem">' + T("Điều hướng 301") + '</h2><p class="df-muted" style="margin:6px 0 0;max-width:80ch">' +
+      '<div style="margin-bottom:16px"><h2 style="font-size:1.25rem">' + T("Điều hướng & Canonical") + '</h2><p class="df-muted" style="margin:6px 0 0;max-width:80ch">' +
       T("Chuyển hướng 301 và đặt canonical cho tên miền từ mọi tài khoản Cloudflare của bạn, hàng loạt, và theo dõi chúng luôn chạy đúng.") + "</p></div>" +
       '<div class="df-tabs">' + TABS.map(function (t) { return '<button data-tab="' + t[0] + '" class="' + (state.tab === t[0] ? "on" : "") + '">' + T(t[1]) + "</button>"; }).join("") + "</div>" +
       '<div id="df-body">' + LOADING + "</div>";
@@ -256,17 +256,17 @@
 
   /* ================= Tab: Tên miền ================= */
   async function tabDomains(body) {
-    var r = await Promise.all([api("GET", "/domains"), api("GET", "/connections"), api("GET", "/redirects").catch(function () { return { items: [] }; })]);
-    var domains = r[0].domains, conns = r[1].connections, reds = r[2].items || [];
+    // Danh sách domain hiện ngay; chuyển hướng (phải đọc rule của từng domain, chậm khi có hàng trăm domain) nạp sau
+    var r = await Promise.all([api("GET", "/domains"), api("GET", "/connections")]);
+    var domains = r[0].domains, conns = r[1].connections, reds = null;
     if (!conns.length) return emptyConn(body);
     var byHost = {};
-    reds.forEach(function (x) { if (x.wholeDomain && x.enabled !== false && x.host && (!byHost[x.host] || x.managed)) byHost[x.host] = x; });
-    var failing = reds.filter(function (x) { return x.check && !x.check.ok; }).length;
     var errs = r[0].errors || [];
     body.innerHTML =
       '<div class="grid3 df-grid4" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">' +
         stat(T("Tên miền đã kết nối"), domains.length) + stat(T("Kết nối Cloudflare đang dùng"), conns.length) +
-        stat(T("Chuyển hướng đang chạy"), reds.length) + stat(T("Chuyển hướng lỗi"), failing, failing ? "var(--crit)" : "") + "</div>" +
+        '<div id="df-st-red" style="display:contents">' + stat(T("Chuyển hướng đang chạy"), '<span class="df-spin"></span>') + '</div><div id="df-st-bad" style="display:contents">' + stat(T("Chuyển hướng lỗi"), '<span class="df-spin"></span>') + "</div></div>" +
+      '<div id="df-rednote" class="df-muted" style="margin:-6px 0 12px"><span class="df-spin"></span> ' + T("Đang đọc chuyển hướng của") + " " + domains.length + " " + T("domain… lần đầu có thể mất 1–2 phút, bạn vẫn thao tác được bình thường.") + "</div>" +
       errs.map(function (e) { return '<div class="note df-bad" style="margin-bottom:10px">' + ICON_INFO + "<div><b>" + esc(e.connName) + "</b>: " + esc(e.error) + "</div></div>"; }).join("") +
       '<div class="panel"><div class="phead" style="align-items:center"><div class="df-row">' +
         '<input class="inp" id="df-dq" placeholder="' + T("Lọc tên miền…") + '" style="width:220px">' +
@@ -286,7 +286,7 @@
         return "<tr><td><input type=\"checkbox\" data-i=\"" + i + "\"></td><td><b class=\"df-mono\" style=\"font-size:.8rem\">" + esc(d.name) + "</b></td>" +
           '<td class="df-muted">' + esc(d.connName) + (d.accountName && d.accountName !== d.connName ? "<br>" + esc(d.accountName) : "") + "</td>" +
           "<td>" + (d.status === "active" ? '<span class="badge b-ok">active</span>' : '<span class="badge b-warn">' + esc(d.status) + "</span>") + "</td>" +
-          '<td class="df-mono">' + (red ? esc(red.target) : '<span class="df-muted">—</span>') + "</td>" +
+          '<td class="df-mono">' + (red ? esc(red.target) : reds ? '<span class="df-muted">—</span>' : '<span class="df-muted">…</span>') + "</td>" +
           "<td>" + (red ? checkBadge(red.check) : "") + "</td></tr>";
       }).join("") : '<tr><td colspan="6" class="df-muted" style="text-align:center;padding:24px">' + T("Không có mục khớp") + "</td></tr>";
       $$("[data-i]", body).forEach(function (cb) { cb.onchange = sel; });
@@ -297,6 +297,26 @@
     $("#df-dq").oninput = rows; $("#df-dc").onchange = rows;
     $("#df-dall").onchange = function (e) { $$("[data-i]", body).forEach(function (cb) { cb.checked = e.target.checked; }); sel(); };
     $("#df-dr").onclick = function (e) { busy(e.currentTarget, async function () { await api("GET", "/domains?refresh=1"); render(); }); };
+    // nạp chuyển hướng ở nền rồi điền vào bảng (bỏ qua nếu người dùng đã chuyển tab)
+    var drows = $("#df-drows");
+    api("GET", "/redirects").then(function (d) {
+      if (!document.body.contains(drows)) return;
+      reds = d.items || [];
+      reds.forEach(function (x) { if (x.wholeDomain && x.enabled !== false && x.host && (!byHost[x.host] || x.managed)) byHost[x.host] = x; });
+      var failing = reds.filter(function (x) { return x.check && !x.check.ok; }).length;
+      $("#df-st-red").innerHTML = stat(T("Chuyển hướng đang chạy"), reds.length);
+      $("#df-st-bad").innerHTML = stat(T("Chuyển hướng lỗi"), failing, failing ? "var(--crit)" : "");
+      $("#df-rednote").remove();
+      var keep = $$("[data-i]:checked", body).map(function (cb) { return shown[+cb.getAttribute("data-i")].name; });
+      rows();
+      $$("[data-i]", body).forEach(function (cb) { if (keep.indexOf(shown[+cb.getAttribute("data-i")].name) >= 0) cb.checked = true; });
+      sel();
+    }).catch(function (e) {
+      if (!document.body.contains(drows)) return;
+      reds = [];
+      $("#df-rednote").textContent = T("Không đọc được danh sách chuyển hướng") + ": " + e.message;
+      $("#df-st-red").innerHTML = stat(T("Chuyển hướng đang chạy"), "—"); $("#df-st-bad").innerHTML = stat(T("Chuyển hướng lỗi"), "—");
+    });
     $("#df-dgo").onclick = function () {
       var p = picked(), t = $("#df-dt").value.trim();
       if (!p.length) return toast(T("Chọn ít nhất 1 domain"));
@@ -510,14 +530,15 @@
   }
 
   /* ================= Tab: Đang hoạt động ================= */
-  async function tabActive(body) {
-    var d = await api("GET", "/redirects");
+  async function tabActive(body, refresh) {
+    body.innerHTML = '<div class="df-loading"><span class="df-spin"></span><div style="margin-top:10px">' + T("Đang đọc Redirect Rules, Page Rules và Bulk của mọi domain… với hàng trăm domain, lần đầu có thể mất 1–2 phút. Các lần sau mở ngay (lưu 10 phút).") + "</div></div>";
+    var d = await api("GET", "/redirects" + (refresh ? "?refresh=1" : ""));
     var items = d.items;
     body.innerHTML = (d.errors || []).map(function (x) { return '<div class="note df-bad" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + esc(x.error) + "</div></div>"; }).join("") +
       '<div class="panel"><div class="phead" style="align-items:center"><div class="df-row"><input class="inp" id="df-aq" placeholder="' + T("Lọc nguồn hoặc đích…") + '" style="width:240px">' +
         '<select class="inp" id="df-ak" style="width:auto"><option value="">' + T("Mọi kiểu") + '</option><option value="rule">Redirect Rules</option><option value="pagerule">Page Rules</option><option value="bulk">Bulk Redirects</option></select>' +
         '<select class="inp" id="df-as" style="width:auto"><option value="">' + T("Trạng thái") + '</option><option value="ok">' + T("Chạy đúng") + '</option><option value="bad">' + T("Lỗi") + '</option><option value="none">' + T("Chưa kiểm tra") + "</option></select></div>" +
-        '<div class="df-row"><span class="df-muted" id="df-acount"></span><button class="btn ghost" id="df-acsv">' + T("Xuất CSV") + '</button><button class="btn" id="df-aver">' + T("Kiểm tra mục đang lọc") + "</button>" +
+        '<div class="df-row"><span class="df-muted" id="df-acount"></span><span class="df-muted" title="' + esc(fmtTime(d.readAt)) + '">· ' + T("đọc lúc") + " " + esc(fmtTime(d.readAt)) + '</span><button class="btn ghost" id="df-areload">' + T("Tải lại") + '</button><button class="btn ghost" id="df-acsv">' + T("Xuất CSV") + '</button><button class="btn" id="df-aver">' + T("Kiểm tra mục đang lọc") + "</button>" +
         '<button class="btn df-danger" id="df-adel" disabled>' + T("Xóa mục đã chọn") + "</button></div></div>" +
       '<div id="df-avres" style="padding:0 20px"></div><div class="pbody" style="padding:0"><div class="tbl-wrap df-tbl" style="border:0;border-radius:0"><table><thead><tr><th style="width:34px"><input type="checkbox" id="df-aall"></th>' +
         "<th>" + T("Nguồn") + "</th><th>" + T("Đích") + '</th><th class="df-num">' + T("Mã") + "</th><th>" + T("Kiểu") + "</th><th>" + T("Tài khoản CF") + "</th><th>" + T("Lần kiểm tra cuối") + "</th></tr></thead>" +
@@ -554,6 +575,7 @@
     $("#df-acsv").onclick = function () {
       downloadCsv("raccoon-redirects-" + new Date().toISOString().slice(0, 10) + ".csv", [["type", "source", "target", "status_code", "connection", "domain", "check"]].concat(shown.map(function (i) { return [i.kind, i.source, i.target, i.statusCode, i.connName, i.zone || "", i.check ? (i.check.ok ? "ok" : "fail " + (i.check.status || "")) : ""]; })));
     };
+    $("#df-areload").onclick = function () { tabActive(body, true).catch(function (e) { body.innerHTML = errBox(e); }); };
     $("#df-aver").onclick = function (e) { busy(e.currentTarget, async function () { await verify(shown, $("#df-avres")); var d2 = await api("GET", "/redirects"); items = d2.items; rows(); }); };
     $("#df-adel").onclick = async function (e) {
       var sel = picked(), btn = e.currentTarget;

@@ -55,7 +55,7 @@ router.post("/redirects/apply", ah(async (req, res) => {
   res.json(await redirects.startApply(owner(req), b.text, b.options || {}));
 }));
 router.get("/jobs/:id", ah(async (req, res) => res.json(redirects.getJob(owner(req), req.params.id))));
-router.get("/redirects", ah(async (req, res) => res.json(await redirects.listAll(owner(req)))));
+router.get("/redirects", ah(async (req, res) => res.json(await redirects.listAll(owner(req), { refresh: req.query.refresh === "1" }))));
 router.post("/redirects/delete", ah(async (req, res) => res.json(await redirects.remove(owner(req), (req.body || {}).items))));
 router.post("/redirects/verify", ah(async (req, res) => res.json({ results: await redirects.verify(owner(req), (req.body || {}).pairs) })));
 

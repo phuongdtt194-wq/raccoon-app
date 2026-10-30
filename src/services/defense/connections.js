@@ -36,7 +36,7 @@ async function add(owner, { name, token, note }) {
     lastOkAt: new Date().toISOString(), lastError: null,
   };
   await store.saveCf(c);
-  clearCache("dz:" + owner);
+  clearCache("dz:" + owner); clearCache("ra:" + owner);
   await store.log(owner, "cf.add", c.name + " (" + v.accounts.map((a) => a.name).join(", ") + ")");
   return Object.assign(pub(c), { permissions: await permissions(token, v.accounts) });
 }
@@ -65,7 +65,7 @@ async function update(owner, id, { name, token, note }) {
   if (name !== undefined && String(name).trim()) c.name = String(name).trim().slice(0, 80);
   if (note !== undefined) c.note = String(note).slice(0, 200);
   await store.saveCf(c);
-  clearCache("dz:" + owner);
+  clearCache("dz:" + owner); clearCache("ra:" + owner);
   await store.log(owner, "cf.update", c.name + (token ? " (token mới)" : ""));
   return pub(c);
 }
@@ -88,14 +88,14 @@ async function test(owner, id) {
 async function remove(owner, id) {
   const c = await getOwned(owner, id);
   await store.deleteCf(owner, id);
-  clearCache("dz:" + owner);
+  clearCache("dz:" + owner); clearCache("ra:" + owner);
   await store.log(owner, "cf.remove", c.name);
   return true;
 }
 
 // Gộp zone của mọi kết nối. Trùng zone (cùng zone id) chỉ giữ 1 — kết nối thêm trước được ưu tiên.
 async function allZones(owner, { refresh = false } = {}) {
-  if (refresh) clearCache("dz:" + owner);
+  if (refresh) { clearCache("dz:" + owner); clearCache("ra:" + owner); }
   const conns = await store.listCf(owner);
   const errors = [];
   const lists = await mapLimit(conns, 3, async (c) => {
