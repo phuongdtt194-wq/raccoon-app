@@ -11,7 +11,9 @@ function getPool() {
     try { Pool = Pool || require("pg").Pool; }
     catch (e) { console.error("Thiếu thư viện 'pg' — chạy npm install:", e.message); return null; }
     pool = new Pool({
-      connectionString: config.databaseUrl,
+      // Bỏ "sslmode" trong URL (DigitalOcean thêm sslmode=require, pg sẽ hiểu là bắt kiểm tra chứng chỉ và lỗi self-signed).
+      // Vẫn dùng SSL theo tuỳ chọn ssl bên dưới.
+      connectionString: String(config.databaseUrl).replace(/([?&])sslmode=[^&]*&?/i, "$1").replace(/[?&]$/, ""),
       ssl: { rejectUnauthorized: false }, // Neon yêu cầu SSL
       max: 3,
     });
