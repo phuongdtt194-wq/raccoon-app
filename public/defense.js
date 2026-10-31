@@ -49,7 +49,7 @@
     "Bulk chưa dùng được — không bắt buộc, Redirect Rules / Page Rules vẫn 301 bình thường.": "Bulk is not available — optional; Redirect Rules / Page Rules still redirect normally.",
     "Hướng dẫn": "Guide", "Mục lục": "Contents", "Xem hướng dẫn đầy đủ": "Read the full guide", "Lần đầu dùng? Xem hướng dẫn 3 bước": "First time? Read the 3-step guide",
     "Kiểm tra được nhiều domain một lúc: dán URL hoặc tên domain, mỗi dòng một cái (tối đa 300). Dòng chỉ có đường dẫn /... sẽ kiểm tra trên": "Check many domains at once: paste URLs or domain names, one per line (up to 300). Lines with only a /path are checked on", "Mỗi dòng 1 URL, domain hoặc đường dẫn": "One URL, domain or path per line", "Lấy danh sách từ ô URL cũ": "Copy list from the Old URL box", "Ô URL cũ đang trống": "The Old URL box is empty", "dòng": "lines", "có vấn đề": "with issues",
-    "đang chuyển hướng": "redirecting", "Bỏ tất cả quy tắc": "Remove all rules", "Bỏ tất cả": "Remove all", "quy tắc canonical của": "canonical rules of", "Trang sẽ quay về thẻ canonical gốc của web.": "Pages go back to the site's own canonical tag.",
+    "đang chuyển hướng": "redirecting", "Không cần canonical": "No canonical needed", "Domain đang chuyển hướng (301/302): Google đi theo chuyển hướng tới đích, nên không cần — và không áp dụng được — canonical cho các URL này.": "Redirecting domains (301/302): Google follows the redirect to the target, so a canonical is neither needed nor applied for these URLs.", "Bỏ tất cả quy tắc": "Remove all rules", "Bỏ tất cả": "Remove all", "quy tắc canonical của": "canonical rules of", "Trang sẽ quay về thẻ canonical gốc của web.": "Pages go back to the site's own canonical tag.",
     "Có URL của": "Contains URLs of", "domain khác": "other domains", "mỗi domain sẽ được đặt canonical trên chính domain đó": "each domain gets its canonical set on that domain", "Đã đặt canonical cho": "Canonical set for",
     "Đổi token": "Replace token", "Gỡ": "Remove", "Thiếu quyền 301": "Missing 301 permission", "Đủ quyền": "OK",
     "Token được mã hóa trên máy chủ và chỉ tài khoản của bạn dùng được. Raccoon chỉ dùng token để đọc danh sách domain, tạo chuyển hướng và bản ghi DNS cho chuyển hướng.": "Tokens are encrypted on the server and usable only by your account. Raccoon uses them only to list domains, create redirects and DNS records for redirects.",
@@ -748,20 +748,24 @@
           var nRed = res.filter(function (x) { return x.kind === "redirect" && !x.issues.length; }).length;
           var nOk = res.filter(function (x) { return x.kind && x.kind !== "redirect" && !x.issues.length; }).length, nBad = res.length - nOk - nRed;
           var doms = {}; res.forEach(function (x) { if (x.domain) doms[x.domain] = 1; });
+          var isEd = function (x) { return x.kind && x.kind !== "redirect" && x.kind !== "error"; };
+          var anyEd = res.some(isEd); // chỉ hiện cột sửa + nút lưu khi có dòng sửa được
           var KIND = { self: ["Tự trỏ", "b-ok"], other: ["Trỏ URL khác", "b-info"], missing: ["Thiếu", "b-crit"], redirect: ["Chuyển hướng", "b-warn"], error: ["Lỗi", "b-crit"] };
           $("#cn-audit").innerHTML = '<div class="df-row" style="margin-top:12px"><span class="badge b-info">' + res.length + " URL · " + Object.keys(doms).length + " domain</span>" +
               '<span class="badge b-ok">' + nOk + " OK</span>" + (nRed ? '<span class="badge b-warn">' + nRed + " " + T("đang chuyển hướng") + "</span>" : "") + (nBad ? '<span class="badge b-crit">' + nBad + " " + T("có vấn đề") + "</span>" : "") + "</div>" +
-            '<div class="tbl-wrap df-tbl" style="margin-top:8px"><table><thead><tr><th style="width:34px"></th><th>URL</th><th>' + T("Loại") + "</th><th>" + T("Canonical hiện tại") + "</th><th>" + T("Vấn đề") + '</th><th style="min-width:240px">' + T("Canonical mới (để trống = tự trỏ)") + "</th></tr></thead><tbody>" +
+            (nRed ? '<div class="df-muted" style="margin-top:8px">ℹ ' + T("Domain đang chuyển hướng (301/302): Google đi theo chuyển hướng tới đích, nên không cần — và không áp dụng được — canonical cho các URL này.") + "</div>" : "") +
+            '<div class="tbl-wrap df-tbl" style="margin-top:8px"><table><thead><tr>' + (anyEd ? '<th style="width:34px"></th>' : "") + "<th>URL</th><th>" + T("Loại") + "</th><th>" + T("Canonical hiện tại") + "</th><th>" + T("Vấn đề") + "</th>" + (anyEd ? '<th style="min-width:240px">' + T("Canonical mới (để trống = tự trỏ)") + "</th>" : "") + "</tr></thead><tbody>" +
             res.map(function (x, i) {
-              var editable = x.kind && x.kind !== "redirect" && x.kind !== "error";
+              var editable = isEd(x);
               var k = KIND[x.kind];
-              return "<tr><td>" + (editable ? '<input type="checkbox" data-ci="' + i + '">' : "") + '</td><td class="df-mono">' + esc(x.url) + "</td>" +
+              return "<tr>" + (anyEd ? "<td>" + (editable ? '<input type="checkbox" data-ci="' + i + '">' : "") + "</td>" : "") + '<td class="df-mono">' + esc(x.url) + "</td>" +
                 "<td>" + (k ? '<span class="badge ' + k[1] + '">' + T(k[0]) + "</span>" : "") + (x.viaWorker ? ' <span class="badge b-info">' + T("Đang qua Worker") + "</span>" : "") + "</td>" +
                 '<td class="df-mono">' + (x.kind === "self" ? '<span class="df-muted">(' + T("chính nó") + ")</span>" : x.kind === "redirect" ? '<span class="df-muted">↪ ' + (x.status || "") + (x.location ? " → </span>" + esc(x.location) : "</span>") : esc(x.canonical || "—")) + "</td>" +
-                '<td class="df-iss">' + (x.issues.length ? x.issues.map(function (m) { return '<div class="x">✕ ' + esc(M(m)) + "</div>"; }).join("") : x.notes && x.notes.length ? x.notes.map(function (m) { return '<div class="df-muted">ℹ ' + esc(M(m)) + "</div>"; }).join("") : '<span class="badge b-ok">OK</span>') + "</td>" +
-                "<td>" + (editable ? '<input class="inp mono" style="padding:6px 9px;font-size:.74rem" data-cv="' + i + '" value="' + esc(x.rule || (x.kind === "other" ? x.canonical : "")) + '" placeholder="(' + T("chính nó") + ')">' : "") + "</td></tr>";
+                '<td class="df-iss">' + (x.issues.length ? x.issues.map(function (m) { return '<div class="x">✕ ' + esc(M(m)) + "</div>"; }).join("") : x.kind === "redirect" ? '<span class="df-muted">' + T("Không cần canonical") + "</span>" : '<span class="badge b-ok">OK</span>') + "</td>" +
+                (anyEd ? "<td>" + (editable ? '<input class="inp mono" style="padding:6px 9px;font-size:.74rem" data-cv="' + i + '" value="' + esc(x.rule || (x.kind === "other" ? x.canonical : "")) + '" placeholder="(' + T("chính nó") + ')">' : "") + "</td>" : "") + "</tr>";
             }).join("") + "</tbody></table></div>" +
-            '<div class="df-row" style="margin-top:10px"><button class="btn primary" id="cn-save" disabled>' + T("Lưu canonical đã chọn") + "</button></div>";
+            (anyEd ? '<div class="df-row" style="margin-top:10px"><button class="btn primary" id="cn-save" disabled>' + T("Lưu canonical đã chọn") + "</button></div>" : "");
+          if (!anyEd) return;
           var upd = function () { $("#cn-save").disabled = !$$("[data-ci]:checked").length; };
           $$("[data-ci]").forEach(function (c) { c.onchange = upd; });
           $$("[data-cv]").forEach(function (inp) { inp.oninput = function () { var c = $('[data-ci="' + inp.getAttribute("data-cv") + '"]'); if (c) c.checked = true; upd(); }; });
