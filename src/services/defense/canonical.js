@@ -278,7 +278,14 @@ async function audit(owner, domain, list) {
       const p = await fetchPage(url);
       r.status = p.status;
       r.viaWorker = p.viaWorker;
-      if (p.status >= 300 && p.status < 400) { r.kind = "redirect"; return r; }
+      if (p.status >= 300 && p.status < 400) {
+        // Domain đang chuyển hướng: trình duyệt và Google đi thẳng tới đích, trang gốc không hiện nên thẻ canonical không có tác dụng
+        r.kind = "redirect";
+        try { r.location = p.location ? new URL(p.location, url).toString() : null; } catch { r.location = p.location; }
+        r.notes = [msg(`Đang chuyển hướng ${p.status}${r.location ? " → " + r.location : ""}. Google theo chuyển hướng nên không cần (và không áp dụng được) canonical cho URL này.`,
+          `Redirecting ${p.status}${r.location ? " → " + r.location : ""}. Google follows the redirect, so a canonical is neither needed nor applied for this URL.`)];
+        return r;
+      }
       if (p.status !== 200) { r.kind = "error"; r.issues.push(msg(`Trang trả về HTTP ${p.status}`, `Page returned HTTP ${p.status}`)); return r; }
       if (!p.canonicals.length) {
         r.kind = "missing"; r.issues.push(msg("Không có thẻ canonical", "No canonical tag"));
