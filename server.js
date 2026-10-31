@@ -17,7 +17,8 @@ app.set("trust proxy", 1); // chạy sau proxy của DigitalOcean -> cookie secu
 // Riêng tải ảnh bằng chứng cho phép body lớn (ảnh base64); còn lại giữ 256kb.
 const jsonSmall = express.json({ limit: "256kb" });
 const jsonBig = express.json({ limit: "9mb" });
-app.use((req, res, next) => (req.path === "/api/evidence/upload" ? jsonBig : jsonSmall)(req, res, next));
+const jsonHuge = express.json({ limit: "60mb" }); // nhập file chuyển dữ liệu (có thể kèm ảnh bằng chứng)
+app.use((req, res, next) => (req.path === "/api/migrate/import" ? jsonHuge : req.path === "/api/evidence/upload" ? jsonBig : jsonSmall)(req, res, next));
 
 // CORS: giới hạn theo CORS_ORIGINS nếu có, không thì cho tất cả (tiện khi dev).
 app.use(cors(config.corsOrigins.length
@@ -41,6 +42,8 @@ try {
   app.use("/api/billing-hook", billingRoutes.hooks);
   app.use("/api/billing", require("./src/services/auth").middleware, billingRoutes);
 } catch (e) { console.error("  Module thanh toán lỗi, tạm tắt:", e.message); }
+// Chuyển dữ liệu tài khoản sang máy chủ khác — chỉ admin (route tự kiểm tra quyền).
+try { app.use("/api/migrate", require("./src/routes/migrate")); } catch (e) { console.error("  Module chuyển dữ liệu lỗi, tạm tắt:", e.message); }
 app.use("/api", api);
 
 // Ảnh bằng chứng công khai (link gắn vào đơn để bên nhận báo cáo mở xem, không cần đăng nhập).
