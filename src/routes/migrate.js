@@ -50,7 +50,7 @@ router.post("/import", async (req, res, next) => {
   try {
     const b = req.body || {};
     await migrate.prepareTables();
-    const r = await migrate.importFile(db.getPool(), b.file, b.passphrase, { encrypt, makeAdmin: req.setupMode || !b.keepRole, overwrite: !!b.overwrite });
+    const r = await migrate.importFile(db.getPool(), b.file, b.passphrase, { encrypt, makeAdmin: !!req.setupMode, overwrite: !!b.overwrite });
     await migrate.reloadAfterImport();
     console.log(`migrate: đã nhập tài khoản ${r.owner}` + (req.setupMode ? " (cài đặt lần đầu)" : ` bởi ${req.user && req.user.username}`), JSON.stringify(r.summary));
     res.json(r);
