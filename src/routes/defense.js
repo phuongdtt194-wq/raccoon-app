@@ -68,6 +68,8 @@ router.post("/canonical-multi", ah(async (req, res) => res.json(await canonical.
 router.post("/canonical/:domain/clear", ah(async (req, res) => res.json(await canonical.clearRules(owner(req), req.params.domain))));
 router.post("/canonical/:domain/mode", ah(async (req, res) => res.json(await canonical.setMode(owner(req), req.params.domain, String((req.body || {}).mode || ""), !!(req.body || {}).keepQuery))));
 router.post("/canonical/:domain/deploy", ah(async (req, res) => res.json(await canonical.redeploy(owner(req), req.params.domain))));
+router.post("/canonical-audit", ah(async (req, res) => res.json({ results: await canonical.audit(owner(req), null, (req.body || {}).list) })));
+router.get("/canonical-history", ah(async (req, res) => res.json({ log: (await store.getLog(owner(req), 1000)).filter((l) => String(l.action).startsWith("canonical.")).slice(0, 300) })));
 router.post("/canonical/:domain/audit", ah(async (req, res) => res.json({ results: await canonical.audit(owner(req), req.params.domain, (req.body || {}).list) })));
 
 // ---- Nhật ký ----

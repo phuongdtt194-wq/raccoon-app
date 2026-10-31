@@ -147,10 +147,12 @@ async function deploy(owner, zone) {
 async function overview(owner) {
   const { zones } = await conns.allZones(owner);
   const cfgs = await store.allCanonCfg(owner);
-  const counts = await store.countCanon(owner);
+  const stats = await store.canonStats(owner);
   return zones
-    .map((z) => ({ zoneId: z.id, domain: z.name, connName: z.connName, mode: (cfgs[z.id] || {}).mode || "off", rules: counts[z.id] || 0 }))
-    .filter((x) => x.mode !== "off" || x.rules);
+    .map((z) => ({ zoneId: z.id, domain: z.name, connName: z.connName, mode: (cfgs[z.id] || {}).mode || "off", keepQuery: !!(cfgs[z.id] || {}).keepQuery,
+      rules: (stats[z.id] || {}).n || 0, last: (stats[z.id] || {}).last || null }))
+    .filter((x) => x.mode !== "off" || x.rules)
+    .sort((a, b) => String(b.last || "").localeCompare(String(a.last || "")) || a.domain.localeCompare(b.domain));
 }
 
 async function status(owner, domain) {
@@ -171,7 +173,7 @@ async function setRules(owner, domain, items) {
   const cfg = await store.getCanonCfg(owner, zone.id);
   if (cfg.mode === "off" && parsed.some((p) => p.canonical)) await store.setCanonCfg(owner, zone.id, { mode: "mapped", keepQuery: cfg.keepQuery });
   const dep = await deploy(owner, zone);
-  await store.log(owner, "canonical.set", zone.name + ": " + parsed.slice(0, 20).map((p) => p.path + " → " + (p.canonical || "(bỏ)")).join("; "));
+  await store.log(owner, "canonical.set", zone.name + ": " + parsed.slice(0, 50).map((p) => p.path + " → " + (p.canonical || "(bỏ)")).join("; ") + (parsed.length > 50 ? " … +" + (parsed.length - 50) : ""));
   return { saved: parsed.length, deploy: dep };
 }
 
@@ -209,7 +211,12 @@ async function setRulesMulti(owner, items, fallbackDomain) {
     results.push(r);
   });
   results.sort((a, b) => a.domain.localeCompare(b.domain));
-  await store.log(owner, "canonical.set", results.length + " domain: " + results.slice(0, 20).map((r) => r.domain + " (" + r.saved + ")").join("; "));
+  // Nhật ký theo từng domain (giống đặt 1 domain) để khách xem lại được đúng lệnh đã chạy
+  for (const g of groups.values()) {
+    const r = results.find((x) => x.domain === g.zone.name);
+    if (r && r.error) continue;
+    await store.log(owner, "canonical.set", g.zone.name + ": " + g.rows.slice(0, 50).map((p) => p.path + " → " + (p.canonical || "(bỏ)")).join("; ") + (g.rows.length > 50 ? " … +" + (g.rows.length - 50) : ""));
+  }
   return { domains: results.length, results };
 }
 
@@ -228,7 +235,7 @@ async function setMode(owner, domain, mode, keepQuery) {
   const zone = await zoneOf(owner, domain);
   await store.setCanonCfg(owner, zone.id, { mode, keepQuery: !!keepQuery });
   const dep = await deploy(owner, zone);
-  await store.log(owner, "canonical.mode", zone.name + ": " + mode);
+  await store.log(owner, "canonical.mode", zone.name + ": " + mode + (keepQuery ? " (giữ query)" : ""));
   return { mode, deploy: dep };
 }
 

@@ -229,6 +229,23 @@ async function countCanon(owner) {
   }
   return Object.fromEntries(rows.map((r) => [r.zone_id, Number(r.n)]));
 }
+// Số quy tắc + lần cập nhật gần nhất của từng domain (zone)
+async function canonStats(owner) {
+  const p = pool();
+  let rows;
+  if (p) {
+    await init();
+    rows = (await p.query("SELECT zone_id, COUNT(*) AS n, MAX(updated_at) AS last FROM defense_canonical WHERE owner = $1 GROUP BY zone_id", [owner])).rows;
+  } else {
+    const m = {};
+    fileState().canon.filter((x) => x.owner === owner).forEach((x) => {
+      const o = m[x.zone_id] || (m[x.zone_id] = { zone_id: x.zone_id, n: 0, last: null });
+      o.n++; if (!o.last || String(x.updated_at) > String(o.last)) o.last = x.updated_at;
+    });
+    rows = Object.values(m);
+  }
+  return Object.fromEntries(rows.map((r) => [r.zone_id, { n: Number(r.n), last: r.last || null }]));
+}
 // items: [{ path, canonical }] — canonical rỗng = xóa quy tắc
 async function saveCanon(owner, zoneId, items) {
   const p = pool();
@@ -283,4 +300,4 @@ async function setCanonCfg(owner, zoneId, { mode, keepQuery }) {
   fileSave();
 }
 
-module.exports = { listCanon, countCanon, saveCanon, getCanonCfg, allCanonCfg, setCanonCfg, init, listCf, getCf, saveCf, deleteCf, owners, saveChecks, getChecks, deleteChecks, log, getLog, _reset: () => { mem = null; ready = null; } };
+module.exports = { listCanon, countCanon, canonStats, saveCanon, getCanonCfg, allCanonCfg, setCanonCfg, init, listCf, getCf, saveCf, deleteCf, owners, saveChecks, getChecks, deleteChecks, log, getLog, _reset: () => { mem = null; ready = null; } };
