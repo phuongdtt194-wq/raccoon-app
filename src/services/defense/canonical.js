@@ -24,7 +24,8 @@ async function zoneOf(owner, domain) {
 function toPath(zone, input) {
   let s = String(input || "").trim();
   if (!s) return null;
-  if (/^https?:\/\//i.test(s) || /^[a-z0-9.-]+\.[a-z]{2,}\//i.test(s)) {
+  // "https://x.com/...", "x.com/..." hoặc chỉ "x.com" (không có đường dẫn) đều là URL, không phải path
+  if (/^https?:\/\//i.test(s) || /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(s)) {
     const u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
     const h = u.hostname.toLowerCase();
     if (h !== zone.name && !h.endsWith("." + zone.name)) throw new DErr(400, `URL ${s} không thuộc ${zone.name}`, `URL ${s} does not belong to ${zone.name}`);
@@ -174,6 +175,54 @@ async function setRules(owner, domain, items) {
   return { saved: parsed.length, deploy: dep };
 }
 
+// Nhiều domain cùng lúc: mỗi dòng tự về đúng domain (zone) của nó; dòng chỉ có đường dẫn "/..." dùng domain đang chọn.
+const hostOf = (u) => {
+  const s = String(u || "").trim();
+  if (/^https?:\/\//i.test(s)) { try { return new URL(s).hostname.toLowerCase(); } catch { return null; } }
+  const m = s.match(/^([a-z0-9.-]+\.[a-z]{2,})(\/|$)/i);
+  return m ? m[1].toLowerCase() : null;
+};
+async function setRulesMulti(owner, items, fallbackDomain) {
+  const list = (items || []).slice(0, 2000);
+  if (!list.length) throw new DErr(400, "Chưa nhập dòng nào", "No lines entered");
+  const { zones } = await conns.allZones(owner);
+  const fb = fallbackDomain ? await zoneOf(owner, fallbackDomain) : null;
+  const groups = new Map(), missing = [];
+  for (const it of list) {
+    const h = hostOf(it.url || it.path);
+    const z = h ? conns.zoneForHost(zones, h.replace(/^www\./, "")) : fb;
+    if (!z) { missing.push(it.url || it.path); continue; }
+    if (!groups.has(z.id)) groups.set(z.id, { zone: z, rows: [] });
+    groups.get(z.id).rows.push({ path: toPath(z, it.url || it.path), canonical: cleanCanonical(it.canonical) });
+  }
+  if (missing.length) throw new DErr(400, `${missing.length} URL không thuộc domain nào trong Cloudflare đã kết nối: ${missing.slice(0, 5).join(", ")}`,
+    `${missing.length} URLs are not in any connected Cloudflare domain: ${missing.slice(0, 5).join(", ")}`);
+  const results = [];
+  await mapLimit([...groups.values()], 3, async (g) => {
+    const r = { domain: g.zone.name, saved: g.rows.length };
+    try {
+      await store.saveCanon(owner, g.zone.id, g.rows);
+      const cfg = await store.getCanonCfg(owner, g.zone.id);
+      if (cfg.mode === "off" && g.rows.some((x) => x.canonical)) await store.setCanonCfg(owner, g.zone.id, { mode: "mapped", keepQuery: cfg.keepQuery });
+      r.deploy = await deploy(owner, g.zone);
+    } catch (e) { r.error = { vi: e.vi || e.message, en: e.en || e.message }; }
+    results.push(r);
+  });
+  results.sort((a, b) => a.domain.localeCompare(b.domain));
+  await store.log(owner, "canonical.set", results.length + " domain: " + results.slice(0, 20).map((r) => r.domain + " (" + r.saved + ")").join("; "));
+  return { domains: results.length, results };
+}
+
+// Bỏ toàn bộ quy tắc canonical của 1 domain (gỡ worker nếu không còn gì)
+async function clearRules(owner, domain) {
+  const zone = await zoneOf(owner, domain);
+  const rows = await store.listCanon(owner, zone.id);
+  await store.saveCanon(owner, zone.id, rows.map((r) => ({ path: r.path, canonical: "" })));
+  const dep = await deploy(owner, zone);
+  await store.log(owner, "canonical.clear", zone.name + ": " + rows.length);
+  return { removed: rows.length, deploy: dep };
+}
+
 async function setMode(owner, domain, mode, keepQuery) {
   if (!MODES.includes(mode)) throw new DErr(400, "Chế độ không hợp lệ", "Invalid mode");
   const zone = await zoneOf(owner, domain);
@@ -235,4 +284,4 @@ async function audit(owner, domain, list) {
   });
 }
 
-module.exports = { overview, status, setRules, setMode, redeploy, audit, buildScript, scriptName };
+module.exports = { overview, status, setRules, setRulesMulti, clearRules, setMode, redeploy, audit, buildScript, scriptName };

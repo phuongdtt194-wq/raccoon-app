@@ -48,6 +48,8 @@
     "Các domain ở những tài khoản này vẫn 301 được bằng Redirect Rules hoặc Page Rules.": "Domains in these accounts can still be redirected with Redirect Rules or Page Rules.",
     "Bulk chưa dùng được — không bắt buộc, Redirect Rules / Page Rules vẫn 301 bình thường.": "Bulk is not available — optional; Redirect Rules / Page Rules still redirect normally.",
     "Hướng dẫn": "Guide", "Mục lục": "Contents", "Xem hướng dẫn đầy đủ": "Read the full guide", "Lần đầu dùng? Xem hướng dẫn 3 bước": "First time? Read the 3-step guide",
+    "Bỏ tất cả quy tắc": "Remove all rules", "Bỏ tất cả": "Remove all", "quy tắc canonical của": "canonical rules of", "Trang sẽ quay về thẻ canonical gốc của web.": "Pages go back to the site's own canonical tag.",
+    "Có URL của": "Contains URLs of", "domain khác": "other domains", "mỗi domain sẽ được đặt canonical trên chính domain đó": "each domain gets its canonical set on that domain", "Đã đặt canonical cho": "Canonical set for",
     "Đổi token": "Replace token", "Gỡ": "Remove", "Thiếu quyền 301": "Missing 301 permission", "Đủ quyền": "OK",
     "Token được mã hóa trên máy chủ và chỉ tài khoản của bạn dùng được. Raccoon chỉ dùng token để đọc danh sách domain, tạo chuyển hướng và bản ghi DNS cho chuyển hướng.": "Tokens are encrypted on the server and usable only by your account. Raccoon uses them only to list domains, create redirects and DNS records for redirects.",
     "Mẹo: nếu một email được mời làm thành viên ở nhiều tài khoản Cloudflare, tạo token bằng email đó và chọn “All accounts” — một token bao luôn mọi tài khoản.": "Tip: if one email is a member of several Cloudflare accounts, create the token from that email and pick “All accounts” — one token covers them all.",
@@ -627,7 +629,8 @@
           '<button class="btn primary" id="cn-mode-save">' + T("Lưu chế độ") + "</button></div></div>" +
         '<div class="pbody">' + (st.error ? errBox(new Error(M(st.error))) : "") +
           (st.mode === "all" ? '<div class="note df-warn" style="margin-bottom:12px">' + ICON_INFO + "<div>" + T("Chế độ “Mọi trang” cho Worker chạy trên mọi request của domain (kể cả ảnh, CSS). Gói Workers Free giới hạn 100.000 request/ngày cho cả tài khoản Cloudflare — site nhiều traffic nên dùng “Chỉ các URL có quy tắc”, hoặc đặt Request limit failure mode = Fail open ở Workers Routes để web vẫn chạy khi hết lượt.") + "</div></div>" : "") +
-          '<div class="df-sub" style="margin-top:0">' + T("Quy tắc") + " (" + st.rules.length + ")</div>" +
+          '<div class="df-row" style="justify-content:space-between"><div class="df-sub" style="margin:0">' + T("Quy tắc") + " (" + st.rules.length + ")</div>" +
+            (st.rules.length ? '<button class="btn ghost df-danger" id="cn-clearall" style="padding:4px 10px;font-size:.74rem">' + T("Bỏ tất cả quy tắc") + "</button>" : "") + "</div>" +
           '<div class="tbl-wrap df-tbl" style="max-height:320px"><table><thead><tr><th>' + T("Đường dẫn") + "</th><th>Canonical</th><th>" + T("Cập nhật") + '</th><th></th></tr></thead><tbody>' +
             (st.rules.length ? st.rules.map(function (x) { return '<tr><td class="df-mono">' + esc(x.path) + '</td><td class="df-mono">' + esc(x.canonical) + '</td><td class="df-muted">' + fmtTime(x.updated_at) + '</td><td style="text-align:right"><button class="lnk df-danger" data-cdel="' + esc(x.path) + '">' + T("Bỏ") + "</button></td></tr>"; }).join("")
               : '<tr><td colspan="4" class="df-muted" style="text-align:center;padding:18px">' + T("Chưa có quy tắc nào.") + "</td></tr>") + "</tbody></table></div>" +
@@ -660,16 +663,22 @@
         while (L.length && !L[L.length - 1].trim()) L.pop();
         while (R.length && !R[R.length - 1].trim()) R.pop();
         var one = R.filter(function (x) { return x.trim(); }).length === 1 && R.length === 1 && L.length > 1;
-        var out = [], errs = [];
+        var out = [], errs = [], others = {};
         L.forEach(function (u, i) {
           u = u.trim(); if (!u) return;
+          // "https://x.com/...", "x.com/..." hoặc chỉ "x.com" = URL đầy đủ; còn lại là đường dẫn trên domain đang chọn
+          var h = null, m;
+          if (/^https?:\/\//i.test(u)) { try { h = new URL(u).hostname.toLowerCase(); } catch (e) { errs.push(T("Lỗi ở dòng") + " " + (i + 1) + ": " + u); return; } }
+          else if ((m = u.match(/^([a-z0-9.-]+\.[a-z]{2,})(\/|$)/i))) { h = m[1].toLowerCase(); u = "https://" + u; }
+          var bare = h ? h.replace(/^www\./, "") : dom;
+          if (bare !== dom && bare.slice(-(dom.length + 1)) !== "." + dom) others[bare] = 1;
           var c = (one ? R[0] : R[i] || "").trim();
           var self = !c;
-          if (self) c = (/^https?:\/\//i.test(u) ? u : "https://" + dom + (u[0] === "/" ? "" : "/") + u).split("#")[0].split("?")[0];
+          if (self) c = (h ? u : "https://" + dom + (u[0] === "/" ? "" : "/") + u).split("#")[0].split("?")[0];
           if (!/^https?:\/\/[^\s]+\.[^\s]+/i.test(c)) errs.push(T("Lỗi ở dòng") + " " + (i + 1) + ": " + c + " " + T("không phải URL đầy đủ (https://…)"));
           out.push({ line: i + 1, url: u, canonical: c, self: self });
         });
-        return { items: out, errs: errs, one: one, nL: L.filter(function (x) { return x.trim(); }).length, nR: R.filter(function (x) { return x.trim(); }).length, rawL: L.length, rawR: R.length };
+        return { items: out, errs: errs, others: Object.keys(others), one: one, nL: L.filter(function (x) { return x.trim(); }).length, nR: R.filter(function (x) { return x.trim(); }).length, rawL: L.length, rawR: R.length };
       }
       function nums(box, el) { var n = Math.max(lines(box).length, 8); var h = ""; for (var i = 1; i <= n; i++) h += i + "\n"; el.textContent = h; el.scrollTop = box.scrollTop; }
       function refresh() {
@@ -680,6 +689,7 @@
         if (p.one) msgs.push('<span style="color:var(--accent)">' + T("Ô phải chỉ có 1 dòng → áp dụng cho tất cả URL cũ") + "</span>");
         else if (p.rawR > p.rawL && p.nR) msgs.push('<span style="color:var(--warn)">' + T("Số dòng 2 bên chưa khớp") + " (" + p.rawL + " / " + p.rawR + ")</span>");
         if (p.items.some(function (x) { return x.self; }) && !p.one) msgs.push(T("Dòng trống bên phải = tự trỏ về chính nó"));
+        if (p.others.length) msgs.push('<span style="color:var(--accent)">' + T("Có URL của") + " " + p.others.length + " " + T("domain khác") + " (" + esc(p.others.slice(0, 3).join(", ")) + (p.others.length > 3 ? "…" : "") + ") → " + T("mỗi domain sẽ được đặt canonical trên chính domain đó") + "</span>");
         p.errs.slice(0, 3).forEach(function (m) { msgs.push('<span style="color:var(--crit)">' + esc(m) + "</span>"); });
         $("#cn-check").innerHTML = msgs.join(" · ");
         $("#cn-add-save").disabled = !p.items.length || p.errs.length > 0;
@@ -702,9 +712,25 @@
           var p = pairs();
           if (!p.items.length) throw new Error(T("Chưa nhập dòng nào"));
           if (p.errs.length) throw new Error(p.errs[0]);
-          var d = await api("POST", "/canonical/" + enc + "/rules", { items: p.items.map(function (x) { return { url: x.url, canonical: x.canonical }; }) });
-          await loadDomain(); $("#cn-dep").innerHTML = depHtml(d.deploy);
+          var items = p.items.map(function (x) { return { url: x.url, canonical: x.canonical }; });
+          if (!p.others.length) {
+            var d = await api("POST", "/canonical/" + enc + "/rules", { items: items });
+            await loadDomain(); $("#cn-dep").innerHTML = depHtml(d.deploy);
+            return;
+          }
+          // nhiều domain: máy chủ tự chia từng dòng về đúng domain trong Cloudflare của bạn
+          var r = await api("POST", "/canonical-multi", { items: items, domain: dom });
+          await loadDomain();
+          var ok = r.results.filter(function (x) { return !x.error; }), bad = r.results.filter(function (x) { return x.error; });
+          $("#cn-dep").innerHTML = '<div class="note ' + (bad.length ? "df-warn" : "df-good") + '" style="margin-top:12px">' + ICON_INFO + "<div><b>" + T("Đã đặt canonical cho") + " " + ok.length + "/" + r.results.length + " domain.</b><br>" +
+            r.results.map(function (x) { return (x.error ? "✕ " : "✓ ") + '<span class="df-mono">' + esc(x.domain) + "</span> · " + x.saved + " URL" + (x.error ? " — " + esc(M(x.error)) : x.deploy && x.deploy.conflicts && x.deploy.conflicts.length ? " — " + T("Không gắn được:") + " " + esc(x.deploy.conflicts.join("; ")) : ""); }).join("<br>") +
+            "<br>" + T("Đợi ~30 giây rồi kiểm tra lại để xác nhận thẻ canonical mới.") + "</div></div>";
         });
+      };
+      if ($("#cn-clearall")) $("#cn-clearall").onclick = async function (e) {
+        var b = e.currentTarget;
+        if (!(await confirmBox("<p style=\"margin:0\">" + T("Bỏ tất cả") + " " + st.rules.length + " " + T("quy tắc canonical của") + ' <b class="df-mono">' + esc(dom) + "</b>? " + T("Trang sẽ quay về thẻ canonical gốc của web.") + "</p>", T("Bỏ tất cả"), true))) return;
+        busy(b, async function () { var d = await api("POST", "/canonical/" + enc + "/clear"); await loadDomain(); $("#cn-dep").innerHTML = depHtml(d.deploy); });
       };
       $$("[data-cdel]", main).forEach(function (b) {
         b.onclick = async function () {
