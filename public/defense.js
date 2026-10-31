@@ -48,6 +48,7 @@
     "Các domain ở những tài khoản này vẫn 301 được bằng Redirect Rules hoặc Page Rules.": "Domains in these accounts can still be redirected with Redirect Rules or Page Rules.",
     "Bulk chưa dùng được — không bắt buộc, Redirect Rules / Page Rules vẫn 301 bình thường.": "Bulk is not available — optional; Redirect Rules / Page Rules still redirect normally.",
     "Hướng dẫn": "Guide", "Mục lục": "Contents", "Xem hướng dẫn đầy đủ": "Read the full guide", "Lần đầu dùng? Xem hướng dẫn 3 bước": "First time? Read the 3-step guide",
+    "Kiểm tra được nhiều domain một lúc: dán URL hoặc tên domain, mỗi dòng một cái (tối đa 300). Dòng chỉ có đường dẫn /... sẽ kiểm tra trên": "Check many domains at once: paste URLs or domain names, one per line (up to 300). Lines with only a /path are checked on", "Mỗi dòng 1 URL, domain hoặc đường dẫn": "One URL, domain or path per line", "Lấy danh sách từ ô URL cũ": "Copy list from the Old URL box", "Ô URL cũ đang trống": "The Old URL box is empty", "dòng": "lines", "có vấn đề": "with issues",
     "Bỏ tất cả quy tắc": "Remove all rules", "Bỏ tất cả": "Remove all", "quy tắc canonical của": "canonical rules of", "Trang sẽ quay về thẻ canonical gốc của web.": "Pages go back to the site's own canonical tag.",
     "Có URL của": "Contains URLs of", "domain khác": "other domains", "mỗi domain sẽ được đặt canonical trên chính domain đó": "each domain gets its canonical set on that domain", "Đã đặt canonical cho": "Canonical set for",
     "Đổi token": "Replace token", "Gỡ": "Remove", "Thiếu quyền 301": "Missing 301 permission", "Đủ quyền": "OK",
@@ -643,9 +644,9 @@
           '<div id="cn-check" class="df-muted" style="margin-top:8px;min-height:18px"></div>' +
           '<div class="df-row" style="margin-top:10px"><button class="btn primary" id="cn-add-save" disabled>' + T("Thêm quy tắc & áp dụng") + '</button><button class="btn ghost" id="cn-clear">' + T("Xóa 2 ô") + '</button><span class="df-sp"></span><button class="btn ghost" id="cn-redeploy">' + T("Đẩy lại lên Cloudflare") + "</button></div>" +
           '<div id="cn-dep"></div></div></div>' +
-        '<div class="panel" style="margin-top:16px"><div class="phead"><h2 style="font-size:1rem">' + T("Kiểm tra canonical") + '</h2></div><div class="pbody">' +
-          '<textarea class="inp mono" id="cn-list" rows="4" placeholder="' + esc(T("Mỗi dòng 1 URL hoặc đường dẫn (tối đa 200)")) + '"></textarea>' +
-          '<div class="df-row" style="margin-top:10px"><button class="btn" id="cn-run">' + T("Kiểm tra") + '</button></div><div id="cn-audit"></div></div></div>';
+        '<div class="panel" style="margin-top:16px"><div class="phead"><div><h2 style="font-size:1rem">' + T("Kiểm tra canonical") + '</h2><p class="df-muted" style="margin:4px 0 0">' + T("Kiểm tra được nhiều domain một lúc: dán URL hoặc tên domain, mỗi dòng một cái (tối đa 300). Dòng chỉ có đường dẫn /... sẽ kiểm tra trên") + ' <b class="df-mono">' + esc(dom) + "</b>.</p></div></div>" + '<div class="pbody">' +
+          '<textarea class="inp mono" id="cn-list" rows="5" placeholder="' + esc(T("Mỗi dòng 1 URL, domain hoặc đường dẫn")) + "\nhttps://" + esc(dom) + "/\nmcw-casino.cx\nhttps://domain-khac.com/trang/" + '"></textarea>' +
+          '<div class="df-row" style="margin-top:10px"><button class="btn" id="cn-run">' + T("Kiểm tra") + '</button><button class="btn ghost" id="cn-fromold">' + T("Lấy danh sách từ ô URL cũ") + '</button><span class="df-muted" id="cn-lcount"></span></div><div id="cn-audit"></div></div></div>';
 
       $("#cn-mode-save").onclick = function (e) {
         var btn = e.currentTarget, mode = $("#cn-mode").value;
@@ -738,11 +739,18 @@
           busy(b, async function () { var d = await api("POST", "/canonical/" + enc + "/rules", { items: [{ path: b.getAttribute("data-cdel"), canonical: "" }] }); await loadDomain(); $("#cn-dep").innerHTML = depHtml(d.deploy); });
         };
       });
+      var lcount = function () { var n = ($("#cn-list").value.match(/\S+/g) || []).length; $("#cn-lcount").textContent = n ? n + " " + T("dòng") : ""; };
+      $("#cn-list").addEventListener("input", lcount);
+      $("#cn-fromold").onclick = function () { var v = ($("#cn-old").value || "").trim(); if (!v) return toast(T("Ô URL cũ đang trống")); $("#cn-list").value = v; lcount(); };
       $("#cn-run").onclick = function (e) {
         busy(e.currentTarget, async function () {
           var res = (await api("POST", "/canonical/" + enc + "/audit", { list: $("#cn-list").value })).results;
+          var nOk = res.filter(function (x) { return x.kind && !x.issues.length; }).length, nBad = res.length - nOk;
+          var doms = {}; res.forEach(function (x) { if (x.domain) doms[x.domain] = 1; });
           var KIND = { self: ["Tự trỏ", "b-ok"], other: ["Trỏ URL khác", "b-info"], missing: ["Thiếu", "b-crit"], redirect: ["Chuyển hướng", "b-warn"], error: ["Lỗi", "b-crit"] };
-          $("#cn-audit").innerHTML = '<div class="tbl-wrap df-tbl" style="margin-top:12px"><table><thead><tr><th style="width:34px"></th><th>URL</th><th>' + T("Loại") + "</th><th>" + T("Canonical hiện tại") + "</th><th>" + T("Vấn đề") + '</th><th style="min-width:240px">' + T("Canonical mới (để trống = tự trỏ)") + "</th></tr></thead><tbody>" +
+          $("#cn-audit").innerHTML = '<div class="df-row" style="margin-top:12px"><span class="badge b-info">' + res.length + " URL · " + Object.keys(doms).length + " domain</span>" +
+              '<span class="badge b-ok">' + nOk + " OK</span>" + (nBad ? '<span class="badge b-crit">' + nBad + " " + T("có vấn đề") + "</span>" : "") + "</div>" +
+            '<div class="tbl-wrap df-tbl" style="margin-top:8px"><table><thead><tr><th style="width:34px"></th><th>URL</th><th>' + T("Loại") + "</th><th>" + T("Canonical hiện tại") + "</th><th>" + T("Vấn đề") + '</th><th style="min-width:240px">' + T("Canonical mới (để trống = tự trỏ)") + "</th></tr></thead><tbody>" +
             res.map(function (x, i) {
               var editable = x.kind && x.kind !== "redirect" && x.kind !== "error";
               var k = KIND[x.kind];
@@ -762,9 +770,18 @@
                 var i = +c.getAttribute("data-ci"), v = ($('[data-cv="' + i + '"]').value || "").trim();
                 return { url: res[i].url, canonical: v || res[i].url.split("#")[0].split("?")[0] };
               });
-              var d = await api("POST", "/canonical/" + enc + "/rules", { items: items });
               var keep = $("#cn-list").value;
-              await loadDomain(); $("#cn-list").value = keep; $("#cn-dep").innerHTML = depHtml(d.deploy);
+              var multi = $$("[data-ci]:checked").some(function (c) { var x = res[+c.getAttribute("data-ci")]; return x.domain && x.domain !== dom; });
+              if (!multi) {
+                var d = await api("POST", "/canonical/" + enc + "/rules", { items: items });
+                await loadDomain(); $("#cn-list").value = keep; $("#cn-dep").innerHTML = depHtml(d.deploy);
+                return;
+              }
+              var r = await api("POST", "/canonical-multi", { items: items, domain: dom });
+              await loadDomain(); $("#cn-list").value = keep;
+              var ok = r.results.filter(function (x) { return !x.error; });
+              $("#cn-dep").innerHTML = '<div class="note ' + (ok.length < r.results.length ? "df-warn" : "df-good") + '" style="margin-top:12px">' + ICON_INFO + "<div><b>" + T("Đã đặt canonical cho") + " " + ok.length + "/" + r.results.length + " domain.</b><br>" +
+                r.results.map(function (x) { return (x.error ? "✕ " : "✓ ") + '<span class="df-mono">' + esc(x.domain) + "</span> · " + x.saved + " URL" + (x.error ? " — " + esc(M(x.error)) : ""); }).join("<br>") + "</div></div>";
             });
           };
         });

@@ -252,15 +252,26 @@ async function fetchPage(url) {
   return out;
 }
 
+// Kiểm tra nhiều domain một lúc: mỗi URL tự tìm domain (zone) của nó trong các tài khoản Cloudflare của khách.
+// Chỉ kiểm tra domain của chính khách (không cho dùng Raccoon để gửi request tới web bất kỳ).
 async function audit(owner, domain, list) {
-  const zone = await zoneOf(owner, domain);
-  const urls = String(list || "").split(/\s+/).filter(Boolean).slice(0, 200).map((u) => (/^https?:\/\//i.test(u) ? u : u.startsWith("/") ? `https://${zone.name}${u}` : "https://" + u));
-  const rules = Object.fromEntries((await store.listCanon(owner, zone.id)).map((r) => [r.path, r.canonical]));
-  return mapLimit(urls, 6, async (url) => {
-    const r = { url, status: null, canonical: null, kind: null, issues: [], rule: null, viaWorker: false };
+  const fb = domain ? await zoneOf(owner, domain) : null;
+  const { zones } = await conns.allZones(owner);
+  const urls = [...new Set(String(list || "").split(/\s+/).filter(Boolean).map((u) =>
+    /^https?:\/\//i.test(u) ? u : u.startsWith("/") ? (fb ? `https://${fb.name}${u}` : u) : "https://" + u))].slice(0, 300);
+  const ruleCache = new Map();
+  const rulesOf = (z) => {
+    if (!ruleCache.has(z.id)) ruleCache.set(z.id, store.listCanon(owner, z.id).then((rs) => Object.fromEntries(rs.map((r) => [r.path, r.canonical]))));
+    return ruleCache.get(z.id);
+  };
+  return mapLimit(urls, 8, async (url) => {
+    const r = { url, domain: null, status: null, canonical: null, kind: null, issues: [], rule: null, viaWorker: false };
     let host;
     try { host = new URL(url).hostname.toLowerCase(); } catch { r.issues.push(msg("URL không hợp lệ", "Invalid URL")); return r; }
-    if (host !== zone.name && !host.endsWith("." + zone.name)) { r.issues.push(msg(`Không thuộc ${zone.name}`, `Not part of ${zone.name}`)); return r; }
+    const zone = conns.zoneForHost(zones, host.replace(/^www\./, "")) || conns.zoneForHost(zones, host);
+    if (!zone) { r.issues.push(msg("Domain không nằm trong tài khoản Cloudflare nào đã kết nối", "Domain is not in any connected Cloudflare account")); return r; }
+    r.domain = zone.name;
+    const rules = await rulesOf(zone);
     const path = new URL(url).pathname;
     r.rule = rules[path] || rules[path.endsWith("/") ? path.slice(0, -1) : path + "/"] || null;
     try {
@@ -269,7 +280,11 @@ async function audit(owner, domain, list) {
       r.viaWorker = p.viaWorker;
       if (p.status >= 300 && p.status < 400) { r.kind = "redirect"; return r; }
       if (p.status !== 200) { r.kind = "error"; r.issues.push(msg(`Trang trả về HTTP ${p.status}`, `Page returned HTTP ${p.status}`)); return r; }
-      if (!p.canonicals.length) { r.kind = "missing"; r.issues.push(msg("Không có thẻ canonical", "No canonical tag")); return r; }
+      if (!p.canonicals.length) {
+        r.kind = "missing"; r.issues.push(msg("Không có thẻ canonical", "No canonical tag"));
+        if (r.rule) r.issues.push(msg("Đã có quy tắc nhưng Worker chưa chạy: đợi ~30 giây, kiểm tra DNS bật đám mây cam (Proxied) và token có quyền Workers", "A rule exists but the Worker is not running yet: wait ~30 seconds, check DNS is Proxied (orange cloud) and the token has Workers permissions"));
+        return r;
+      }
       if (p.canonicals.length > 1) r.issues.push(msg(`Có ${p.canonicals.length} canonical khác nhau`, `${p.canonicals.length} different canonicals`));
       r.canonical = p.canonicals[0];
       const a = new URL(r.canonical), b = new URL(url);
