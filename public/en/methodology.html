@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Methodology &amp; data sources — Raccoon</title>
+<meta name="description" content="How Raccoon detects and assesses impersonating domains: data sources, risk scoring and the limits of the tool.">
+<link rel="canonical" href="https://raccoonshield.com/en/methodology.html">
+<link rel="alternate" hreflang="vi" href="https://raccoonshield.com/phuong-phap.html">
+<link rel="alternate" hreflang="en" href="https://raccoonshield.com/en/methodology.html">
+<link rel="alternate" hreflang="x-default" href="https://raccoonshield.com/phuong-phap.html">
+<meta property="og:title" content="Methodology &amp; data sources — Raccoon">
+<meta property="og:description" content="How Raccoon detects and assesses impersonating domains: data sources, risk scoring and the limits of the tool.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raccoonshield.com/en/methodology.html">
+<meta property="og:locale" content="en_US">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/trang.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Methodology & data sources", "url": "https://raccoonshield.com/en/methodology.html", "inLanguage": "en", "dateModified": "2026-11-06", "isPartOf": {"@type": "WebSite", "name": "Raccoon", "url": "https://raccoonshield.com"}, "publisher": {"@type": "Organization", "name": "Raccoon", "url": "https://raccoonshield.com"}}</script>
+</head>
+<body>
+<header class="tb">
+  <a class="logo" href="/"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/></svg></span><b>Raccoon</b></a>
+  <div class="tb-r"><a class="lang" href="/phuong-phap.html" hreflang="vi" lang="vi">Tiếng Việt</a><a class="btn" href="/">Open the app</a></div>
+</header>
+<nav class="tabs" aria-label="Information"><a href="/en/about.html">About</a><a href="/en/methodology.html" aria-current="page">Methodology</a><a href="/en/security.html">Security</a><a href="/en/privacy.html">Privacy</a><a href="/en/terms.html">Terms</a><a href="/en/contact.html">Contact</a></nav>
+<main class="doc">
+  <h1>Methodology &amp; data sources</h1>
+  <p class="upd">Last updated: <time datetime="2026-11-06">6 November 2026</time></p>
+
+  <p class="lead">This page explains where Raccoon gets its data, how it combines it, and what the tool <b>cannot</b> do — so you know how much weight each result deserves.</p>
+
+  <h2>Data sources</h2>
+  <div class="tblw"><table>
+    <thead><tr><th>Source</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td>WHOIS / RDAP, DNS</td><td>Registration date, registrar, name servers, IP address and hosting provider — to find where a report should go.</td></tr>
+      <tr><td>VirusTotal</td><td>Verdicts from many security scanners on a domain or URL.</td></tr>
+      <tr><td>Google Safe Browsing</td><td>Whether Google flags the page as phishing or malware.</td></tr>
+      <tr><td>URLhaus (abuse.ch)</td><td>Known malware distribution URLs reported by the community.</td></tr>
+      <tr><td>Spamhaus</td><td>Whether a domain or IP is on a blocklist.</td></tr>
+      <tr><td>urlscan.io</td><td>Opening the page in an isolated sandbox to record redirects, credential forms and downloads.</td></tr>
+      <tr><td>Search results</td><td>Watching page 1 of search results for brand keywords to spot unknown domains.</td></tr>
+      <tr><td>Cloudflare API</td><td>Reading and creating redirects and canonicals on the Cloudflare account the user connects.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Some sources only work when the server has the matching API key. When a key is missing, the interface says “not configured” instead of showing an assumed result.</p>
+
+  <h2>How risk is assessed</h2>
+  <ol>
+    <li><b>Collect</b> information from the sources above for each domain or URL.</li>
+    <li><b>Compare</b> signals: newly registered domain, name close to the brand, login form, unusual redirects, already flagged elsewhere…</li>
+    <li><b>Score</b> how suspicious it is and show each signal alongside, so you can see why a page scores high or low.</li>
+    <li><b>The user reviews</b> before any report is sent. Raccoon never accuses or reports on its own without confirmation.</li>
+  </ol>
+
+  <h2>Limits to keep in mind</h2>
+  <ul>
+    <li>The risk score is a <b>suggestion</b>, not a legal finding. A brand-new site may not be in any source yet.</li>
+    <li>Results depend on third-party data at the time of the lookup and can change afterwards.</li>
+    <li>Takedown decisions belong to the registrar, host or platform receiving the report — Raccoon cannot guarantee a takedown.</li>
+    <li>Redirect and canonical checks reflect what the server returned at that moment; caching can change what you see for a few minutes.</li>
+  </ul>
+
+  <h2>Changes to this methodology</h2>
+  <p>When we add or remove a data source or change how results are assessed, this page is updated and the date at the top changes. Feedback on accuracy: <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a>.</p>
+
+</main>
+<footer class="ft">
+  <div class="ft-links"><a href="/en/about.html">About</a><a href="/en/methodology.html" aria-current="page">Methodology</a><a href="/en/security.html">Security</a><a href="/en/privacy.html">Privacy</a><a href="/en/terms.html">Terms</a><a href="/en/contact.html">Contact</a><a href="/phuong-phap.html" hreflang="vi" lang="vi">Tiếng Việt</a></div>
+  <p>© 2026 Raccoon · Brand protection and domain impersonation defence · <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a></p>
+</footer>
+</body>
+</html>

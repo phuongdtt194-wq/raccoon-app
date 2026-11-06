@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bảo mật &amp; dữ liệu — Raccoon</title>
+<meta name="description" content="Raccoon bảo vệ dữ liệu và token kết nối như thế nào: mã hoá, phân tách dữ liệu theo tài khoản, hạ tầng và cách báo lỗ hổng bảo mật.">
+<link rel="canonical" href="https://raccoonshield.com/bao-mat.html">
+<link rel="alternate" hreflang="vi" href="https://raccoonshield.com/bao-mat.html">
+<link rel="alternate" hreflang="en" href="https://raccoonshield.com/en/security.html">
+<link rel="alternate" hreflang="x-default" href="https://raccoonshield.com/bao-mat.html">
+<meta property="og:title" content="Bảo mật &amp; dữ liệu — Raccoon">
+<meta property="og:description" content="Raccoon bảo vệ dữ liệu và token kết nối như thế nào: mã hoá, phân tách dữ liệu theo tài khoản, hạ tầng và cách báo lỗ hổng bảo mật.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raccoonshield.com/bao-mat.html">
+<meta property="og:locale" content="vi_VN">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/trang.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Bảo mật & dữ liệu", "url": "https://raccoonshield.com/bao-mat.html", "inLanguage": "vi", "dateModified": "2026-11-06", "isPartOf": {"@type": "WebSite", "name": "Raccoon", "url": "https://raccoonshield.com"}, "publisher": {"@type": "Organization", "name": "Raccoon", "url": "https://raccoonshield.com"}}</script>
+</head>
+<body>
+<header class="tb">
+  <a class="logo" href="/"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/></svg></span><b>Raccoon</b></a>
+  <div class="tb-r"><a class="lang" href="/en/security.html" hreflang="en" lang="en">English</a><a class="btn" href="/">Vào ứng dụng</a></div>
+</header>
+<nav class="tabs" aria-label="Thông tin"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html">Phương pháp</a><a href="/bao-mat.html" aria-current="page">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a></nav>
+<main class="doc">
+  <h1>Bảo mật &amp; dữ liệu</h1>
+  <p class="upd">Cập nhật lần cuối: <time datetime="2026-11-06">06/11/2026</time></p>
+
+  <p class="lead">Raccoon làm việc với thông tin nhạy cảm như token Cloudflare và bằng chứng về trang giả mạo. Dưới đây là các biện pháp đang được áp dụng.</p>
+
+  <h2>Tài khoản và đăng nhập</h2>
+  <ul>
+    <li>Mật khẩu không được lưu dạng đọc được — chỉ lưu giá trị băm bằng thuật toán <b>scrypt</b>.</li>
+    <li>Phiên đăng nhập dùng token có chữ ký số, lưu trong cookie <b>HttpOnly</b> (mã JavaScript trên trang không đọc được).</li>
+    <li>Hỗ trợ đặt lại mật khẩu qua email đã đăng ký.</li>
+  </ul>
+
+  <h2>Token Cloudflare và khoá API</h2>
+  <ul>
+    <li>Token Cloudflare người dùng kết nối được <b>mã hoá AES-256-GCM</b> trước khi lưu và chỉ được giải mã ở máy chủ khi cần gọi Cloudflare.</li>
+    <li>Raccoon chỉ dùng token cho đúng các thao tác người dùng yêu cầu (đọc tên miền, tạo/gỡ chuyển hướng, đặt canonical). Nên tạo token với quyền tối thiểu theo hướng dẫn trong ứng dụng.</li>
+    <li>Người dùng có thể xoá kết nối bất cứ lúc nào; nên thu hồi token trên Cloudflare khi không dùng nữa.</li>
+  </ul>
+
+  <h2>Phân tách dữ liệu</h2>
+  <p>Dữ liệu được gắn với từng tài khoản: kết nối Cloudflare, chuyển hướng, canonical, danh sách giám sát, nhật ký và bằng chứng của tài khoản nào thì chỉ tài khoản đó xem và thao tác được.</p>
+
+  <h2>Hạ tầng</h2>
+  <ul>
+    <li>Ứng dụng chạy trên DigitalOcean App Platform (khu vực Singapore), truy cập qua HTTPS.</li>
+    <li>Dữ liệu lưu trong cơ sở dữ liệu PostgreSQL, kết nối có mã hoá SSL.</li>
+    <li>Các khoá bí mật của máy chủ được lưu dưới dạng biến môi trường mã hoá, không nằm trong mã nguồn.</li>
+  </ul>
+
+  <h2>Nhật ký hoạt động</h2>
+  <p>Các thao tác quan trọng (tạo/gỡ chuyển hướng, đặt canonical, xoá tên miền…) được ghi vào nhật ký của tài khoản để người dùng xem lại ai đã làm gì và khi nào.</p>
+
+  <h2>Báo lỗ hổng bảo mật</h2>
+  <p>Nếu bạn phát hiện lỗ hổng, vui lòng gửi mô tả và các bước tái hiện về <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a> với tiêu đề bắt đầu bằng <b>[Bảo mật]</b>. Xin không công khai trước khi chúng tôi có thời gian khắc phục, và không truy cập hay thay đổi dữ liệu của người dùng khác khi kiểm thử.</p>
+
+</main>
+<footer class="ft">
+  <div class="ft-links"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html">Phương pháp</a><a href="/bao-mat.html" aria-current="page">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a><a href="/en/security.html" hreflang="en" lang="en">English</a></div>
+  <p>© 2026 Raccoon · Công cụ bảo vệ thương hiệu và chống giả mạo tên miền · <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a></p>
+</footer>
+</body>
+</html>

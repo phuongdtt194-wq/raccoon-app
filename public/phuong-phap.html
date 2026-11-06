@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phương pháp &amp; nguồn dữ liệu — Raccoon</title>
+<meta name="description" content="Cách Raccoon phát hiện và đánh giá tên miền giả mạo: nguồn dữ liệu, cách chấm điểm rủi ro và giới hạn của công cụ.">
+<link rel="canonical" href="https://raccoonshield.com/phuong-phap.html">
+<link rel="alternate" hreflang="vi" href="https://raccoonshield.com/phuong-phap.html">
+<link rel="alternate" hreflang="en" href="https://raccoonshield.com/en/methodology.html">
+<link rel="alternate" hreflang="x-default" href="https://raccoonshield.com/phuong-phap.html">
+<meta property="og:title" content="Phương pháp &amp; nguồn dữ liệu — Raccoon">
+<meta property="og:description" content="Cách Raccoon phát hiện và đánh giá tên miền giả mạo: nguồn dữ liệu, cách chấm điểm rủi ro và giới hạn của công cụ.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raccoonshield.com/phuong-phap.html">
+<meta property="og:locale" content="vi_VN">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/trang.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Phương pháp & nguồn dữ liệu", "url": "https://raccoonshield.com/phuong-phap.html", "inLanguage": "vi", "dateModified": "2026-11-06", "isPartOf": {"@type": "WebSite", "name": "Raccoon", "url": "https://raccoonshield.com"}, "publisher": {"@type": "Organization", "name": "Raccoon", "url": "https://raccoonshield.com"}}</script>
+</head>
+<body>
+<header class="tb">
+  <a class="logo" href="/"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/></svg></span><b>Raccoon</b></a>
+  <div class="tb-r"><a class="lang" href="/en/methodology.html" hreflang="en" lang="en">English</a><a class="btn" href="/">Vào ứng dụng</a></div>
+</header>
+<nav class="tabs" aria-label="Thông tin"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html" aria-current="page">Phương pháp</a><a href="/bao-mat.html">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a></nav>
+<main class="doc">
+  <h1>Phương pháp &amp; nguồn dữ liệu</h1>
+  <p class="upd">Cập nhật lần cuối: <time datetime="2026-11-06">06/11/2026</time></p>
+
+  <p class="lead">Trang này mô tả Raccoon lấy dữ liệu từ đâu, kết hợp chúng thế nào và những điều công cụ <b>không</b> làm được, để người dùng hiểu đúng mức độ tin cậy của từng kết quả.</p>
+
+  <h2>Nguồn dữ liệu</h2>
+  <div class="tblw"><table>
+    <thead><tr><th>Nguồn</th><th>Dùng để</th></tr></thead>
+    <tbody>
+      <tr><td>WHOIS / RDAP, DNS</td><td>Ngày đăng ký, nhà đăng ký tên miền, máy chủ tên miền, địa chỉ IP và nhà cung cấp hạ tầng — xác định nơi cần gửi báo cáo.</td></tr>
+      <tr><td>VirusTotal</td><td>Đối chiếu kết luận của nhiều công cụ quét bảo mật về một tên miền hoặc đường dẫn.</td></tr>
+      <tr><td>Google Safe Browsing</td><td>Kiểm tra trang có bị Google đánh dấu lừa đảo, mã độc hay không.</td></tr>
+      <tr><td>URLhaus (abuse.ch)</td><td>Tra cứu đường dẫn phát tán mã độc đã được cộng đồng ghi nhận.</td></tr>
+      <tr><td>Spamhaus</td><td>Kiểm tra tên miền, IP có nằm trong danh sách chặn hay không.</td></tr>
+      <tr><td>urlscan.io</td><td>Mở trang trong môi trường cách ly để ghi lại chuyển hướng, biểu mẫu thu thập thông tin và tệp tải về.</td></tr>
+      <tr><td>Kết quả tìm kiếm</td><td>Theo dõi trang 1 kết quả tìm kiếm theo từ khoá thương hiệu để phát hiện tên miền lạ.</td></tr>
+      <tr><td>Cloudflare API</td><td>Đọc và tạo chuyển hướng, canonical trên chính tài khoản Cloudflare mà người dùng kết nối.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted">Một số nguồn chỉ hoạt động khi máy chủ được cấu hình khoá API tương ứng. Khi thiếu, giao diện ghi rõ “chưa cấu hình” thay vì đưa ra kết quả giả định.</p>
+
+  <h2>Cách đánh giá rủi ro</h2>
+  <ol>
+    <li><b>Thu thập</b> thông tin từ các nguồn trên cho từng tên miền hoặc đường dẫn.</li>
+    <li><b>Đối chiếu</b> dấu hiệu: tên miền mới đăng ký, tên gần giống thương hiệu, có biểu mẫu đăng nhập, chuyển hướng bất thường, đã bị nguồn khác gắn cờ…</li>
+    <li><b>Chấm điểm</b> mức độ đáng ngờ và hiển thị kèm từng dấu hiệu, để người dùng thấy vì sao một trang bị đánh giá cao hay thấp.</li>
+    <li><b>Người dùng duyệt</b> rồi mới gửi báo cáo. Raccoon không tự động kết tội hay tự gửi báo cáo khi chưa có xác nhận.</li>
+  </ol>
+
+  <h2>Giới hạn cần biết</h2>
+  <ul>
+    <li>Điểm rủi ro là <b>gợi ý</b>, không phải kết luận pháp lý. Trang mới lập có thể chưa có dữ liệu ở bất kỳ nguồn nào.</li>
+    <li>Kết quả phụ thuộc vào dữ liệu của bên thứ ba tại thời điểm tra cứu và có thể thay đổi sau đó.</li>
+    <li>Quyết định gỡ bỏ thuộc về nhà đăng ký tên miền, nhà cung cấp hosting hoặc nền tảng nhận báo cáo — Raccoon không đảm bảo kết quả gỡ.</li>
+    <li>Kiểm tra chuyển hướng và canonical phản ánh những gì máy chủ trả về lúc kiểm tra; bộ nhớ đệm có thể làm thay đổi hiển thị trong vài phút.</li>
+  </ul>
+
+  <h2>Cập nhật phương pháp</h2>
+  <p>Khi thêm hoặc bỏ nguồn dữ liệu, hay thay đổi cách đánh giá, trang này sẽ được cập nhật và ghi lại ngày ở đầu trang. Góp ý về độ chính xác xin gửi về <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a>.</p>
+
+</main>
+<footer class="ft">
+  <div class="ft-links"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html" aria-current="page">Phương pháp</a><a href="/bao-mat.html">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a><a href="/en/methodology.html" hreflang="en" lang="en">English</a></div>
+  <p>© 2026 Raccoon · Công cụ bảo vệ thương hiệu và chống giả mạo tên miền · <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security &amp; data — Raccoon</title>
+<meta name="description" content="How Raccoon protects your data and connection tokens: encryption, per-account data separation, infrastructure and how to report a vulnerability.">
+<link rel="canonical" href="https://raccoonshield.com/en/security.html">
+<link rel="alternate" hreflang="vi" href="https://raccoonshield.com/bao-mat.html">
+<link rel="alternate" hreflang="en" href="https://raccoonshield.com/en/security.html">
+<link rel="alternate" hreflang="x-default" href="https://raccoonshield.com/bao-mat.html">
+<meta property="og:title" content="Security &amp; data — Raccoon">
+<meta property="og:description" content="How Raccoon protects your data and connection tokens: encryption, per-account data separation, infrastructure and how to report a vulnerability.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://raccoonshield.com/en/security.html">
+<meta property="og:locale" content="en_US">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<link rel="stylesheet" href="/trang.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Security & data", "url": "https://raccoonshield.com/en/security.html", "inLanguage": "en", "dateModified": "2026-11-06", "isPartOf": {"@type": "WebSite", "name": "Raccoon", "url": "https://raccoonshield.com"}, "publisher": {"@type": "Organization", "name": "Raccoon", "url": "https://raccoonshield.com"}}</script>
+</head>
+<body>
+<header class="tb">
+  <a class="logo" href="/"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.5 8.5 8 11 4.5-2.5 8-6 8-11V5l-8-3Z"/></svg></span><b>Raccoon</b></a>
+  <div class="tb-r"><a class="lang" href="/bao-mat.html" hreflang="vi" lang="vi">Tiếng Việt</a><a class="btn" href="/">Open the app</a></div>
+</header>
+<nav class="tabs" aria-label="Information"><a href="/en/about.html">About</a><a href="/en/methodology.html">Methodology</a><a href="/en/security.html" aria-current="page">Security</a><a href="/en/privacy.html">Privacy</a><a href="/en/terms.html">Terms</a><a href="/en/contact.html">Contact</a></nav>
+<main class="doc">
+  <h1>Security &amp; data</h1>
+  <p class="upd">Last updated: <time datetime="2026-11-06">6 November 2026</time></p>
+
+  <p class="lead">Raccoon handles sensitive information such as Cloudflare tokens and evidence about impersonating sites. These are the measures currently in place.</p>
+
+  <h2>Accounts and sign-in</h2>
+  <ul>
+    <li>Passwords are never stored in readable form — only a <b>scrypt</b> hash is kept.</li>
+    <li>Sessions use a signed token stored in an <b>HttpOnly</b> cookie (JavaScript on the page cannot read it).</li>
+    <li>Password reset is available through the registered email address.</li>
+  </ul>
+
+  <h2>Cloudflare tokens and API keys</h2>
+  <ul>
+    <li>Cloudflare tokens you connect are <b>encrypted with AES-256-GCM</b> before they are stored, and decrypted only on the server when a Cloudflare call is needed.</li>
+    <li>Raccoon uses a token only for the actions you request (reading domains, creating/removing redirects, setting canonicals). Create tokens with the minimum permissions shown in the app.</li>
+    <li>You can remove a connection at any time; revoke the token on Cloudflare when you no longer need it.</li>
+  </ul>
+
+  <h2>Data separation</h2>
+  <p>Data belongs to an account: Cloudflare connections, redirects, canonicals, watch lists, activity logs and evidence of one account can only be seen and changed by that account.</p>
+
+  <h2>Infrastructure</h2>
+  <ul>
+    <li>The application runs on DigitalOcean App Platform (Singapore region) and is served over HTTPS.</li>
+    <li>Data is stored in a PostgreSQL database over an SSL-encrypted connection.</li>
+    <li>Server secrets are kept as encrypted environment variables, never in the source code.</li>
+  </ul>
+
+  <h2>Activity log</h2>
+  <p>Important actions (creating/removing redirects, setting canonicals, deleting domains…) are written to the account’s activity log so you can see who did what and when.</p>
+
+  <h2>Reporting a vulnerability</h2>
+  <p>If you find a vulnerability, please email a description and steps to reproduce to <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a> with a subject starting with <b>[Security]</b>. Please give us time to fix it before disclosing it publicly, and do not access or modify other users’ data while testing.</p>
+
+</main>
+<footer class="ft">
+  <div class="ft-links"><a href="/en/about.html">About</a><a href="/en/methodology.html">Methodology</a><a href="/en/security.html" aria-current="page">Security</a><a href="/en/privacy.html">Privacy</a><a href="/en/terms.html">Terms</a><a href="/en/contact.html">Contact</a><a href="/bao-mat.html" hreflang="vi" lang="vi">Tiếng Việt</a></div>
+  <p>© 2026 Raccoon · Brand protection and domain impersonation defence · <a href="mailto:support@raccoonshield.com">support@raccoonshield.com</a></p>
+</footer>
+</body>
+</html>

@@ -224,6 +224,11 @@
   @media (max-width: 1100px) { .sw-stats { grid-template-columns: repeat(2,1fr); } }
   @media (max-width: 560px) { .sw-stats { grid-template-columns: repeat(2,1fr); } }
   #brand-status { display: block; }
+  .info-links { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 10px 16px 14px; font-size: .7rem; }
+  .info-links a { color: var(--faint); text-decoration: none; }
+  .info-links a:hover { color: var(--accent); }
+  .m-info { display: none; }
+  .login-links { justify-content: center; margin-top: 14px; font-size: .78rem; }
   .m-menu, .m-foot { display: none; }
 
   /* ================= Điện thoại / tablet dọc ================= */
@@ -245,6 +250,8 @@
     .nav-sep { padding: 16px 12px 6px; }
     .me { display: none; }
     body.m-open .m-foot { display: flex; }
+    aside > .info-links { display: none; }
+    .m-info { display: flex; padding: 14px 12px 0; font-size: .8rem; }
     .m-foot { gap: 10px; align-items: center; justify-content: space-between; margin-top: 12px; padding: 14px 12px 0; border-top: 1px solid var(--line-soft); font-size: .8rem; color: var(--muted); }
     /* Thanh công cụ (EN, tài khoản) nằm cùng hàng với logo */
     main { height: auto; min-height: 0; }
@@ -323,12 +330,14 @@
     <div class="nav-sep">Tài sản số</div>
     <div class="nav-sep">Hệ thống</div>
     <button class="nav-item" data-view="telegram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 3-10 9M22 3l-7 18-4-8-8-4Z"/></svg><span>Cảnh báo Telegram</span></button>
+    <div class="info-links m-info" aria-label="Thông tin"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html">Phương pháp</a><a href="/bao-mat.html">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a></div>
     <div class="m-foot" id="m-foot"><span id="m-who"></span><button class="btn ghost" id="m-logout" type="button" style="padding:7px 12px">Đăng xuất</button></div>
   </nav>
   <div class="me">
     <span class="av">DP</span>
     <span class="who"><b>Chủ thương hiệu</b><span>owner@brand.vn</span></span>
   </div>
+  <div class="info-links" aria-label="Thông tin"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html">Phương pháp</a><a href="/bao-mat.html">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a></div>
 </aside>
 
 <main>
@@ -950,7 +959,7 @@ my-brand-pay.net</textarea>
 <div class="toast" id="toast" role="status"></div>
 
 <!-- ============ ĐĂNG NHẬP ============ -->
-<div id="login-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:var(--bg); align-items:center; justify-content:center">
+<div id="login-overlay" style="display:none; position:fixed; inset:0; z-index:9999; background:var(--bg); align-items:center; justify-content:center; flex-direction:column; overflow:auto; padding:16px">
   <div class="panel" style="width:380px; max-width:92vw">
     <div class="pbody">
       <div style="text-align:right; margin-bottom:6px"><button class="btn ghost" id="login-lang" style="padding:4px 11px; font-weight:700">EN</button></div>
@@ -981,6 +990,7 @@ my-brand-pay.net</textarea>
       </div>
     </div>
   </div>
+  <div class="info-links login-links" aria-label="Thông tin"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html">Phương pháp</a><a href="/bao-mat.html">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a></div>
 </div>
 
 <!-- ============ TÀI KHOẢN ============ -->
@@ -1041,7 +1051,7 @@ my-brand-pay.net</textarea>
     if (on) {
       var chip = document.getElementById("user-chip"), lo = document.getElementById("logout-btn"), foot = document.getElementById("m-foot");
       var logged = chip && chip.style.display !== "none" && lo;
-      if (foot) { foot.style.visibility = logged ? "visible" : "hidden"; if (foot.parentNode && foot.parentNode.lastElementChild !== foot) foot.parentNode.appendChild(foot); }
+      if (foot) { foot.style.visibility = logged ? "visible" : "hidden"; var info = document.querySelector("#nav .m-info"); if (foot.parentNode) { if (info) foot.parentNode.appendChild(info); foot.parentNode.appendChild(foot); } }
       var who = document.getElementById("m-who"), nm = document.getElementById("acct-name");
       if (who) who.textContent = logged && nm ? nm.textContent : "";
       var ml = document.getElementById("m-logout"); if (ml && lo) ml.textContent = lo.textContent;
@@ -1087,6 +1097,21 @@ my-brand-pay.net</textarea>
       if (on.offsetLeft < bar.scrollLeft || on.offsetLeft + on.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = Math.max(0, on.offsetLeft - 24);
     });
   }
+  // Link trang thông tin (Giới thiệu, Bảo mật…) đổi theo ngôn ngữ đang chọn
+  var INFO = { "gioi-thieu": ["about", "About", "Giới thiệu"], "phuong-phap": ["methodology", "Methodology", "Phương pháp"], "bao-mat": ["security", "Security", "Bảo mật"],
+    "quyen-rieng-tu": ["privacy", "Privacy", "Quyền riêng tư"], "dieu-khoan": ["terms", "Terms", "Điều khoản"], "lien-he": ["contact", "Contact", "Liên hệ"] };
+  function syncInfo() {
+    var en = (document.documentElement.lang || "vi").toLowerCase().indexOf("en") === 0;
+    document.querySelectorAll(".info-links a").forEach(function (a) {
+      var k = a.getAttribute("data-k");
+      if (!k) { var m = (a.getAttribute("href") || "").match(/\/([a-z-]+)\.html$/); k = m && m[1]; if (!k || !INFO[k]) return; a.setAttribute("data-k", k); }
+      var v = INFO[k]; if (!v) return;
+      a.setAttribute("href", en ? "/en/" + v[0] + ".html" : "/" + k + ".html");
+      a.textContent = en ? v[1] : v[2];
+    });
+  }
+  if (window.MutationObserver) new MutationObserver(syncInfo).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncInfo); else syncInfo();
   var pending = false;
   function schedule() { if (pending) return; pending = true; requestAnimationFrame(function () { pending = false; label(); }); }
   function start() {
