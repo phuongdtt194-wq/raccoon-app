@@ -100,6 +100,7 @@
     "Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.": "Left: one old domain or URL per line. Right: the 301 target on the matching line — a single line on the right = every domain on the left goes there. A bare domain = redirect the whole domain; no need for http/https on the left.",
     "Raccoon tạo": "By Raccoon", "Tạo trên Cloudflare": "Made on Cloudflare", "Mọi kiểu": "All types", "Đang tắt": "Disabled",
   };
+  Object.assign(EN, {"Page Rules — Forwarding URL kiểu /$1 (mặc định)": "Page Rules — Forwarding URL with /$1 (default)", "Redirect Rules — theo từng domain": "Redirect Rules — per domain", "Tạo Page Rule “Forwarding URL” giống cách làm tay trên Cloudflare: cu.com/* → https://moi.com/$1. Gói Free chỉ 3 Page Rule mỗi domain — domain nào hết lượt, Raccoon tự tạo Redirect Rule thay (vẫn giữ đường dẫn).": "Creates a “Forwarding URL” Page Rule just like doing it by hand in Cloudflare: old.com/* → https://new.com/$1. The Free plan allows 3 Page Rules per domain — when a domain runs out, Raccoon creates a Redirect Rule instead (path still kept).", "Không tạo được Page Rule (domain hết lượt hoặc token thiếu quyền Page Rules) — đã tạo Redirect Rule thay, vẫn giữ đường dẫn:": "Couldn't create a Page Rule (domain out of quota or token lacks Page Rules permission) — created a Redirect Rule instead, path kept:"});
   Object.assign(EN, {"(bấm để mở)": "(click to open)", "+ Thêm domain khác…": "+ Add another domain…", "Chưa có lệnh canonical nào.": "No canonical commands yet.", "Chưa đặt canonical cho domain nào — dán URL vào ô “Đặt canonical” phía trên để bắt đầu.": "No domain has canonical yet — paste URLs into “Set canonical” above to start.", "Cập nhật gần nhất": "Last updated", "Domain đã đặt canonical": "Domains with canonical", "Dán URL của domain này vào ô “Đặt canonical” phía trên, hoặc chọn chế độ “Mọi trang” rồi Lưu chế độ.": "Paste this domain's URLs into “Set canonical” above, or pick “All pages” mode and Save mode.", "Dán URL hoặc tên domain, mỗi dòng một cái (tối đa 300) — kiểm tra được nhiều domain một lúc.": "Paste URLs or domain names, one per line (max 300) — checks many domains at once.", "Dán URL đầy đủ của bất kỳ domain nào trong Cloudflare đã kết nối — Raccoon tự chia về đúng domain. Ô phải để trống dòng = tự trỏ về chính nó; ô phải chỉ 1 dòng = áp dụng cho tất cả.": "Paste full URLs from any domain in your connected Cloudflare — Raccoon sorts each one to its own domain. Empty right-hand line = self-canonical; a single right-hand line = applies to all.", "Không có domain khớp.": "No matching domains.", "Kiểm tra domain này": "Check this domain", "Kết nối": "Connection", "Lệnh gần đây của domain này": "Recent commands for this domain", "Lịch sử lệnh canonical": "Canonical command history", "Lọc quy tắc…": "Filter rules…", "Lọc theo domain hoặc đường dẫn…": "Filter by domain or path…", "Mỗi dòng 1 URL hoặc domain": "One URL or domain per line", "Mỗi dòng 1 URL đầy đủ": "One full URL per line", "Sửa trong ô Đặt canonical": "Edit in Set canonical", "Thu gọn": "Collapse", "Tìm domain…": "Search domain…", "Xem quy tắc": "View rules", "Xem tất cả": "View all", "cần URL đầy đủ có tên domain, vd": "needs a full URL with the domain, e.g.", "quy tắc": "rules", "Đã chép quy tắc lên ô Đặt canonical — sửa rồi bấm Thêm quy tắc & áp dụng": "Rules copied into Set canonical — edit them, then click Add rules & apply", "Đặt canonical": "Set canonical", "Theo quy tắc": "Rules only", "Mọi trang": "All pages", "Tắt": "Off", "Đổi chế độ": "Changed mode", "Bỏ tất cả quy tắc": "Remove all rules", "Dòng": "Line"});
   function T(vi) { return LANG() === "en" && EN[vi] ? EN[vi] : vi; }
   function M(o) { return o && typeof o === "object" ? (LANG() === "en" ? o.en : o.vi) : o; }
@@ -365,13 +366,13 @@
         '<p class="df-muted" style="margin:6px 0 0">' + T("Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.") + "</p></div></div>" +
       '<div class="panel"><div class="phead"><h2 style="font-size:1rem">' + T("Tùy chọn") + '</h2></div><div class="pbody">' +
         '<label class="fld"><span>' + T("Kiểu chuyển hướng") + '</span><select class="inp" id="df-mode">' +
-          '<option value="rule">' + T("Redirect Rules — theo từng domain (khuyên dùng)") + '</option><option value="pagerule">' + T("Page Rules — Forwarding URL (kiểu cũ)") + '</option>' +
+          '<option value="pagerule">' + T("Page Rules — Forwarding URL kiểu /$1 (mặc định)") + '</option><option value="rule">' + T("Redirect Rules — theo từng domain") + '</option>' +
           '<option value="bulk">' + T("Bulk Redirects — cấp tài khoản (số lượng lớn)") + '</option></select></label><p class="df-muted" id="df-modehint" style="margin:6px 0 12px"></p>' +
         '<label class="fld"><span>' + T("Mã chuyển hướng") + '</span><select class="inp" id="df-code">' +
           '<option value="301">' + T("301 — Vĩnh viễn (chuyển SEO sang đích)") + '</option><option value="302">' + T("302 — Tạm thời") + "</option>" +
           '<option value="308">' + T("308 — Vĩnh viễn, giữ phương thức") + '</option><option value="307">' + T("307 — Tạm thời, giữ phương thức") + "</option></select></label>" +
         chk("df-q", T("Giữ query string (?utm=…)"), true) +
-        '<div class="df-sub">' + T("Với dòng chuyển cả domain") + "</div>" + chk("df-path", T("Giữ nguyên đường dẫn (cu.com/abc → moi.com/abc)"), true) + chk("df-subd", T("Áp dụng cho cả www và subdomain"), true) +
+        '<div class="df-sub">' + T("Với dòng chuyển cả domain") + "</div>" + chk("df-path", T("Giữ nguyên đường dẫn (cu.com/abc → moi.com/abc)"), true) + chk("df-subd", T("Áp dụng cho cả www và subdomain"), false) +
         '<div class="df-sub">' + T("Với dòng chuyển 1 URL") + "</div>" + chk("df-subp", T("Khớp cả các đường dẫn con bên dưới"), false) +
         '<div class="df-sub">DNS</div>' + chk("df-dns", T("Tự tạo bản ghi A proxied cho tên miền nguồn chưa có bản ghi"), true) +
         '<p class="df-muted" style="margin:4px 0 14px">' + T("Chuyển hướng chỉ chạy khi tên miền nguồn đi qua proxy Cloudflare (đám mây cam). Bản ghi mới trỏ về 192.0.2.1 — IP giả chuẩn, chỉ dùng cho domain không còn chạy web.") + "</p>" +
@@ -379,16 +380,17 @@
       '<div id="df-res" style="margin-top:16px"></div>';
 
     var HINT = { rule: "Tạo rule 301 ngay trong từng domain (Rules → Redirect Rules), hiện trong dashboard của domain đó. Đây là bản thay thế Page Rules của Cloudflare. Gói Free: 10 rule mỗi domain.",
-      pagerule: "Tạo Page Rule “Forwarding URL” giống cách làm tay trên Cloudflare. Gói Free chỉ 3 Page Rule mỗi domain, và Cloudflare đang dần chuyển Page Rules sang Redirect Rules.",
+      pagerule: "Tạo Page Rule “Forwarding URL” giống cách làm tay trên Cloudflare: cu.com/* → https://moi.com/$1. Gói Free chỉ 3 Page Rule mỗi domain — domain nào hết lượt, Raccoon tự tạo Redirect Rule thay (vẫn giữ đường dẫn).",
       bulk: "Một danh sách chung cho cả tài khoản Cloudflare (Rules → Bulk Redirects), không hiện trong từng domain. Gói Free: 10.000 chuyển hướng mỗi tài khoản." };
-    try { var sm = localStorage.getItem("rc_df_mode"); if (sm) $("#df-mode").value = sm; } catch (e) {}
+    // Khoá v2: mặc định mới là Page Rules /$1 — lựa chọn cũ (lưu với khoá v1) không còn dùng
+    try { var sm = localStorage.getItem("rc_df_mode2"); if (sm) $("#df-mode").value = sm; } catch (e) {}
     function modeHint() {
       var m = $("#df-mode").value;
       $("#df-modehint").textContent = T(HINT[m]);
       // Page Rules chỉ có 301/302
       $$("#df-code option").forEach(function (o) { o.disabled = m === "pagerule" && (o.value === "307" || o.value === "308"); });
       if (m === "pagerule" && +$("#df-code").value > 302) $("#df-code").value = "301";
-      try { localStorage.setItem("rc_df_mode", m); } catch (e) {}
+      try { localStorage.setItem("rc_df_mode2", m); } catch (e) {}
     }
     $("#df-mode").onchange = modeHint; modeHint();
     function opts() {
@@ -515,7 +517,8 @@
         (j.applied.length ? '<button class="btn" id="df-verify">' + T("Kiểm tra thực tế") + " (" + Math.min(j.applied.length, 500) + ")</button>" : "") + '</div><div class="pbody">' +
         j.results.map(function (x) {
           return x.error ? '<div class="note df-bad" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + esc(M(x.error)) + "</div></div>"
-            : '<div class="note df-good" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + T("thêm") + " " + x.added + ", " + T("thay thế") + " " + x.replaced + (x.removed ? ", " + T("gỡ rule cũ") + " " + x.removed : "") + (x.dnsCreated ? ", " + T("tạo bản ghi DNS") + " " + x.dnsCreated : "") + "</div></div>";
+            : '<div class="note df-good" style="margin-bottom:8px">' + ICON_INFO + "<div><b>" + esc(x.connName) + "</b>: " + T("thêm") + " " + x.added + ", " + T("thay thế") + " " + x.replaced + (x.removed ? ", " + T("gỡ rule cũ") + " " + x.removed : "") + (x.dnsCreated ? ", " + T("tạo bản ghi DNS") + " " + x.dnsCreated : "") +
+              (x.fallback && x.fallback.length ? "<br>" + T("Không tạo được Page Rule (domain hết lượt hoặc token thiếu quyền Page Rules) — đã tạo Redirect Rule thay, vẫn giữ đường dẫn:") + ' <span class="df-mono">' + x.fallback.slice(0, 8).map(esc).join(", ") + (x.fallback.length > 8 ? " … +" + (x.fallback.length - 8) : "") + "</span>" : "") + "</div></div>";
         }).join("") +
         '<p class="df-muted" style="margin:6px 0 0">' + T("Cloudflare thường áp dụng trong vòng 1 phút.") + "</p><div id=\"df-vres\"></div></div></div>";
       var vb = $("#df-verify");
@@ -938,15 +941,15 @@
           gNote("df-good", "Dấu ✕ ở Bulk <b>không phải lỗi</b> và không ảnh hưởng việc 301 bằng Redirect Rules / Page Rules.")],
 
         ["types", "Chọn kiểu 301 nào?",
-          gTable(["", "Redirect Rules", "Page Rules", "Bulk Redirects"], [
-            ["Nên dùng khi", "<b>Mặc định cho mọi trường hợp</b> — 301 cả domain hoặc vài URL", "Bạn quen kiểu Forwarding URL cũ của Cloudflare", "Hàng nghìn URL lẻ, vượt hạn mức 2 kiểu kia"],
-            ["Nằm ở đâu trên Cloudflare", "Từng domain → Rules → Redirect Rules", "Từng domain → Rules → Page Rules", "Tài khoản → Rules → Bulk Redirects"],
-            ["Hạn mức gói Free", "10 rule / domain", "3 rule / domain", "10.000 / tài khoản"],
-            ["Mã hỗ trợ", "301 302 307 308", "301 302", "301 302 307 308"],
-            ["Quyền cần", "Single Redirect · Edit", "Page Rules · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
+          gTable(["", "Page Rules (mặc định)", "Redirect Rules", "Bulk Redirects"], [
+            ["Nên dùng khi", "<b>Mặc định</b> — 301 cả domain kiểu " + code("cu.com/*") + " → " + code("moi.com/$1"), "Cần mã 307/308, hoặc domain đã hết lượt Page Rule", "Hàng nghìn URL lẻ, vượt hạn mức 2 kiểu kia"],
+            ["Nằm ở đâu trên Cloudflare", "Từng domain → Rules → Page Rules", "Từng domain → Rules → Redirect Rules", "Tài khoản → Rules → Bulk Redirects"],
+            ["Hạn mức gói Free", "3 rule / domain (hết lượt → Raccoon tự dùng Redirect Rules)", "10 rule / domain", "10.000 / tài khoản"],
+            ["Mã hỗ trợ", "301 302", "301 302 307 308", "301 302 307 308"],
+            ["Quyền cần", "Page Rules · Edit", "Single Redirect · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
           ]) +
           "<p>Mỗi dòng 301 dùng <b>1 rule</b> trên domain nguồn. 301 cả domain chỉ tốn 1 rule, nên gói Free thoải mái. Lệnh 301 trên Raccoon luôn <b>đè lên mọi chuyển hướng cũ</b> của cùng domain/URL — kể cả Page Rule, Redirect Rule hay Bulk tạo tay trên Cloudflare, dù khác kiểu: rule cũ bị gỡ, chỉ còn rule mới. Bước Xem trước liệt kê trước các rule sẽ bị gỡ.</p>" +
-          "<p><b>Muốn đúng kiểu Forwarding URL có đuôi /$1</b> (" + code("cu.com/*") + " → " + code("https://moi.com/$1") + "): chọn kiểu <b>Page Rules</b>, giữ tick <b>Giữ nguyên đường dẫn</b>, <b>bỏ tick</b> “Áp dụng cho cả www và subdomain” (để tick sẽ thành " + code("*cu.com/*") + " → " + code(".../$2") + ").</p>"],
+          "<p><b>Mặc định Raccoon tạo đúng kiểu Forwarding URL có đuôi /$1</b> (" + code("cu.com/*") + " → " + code("https://moi.com/$1") + "): kiểu <b>Page Rules</b>, tick <b>Giữ nguyên đường dẫn</b>, bỏ tick “Áp dụng cho cả www và subdomain”. Tick ô đó sẽ thành " + code("*cu.com/*") + " → " + code(".../$2") + " (bắt thêm www và subdomain). Domain nào hết lượt Page Rule hoặc token thiếu quyền Page Rules, Raccoon tự tạo Redirect Rule thay và báo trong kết quả.</p>"],
 
         ["bulk", "301 hàng loạt bằng 2 ô",
           gStep(1, "Ô trái — domain / URL cũ", "Mỗi dòng 1 nguồn. Không cần " + code("https://") + ".<br>• Chỉ tên miền (" + code("cu.com") + ") = chuyển <b>cả domain</b>.<br>• Có đường dẫn (" + code("cu.com/trang-a/") + ") = chỉ chuyển <b>đúng URL đó</b>.") +
@@ -1037,15 +1040,15 @@
           gNote("df-good", "✕ on Bulk is <b>not an error</b> and doesn't affect Redirect Rules / Page Rules.")],
 
         ["types", "Which redirect type?",
-          gTable(["", "Redirect Rules", "Page Rules", "Bulk Redirects"], [
-            ["Use when", "<b>Default for everything</b> — whole domains or a few URLs", "You prefer Cloudflare's classic Forwarding URL", "Thousands of single URLs, beyond the other limits"],
-            ["Where on Cloudflare", "Each domain → Rules → Redirect Rules", "Each domain → Rules → Page Rules", "Account → Rules → Bulk Redirects"],
-            ["Free plan limit", "10 per domain", "3 per domain", "10,000 per account"],
-            ["Status codes", "301 302 307 308", "301 302", "301 302 307 308"],
-            ["Permission", "Single Redirect · Edit", "Page Rules · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
+          gTable(["", "Page Rules (default)", "Redirect Rules", "Bulk Redirects"], [
+            ["Use when", "<b>Default</b> — whole-domain redirect like " + code("old.com/*") + " → " + code("new.com/$1"), "You need 307/308, or the domain is out of Page Rules", "Thousands of single URLs, beyond the other limits"],
+            ["Where on Cloudflare", "Each domain → Rules → Page Rules", "Each domain → Rules → Redirect Rules", "Account → Rules → Bulk Redirects"],
+            ["Free plan limit", "3 per domain (when out, Raccoon uses Redirect Rules)", "10 per domain", "10,000 per account"],
+            ["Status codes", "301 302", "301 302 307 308", "301 302 307 308"],
+            ["Permission", "Page Rules · Edit", "Single Redirect · Edit", "Account Filter Lists + Bulk URL Redirects · Edit"],
           ]) +
           "<p>Each line uses <b>one rule</b> on the source domain; a whole-domain redirect uses just one. A Raccoon redirect always <b>overrides every older redirect</b> for the same domain/URL — including Page Rules, Redirect Rules or Bulk entries made by hand on Cloudflare, of any type: the old ones are removed and only the new one remains. Preview lists what will be removed.</p>" +
-          "<p><b>Want the classic Forwarding URL with /$1</b> (" + code("old.com/*") + " → " + code("https://new.com/$1") + ")? Choose <b>Page Rules</b>, keep <b>Keep path</b> ticked and <b>untick</b> “Include www and subdomains” (ticked gives " + code("*old.com/*") + " → " + code(".../$2") + ").</p>"],
+          "<p><b>By default Raccoon creates the classic Forwarding URL with /$1</b> (" + code("old.com/*") + " → " + code("https://new.com/$1") + "): <b>Page Rules</b>, <b>Keep path</b> ticked, “Include www and subdomains” unticked. Ticking that box gives " + code("*old.com/*") + " → " + code(".../$2") + " (also catches www and subdomains). If a domain is out of Page Rules or the token lacks Page Rules permission, Raccoon creates a Redirect Rule instead and says so in the result.</p>"],
 
         ["bulk", "Bulk 301 with the two boxes",
           gStep(1, "Left box — old domains / URLs", "One source per line, no " + code("https://") + " needed.<br>• Domain only (" + code("old.com") + ") = redirect the <b>whole domain</b>.<br>• With a path (" + code("old.com/page-a/") + ") = redirect <b>that URL only</b>.") +

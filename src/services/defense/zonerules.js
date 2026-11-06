@@ -218,6 +218,9 @@ async function removeConflicts(token, zone, rows, mode, info) {
   return removed;
 }
 
+// Lỗi Cloudflare khi domain đã dùng hết lượt Page Rule
+const PAGE_QUOTA_RE = /quota|exceed|maximum|limit|1004/i;
+
 async function applyZone(token, zone, rows, mode) {
   const out = { added: 0, replaced: 0, removed: 0 };
   const info = { rules: await readRules(token, zone.id), pages: await readPageRules(token, zone.id) };
@@ -240,19 +243,35 @@ async function applyZone(token, zone, rows, mode) {
     }
   } else {
     const cur = info.pages;
-    if (!cur.ok) throw new Error(cur.error);
+    // Không đọc được Page Rules (token thiếu quyền) → tự dùng Redirect Rules cho cả domain này
+    if (!cur.ok) {
+      const o = await applyZone(token, zone, rows, "rule");
+      o.fallback = rows.map((r) => r.source);
+      return o;
+    }
     // Gỡ Redirect Rule cũ (chạy trước Page Rule nên phải gỡ) + Page Rule thừa của cùng domain
     out.removed += await removeConflicts(token, zone, rows, mode, info);
+    const fb = []; // dòng không tạo được Page Rule vì domain hết lượt (gói Free: 3 Page Rule / domain)
     for (const r of rows) {
       const want = buildPageRule(r);
       const old = findPage(cur.rules, r);
-      if (old) {
-        await cf.cf(token, `/zones/${zone.id}/pagerules/${old.id}`, { method: "PUT", body: Object.assign({ priority: old.priority }, want) });
-        out.replaced++;
-      } else {
-        await cf.cf(token, `/zones/${zone.id}/pagerules`, { method: "POST", body: want });
-        out.added++;
+      try {
+        if (old) {
+          await cf.cf(token, `/zones/${zone.id}/pagerules/${old.id}`, { method: "PUT", body: Object.assign({ priority: old.priority }, want) });
+          out.replaced++;
+        } else {
+          await cf.cf(token, `/zones/${zone.id}/pagerules`, { method: "POST", body: want });
+          out.added++;
+        }
+      } catch (e) {
+        if (!old && PAGE_QUOTA_RE.test(e.message)) { fb.push(r); continue; }
+        throw e;
       }
+    }
+    if (fb.length) {
+      const o = await applyZone(token, zone, fb, "rule");
+      out.added += o.added; out.replaced += o.replaced; out.removed += o.removed;
+      out.fallback = fb.map((r) => r.source);
     }
   }
   return out;

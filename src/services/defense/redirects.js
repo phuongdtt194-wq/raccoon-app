@@ -7,8 +7,8 @@ const store = require("./store");
 const { DErr, msg, mapLimit, cached, clearCache } = require("./common");
 const zr = require("./zonerules");
 
-// Kiểu chuyển hướng: "rule" = Redirect Rules theo từng domain (mặc định), "pagerule" = Page Rules, "bulk" = Bulk Redirects cấp tài khoản
-const modeOf = (o) => (["rule", "pagerule", "bulk"].includes(o && o.mode) ? o.mode : "rule");
+// Kiểu chuyển hướng: "pagerule" = Page Rules Forwarding URL kiểu /$1 (mặc định), "rule" = Redirect Rules theo từng domain, "bulk" = Bulk Redirects cấp tài khoản
+const modeOf = (o) => (["rule", "pagerule", "bulk"].includes(o && o.mode) ? o.mode : "pagerule");
 
 const LIST_NAME = "raccoon_redirects";
 const RULE_REF = "raccoon_bulk_redirects";
@@ -305,13 +305,14 @@ async function run(job, owner, text, opt) {
     valid.forEach((r) => { r.redirect = parsed.get(r.line); r.zoneObj = zones.get(r.zoneId); });
     const byConn = {};
     for (const zg of Object.values(groupZone(valid))) {
-      const res = byConn[zg.connId] = byConn[zg.connId] || { connName: zg.connName, accountName: "", added: 0, replaced: 0, removed: 0, dnsCreated: 0, error: null, zoneErrors: [] };
+      const res = byConn[zg.connId] = byConn[zg.connId] || { connName: zg.connName, accountName: "", added: 0, replaced: 0, removed: 0, dnsCreated: 0, error: null, zoneErrors: [], fallback: [] };
       try {
         const token = await conns.tokenFor(owner, zg.connId);
         const o = await zr.applyZone(token, zg.zone, zg.rows, mode);
         res.added += o.added;
         res.replaced += o.replaced;
         res.removed += o.removed || 0;
+        if (o.fallback) res.fallback.push(...o.fallback);
         const accId = zg.zone.accountId || (zg.rows[0] && zg.rows[0].accountId);
         if (accId) try { res.removed += await removeBulkConflicts(token, accId, zg.rows, false); } catch (e) { /* bỏ qua */ }
         if (opt.createDns) res.dnsCreated += await createMissingDns(token, zg.rows);
@@ -324,6 +325,7 @@ async function run(job, owner, text, opt) {
     for (const res of Object.values(byConn)) {
       if (res.zoneErrors.length) res.error = { vi: res.zoneErrors.slice(0, 5).join(" · "), en: res.zoneErrors.slice(0, 5).join(" · ") };
       delete res.zoneErrors;
+      if (!res.fallback.length) delete res.fallback;
       job.results.push(res);
     }
   }
