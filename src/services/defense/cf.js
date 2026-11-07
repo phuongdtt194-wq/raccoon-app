@@ -3,27 +3,41 @@ const { DErr } = require("./common");
 
 const API = "https://api.cloudflare.com/client/v4";
 
+// Cloudflare trả 429 / mã 971 ("Please wait and consider throttling your request speed") khi gọi dồn dập
+// → tự chờ rồi thử lại (tối đa 5 lần, 2s → 4s → 8s → 15s → 20s; theo Retry-After nếu có).
+// Request bị chặn vì quá tải chưa được Cloudflare thực hiện nên gửi lại là an toàn.
+const RETRY_WAIT = [2000, 4000, 8000, 15000, 20000];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function cf(token, path, { method = "GET", body } = {}) {
-  let res;
-  try {
-    res = await fetch(API + path, {
-      method,
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.timeout(25000),
-    });
-  } catch (e) {
-    throw new DErr(502, "Không kết nối được Cloudflare: " + e.message, "Cannot reach Cloudflare: " + e.message);
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(API + path, {
+        method,
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(25000),
+      });
+    } catch (e) {
+      throw new DErr(502, "Không kết nối được Cloudflare: " + e.message, "Cannot reach Cloudflare: " + e.message);
+    }
+    const data = await res.json().catch(() => ({}));
+    const codes = (data.errors || []).map((e) => e.code);
+    const throttled = res.status === 429 || codes.includes(971) || codes.includes(10429);
+    if (throttled && attempt < RETRY_WAIT.length) {
+      const ra = parseInt(res.headers.get("retry-after"), 10);
+      await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra * 1000, 30000) : RETRY_WAIT[attempt]);
+      continue;
+    }
+    if (!res.ok || data.success === false) {
+      const m = (data.errors || []).map((e) => e.code + ": " + e.message).join("; ") || "HTTP " + res.status;
+      const err = new DErr(res.status >= 500 ? 502 : 400, "Cloudflare: " + m, "Cloudflare: " + m);
+      err.cfStatus = res.status;
+      err.cfCodes = codes;
+      throw err;
+    }
+    return data;
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.success === false) {
-    const m = (data.errors || []).map((e) => e.code + ": " + e.message).join("; ") || "HTTP " + res.status;
-    const err = new DErr(res.status >= 500 ? 502 : 400, "Cloudflare: " + m, "Cloudflare: " + m);
-    err.cfStatus = res.status;
-    err.cfCodes = (data.errors || []).map((e) => e.code);
-    throw err;
-  }
-  return data;
 }
 
 // Kiểm tra token + liệt kê các tài khoản Cloudflare mà token truy cập được
