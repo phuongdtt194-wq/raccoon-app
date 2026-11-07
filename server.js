@@ -61,8 +61,29 @@ app.get("/e/:id", async (req, res) => {
 });
 
 // Phục vụ frontend tĩnh (public/index.html gọi vào /api).
+// HIDE_INFO_PAGES=1 (bản cài cho khách): ẩn các trang giới thiệu / chính sách (E-E-A-T) của raccoonshield.com
+// — trả 404 cho các trang đó và giấu các link dưới menu.
+const HIDE_INFO = /^(1|true|yes|on)$/i.test(String(process.env.HIDE_INFO_PAGES || ""));
+const INFO_RE = /^\/(?:en\/[a-z-]+\.html|(?:gioi-thieu|phuong-phap|bao-mat|quyen-rieng-tu|dieu-khoan|lien-he)\.html|trang\.css|sitemap\.xml|robots\.txt)$/i;
+let indexHidden = null;
+function sendIndex(res) {
+  if (!HIDE_INFO) return res.sendFile(path.join(__dirname, "public", "index.html"));
+  if (!indexHidden) {
+    indexHidden = require("fs").readFileSync(path.join(__dirname, "public", "index.html"), "utf8")
+      .replace("</head>", "<style>.info-links{display:none!important}</style></head>");
+  }
+  res.type("html").send(indexHidden);
+}
+if (HIDE_INFO) {
+  app.use((req, res, next) => {
+    if (req.path === "/robots.txt") return res.type("text/plain").send("User-agent: *\nDisallow: /\n");
+    if (INFO_RE.test(req.path)) return res.status(404).send("Not found");
+    if (req.path === "/" || req.path === "/index.html") return sendIndex(res);
+    next();
+  });
+}
 app.use(express.static(path.join(__dirname, "public")));
-app.get("*", (req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
+app.get("*", (req, res) => sendIndex(res));
 
 (async function boot() {
   try { await store.load(); } catch (e) { console.error("store.load lỗi:", e.message); }
