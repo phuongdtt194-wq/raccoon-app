@@ -33,6 +33,16 @@ async function init() {
         "PRIMARY KEY (owner, zone_id, path))");
       await p.query("CREATE TABLE IF NOT EXISTS defense_canonical_cfg (" +
         "owner TEXT NOT NULL, zone_id TEXT NOT NULL, mode TEXT NOT NULL DEFAULT 'off', keep_query BOOLEAN DEFAULT FALSE, PRIMARY KEY (owner, zone_id))");
+      // Chat Telegram được phép ra lệnh 301 cho tài khoản (chỉ đúng người đã liên kết trong chat đó)
+      await p.query("CREATE TABLE IF NOT EXISTS defense_tg (" +
+        "chat_id TEXT NOT NULL, user_id TEXT NOT NULL, owner TEXT NOT NULL, title TEXT, tg_user TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, " +
+        "PRIMARY KEY (chat_id, user_id))");
+      // Xoay domain theo brand: danh sách domain theo thứ tự + vị trí domain đang chạy
+      await p.query("CREATE TABLE IF NOT EXISTS defense_rotation (" +
+        "owner TEXT NOT NULL, brand TEXT NOT NULL, domains JSONB NOT NULL, idx INTEGER NOT NULL DEFAULT 0, " +
+        "last_at TIMESTAMPTZ, last_by TEXT, updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (owner, brand))");
+      await p.query("CREATE TABLE IF NOT EXISTS defense_rotation_cfg (" +
+        "owner TEXT PRIMARY KEY, sheet_url TEXT, chain BOOLEAN DEFAULT TRUE, canon_mode TEXT DEFAULT 'all', synced_at TIMESTAMPTZ, sync_error TEXT)");
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -42,7 +52,7 @@ async function init() {
 let mem = null;
 function fileState() {
   if (!mem) {
-    mem = { cf: [], checks: [], log: [], canon: [], canonCfg: [] };
+    mem = { cf: [], checks: [], log: [], canon: [], canonCfg: [], tg: [], rot: [], rotCfg: [] };
     try { if (fs.existsSync(FILE)) mem = Object.assign(mem, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (e) { console.error("defense.json lỗi:", e.message); }
   }
   return mem;
@@ -300,4 +310,109 @@ async function setCanonCfg(owner, zoneId, { mode, keepQuery }) {
   fileSave();
 }
 
-module.exports = { listCanon, countCanon, canonStats, saveCanon, getCanonCfg, allCanonCfg, setCanonCfg, init, listCf, getCf, saveCf, deleteCf, owners, saveChecks, getChecks, deleteChecks, log, getLog, _reset: () => { mem = null; ready = null; } };
+// ---------- Liên kết Telegram (lệnh 301) ----------
+const rowTg = (r) => ({ chatId: String(r.chat_id), userId: String(r.user_id), owner: r.owner, title: r.title || "", tgUser: r.tg_user || "", createdAt: r.created_at || null });
+async function tgFind(chatId, userId) {
+  const p = pool();
+  if (p) {
+    await init();
+    const r = await p.query("SELECT * FROM defense_tg WHERE chat_id = $1 AND user_id = $2", [String(chatId), String(userId)]);
+    if (r.rows[0]) return rowTg(r.rows[0]);
+    // Nhóm Telegram (chat id âm): một người liên kết là cả nhóm dùng chung
+    if (!isGroupChat(chatId)) return null;
+    const g = await p.query("SELECT * FROM defense_tg WHERE chat_id = $1 ORDER BY created_at DESC LIMIT 1", [String(chatId)]);
+    return g.rows[0] ? rowTg(g.rows[0]) : null;
+  }
+  const all = fileState().tg || [];
+  const x = all.find((t) => String(t.chat_id) === String(chatId) && String(t.user_id) === String(userId)) ||
+    (isGroupChat(chatId) ? all.filter((t) => String(t.chat_id) === String(chatId)).pop() : null);
+  return x ? rowTg(x) : null;
+}
+const isGroupChat = (chatId) => /^-/.test(String(chatId));
+async function tgList(owner) {
+  const p = pool();
+  if (p) {
+    await init();
+    return (await p.query("SELECT * FROM defense_tg WHERE owner = $1 ORDER BY created_at ASC", [owner])).rows.map(rowTg);
+  }
+  return (fileState().tg || []).filter((t) => t.owner === owner).map(rowTg);
+}
+async function tgLink(owner, { chatId, userId, title, tgUser }) {
+  const p = pool();
+  const v = [String(chatId), String(userId), owner, String(title || "").slice(0, 120), String(tgUser || "").slice(0, 80)];
+  if (p) {
+    await init();
+    await p.query("INSERT INTO defense_tg (chat_id, user_id, owner, title, tg_user) VALUES ($1,$2,$3,$4,$5) " +
+      "ON CONFLICT (chat_id, user_id) DO UPDATE SET owner = EXCLUDED.owner, title = EXCLUDED.title, tg_user = EXCLUDED.tg_user, created_at = CURRENT_TIMESTAMP", v);
+    return;
+  }
+  const st = fileState(); st.tg = (st.tg || []).filter((t) => !(String(t.chat_id) === v[0] && String(t.user_id) === v[1]));
+  st.tg.push({ chat_id: v[0], user_id: v[1], owner, title: v[3], tg_user: v[4], created_at: new Date().toISOString() });
+  fileSave();
+}
+async function tgUnlink(owner, chatId, userId) {
+  const p = pool();
+  if (p) {
+    await init();
+    const r = isGroupChat(chatId) ? await p.query("DELETE FROM defense_tg WHERE owner = $1 AND chat_id = $2", [owner, String(chatId)])
+      : await p.query("DELETE FROM defense_tg WHERE owner = $1 AND chat_id = $2 AND user_id = $3", [owner, String(chatId), String(userId)]);
+    return r.rowCount > 0;
+  }
+  const st = fileState(); const before = (st.tg || []).length;
+  st.tg = (st.tg || []).filter((t) => !(t.owner === owner && String(t.chat_id) === String(chatId) && (isGroupChat(chatId) || String(t.user_id) === String(userId))));
+  fileSave();
+  return st.tg.length < before;
+}
+
+// ---------- Xoay domain ----------
+const rowRot = (r) => ({ brand: r.brand, domains: parseJson(r.domains, []), idx: Number(r.idx) || 0, lastAt: r.last_at || null, lastBy: r.last_by || "", updatedAt: r.updated_at || null });
+async function rotList(owner) {
+  const p = pool();
+  if (p) { await init(); return (await p.query("SELECT * FROM defense_rotation WHERE owner = $1 ORDER BY brand", [owner])).rows.map(rowRot); }
+  return (fileState().rot || []).filter((x) => x.owner === owner).sort((a, b) => a.brand.localeCompare(b.brand)).map(rowRot);
+}
+async function rotGet(owner, brand) {
+  const p = pool();
+  if (p) { await init(); const r = await p.query("SELECT * FROM defense_rotation WHERE owner = $1 AND brand = $2", [owner, brand]); return r.rows[0] ? rowRot(r.rows[0]) : null; }
+  const x = (fileState().rot || []).find((t) => t.owner === owner && t.brand === brand);
+  return x ? rowRot(x) : null;
+}
+async function rotSave(owner, r) {
+  const p = pool();
+  const doms = JSON.stringify(r.domains || []);
+  if (p) {
+    await init();
+    await p.query("INSERT INTO defense_rotation (owner, brand, domains, idx, last_at, last_by, updated_at) VALUES ($1,$2,$3,$4,$5,$6,CURRENT_TIMESTAMP) " +
+      "ON CONFLICT (owner, brand) DO UPDATE SET domains = EXCLUDED.domains, idx = EXCLUDED.idx, last_at = EXCLUDED.last_at, last_by = EXCLUDED.last_by, updated_at = CURRENT_TIMESTAMP",
+      [owner, r.brand, doms, r.idx || 0, r.lastAt || null, r.lastBy || null]);
+    return;
+  }
+  const st = fileState(); st.rot = (st.rot || []).filter((t) => !(t.owner === owner && t.brand === r.brand));
+  st.rot.push({ owner, brand: r.brand, domains: r.domains || [], idx: r.idx || 0, last_at: r.lastAt || null, last_by: r.lastBy || "", updated_at: new Date().toISOString() });
+  fileSave();
+}
+async function rotDelete(owner, brand) {
+  const p = pool();
+  if (p) { await init(); return (await p.query("DELETE FROM defense_rotation WHERE owner = $1 AND brand = $2", [owner, brand])).rowCount > 0; }
+  const st = fileState(); const n = (st.rot || []).length; st.rot = (st.rot || []).filter((t) => !(t.owner === owner && t.brand === brand)); fileSave(); return st.rot.length < n;
+}
+const rowRotCfg = (r) => ({ sheetUrl: (r && r.sheet_url) || "", chain: !r || r.chain !== false, canonMode: (r && r.canon_mode) || "all", syncedAt: (r && r.synced_at) || null, syncError: (r && r.sync_error) || "" });
+async function rotCfg(owner) {
+  const p = pool();
+  if (p) { await init(); const r = await p.query("SELECT * FROM defense_rotation_cfg WHERE owner = $1", [owner]); return rowRotCfg(r.rows[0]); }
+  return rowRotCfg((fileState().rotCfg || []).find((t) => t.owner === owner));
+}
+async function rotCfgSave(owner, c) {
+  const p = pool();
+  const v = [owner, c.sheetUrl || null, c.chain !== false, c.canonMode || "all", c.syncedAt || null, c.syncError || null];
+  if (p) {
+    await init();
+    await p.query("INSERT INTO defense_rotation_cfg (owner, sheet_url, chain, canon_mode, synced_at, sync_error) VALUES ($1,$2,$3,$4,$5,$6) " +
+      "ON CONFLICT (owner) DO UPDATE SET sheet_url = EXCLUDED.sheet_url, chain = EXCLUDED.chain, canon_mode = EXCLUDED.canon_mode, synced_at = EXCLUDED.synced_at, sync_error = EXCLUDED.sync_error", v);
+    return;
+  }
+  const st = fileState(); st.rotCfg = (st.rotCfg || []).filter((t) => t.owner !== owner);
+  st.rotCfg.push({ owner, sheet_url: v[1], chain: v[2], canon_mode: v[3], synced_at: v[4], sync_error: v[5] }); fileSave();
+}
+
+module.exports = { rotList, rotGet, rotSave, rotDelete, rotCfg, rotCfgSave, tgFind, tgList, tgLink, tgUnlink, listCanon, countCanon, canonStats, saveCanon, getCanonCfg, allCanonCfg, setCanonCfg, init, listCf, getCf, saveCf, deleteCf, owners, saveChecks, getChecks, deleteChecks, log, getLog, _reset: () => { mem = null; ready = null; } };

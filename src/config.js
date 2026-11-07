@@ -1,4 +1,10 @@
 require("dotenv").config();
+// Secret cho webhook Telegram khi chưa đặt biến riêng: sinh cố định từ SESSION_SECRET
+// (Telegram gửi kèm header này → server bỏ qua mọi request giả mạo không có nó).
+function derivedSecret(label) {
+  const s = process.env.SESSION_SECRET || "";
+  return s ? require("crypto").createHmac("sha256", s).update(label).digest("hex").slice(0, 48) : "";
+}
 
 const config = {
   port: parseInt(process.env.PORT || "8080", 10),
@@ -22,14 +28,14 @@ const config = {
   // URL công khai của app (để đăng ký webhook Telegram), vd https://xxx.ondigitalocean.app
   publicUrl: (process.env.PUBLIC_URL || "").replace(/\/+$/, ""),
   // Chuỗi bí mật để xác thực webhook đến từ Telegram (tự đặt một chuỗi ngẫu nhiên)
-  telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  telegramWebhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET || derivedSecret("tg-main"),
   // --- Chu kỳ quét (phút) ---
   monitorIntervalMin: parseInt(process.env.MONITOR_INTERVAL_MIN || "60", 10),
   // --- Giám sát website của công ty (Safe Browsing + mã độc cloaking) ---
   sitewatchIntervalMin: parseInt(process.env.SITEWATCH_INTERVAL_MIN || "60", 10),
   sitewatchChatId: process.env.SITEWATCH_CHAT_ID || "", // trống = dùng TELEGRAM_CHAT_ID; nhiều chat: cách nhau dấu phẩy
   sitewatchBotToken: process.env.SITEWATCH_BOT_TOKEN || "", // bot Telegram riêng cho giám sát website
-  sitewatchWebhookSecret: process.env.SITEWATCH_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || "",
+  sitewatchWebhookSecret: process.env.SITEWATCH_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || derivedSecret("tg-sitewatch"),
   // --- Đăng nhập nhiều người ---
   sessionSecret: process.env.SESSION_SECRET || "",
   authUsers: process.env.AUTH_USERS || "", // user seed (JSON hoặc user|pass|name|email|role)

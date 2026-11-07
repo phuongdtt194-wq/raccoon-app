@@ -47,6 +47,8 @@ async function setWebhook(url, secret) {
   return tg("setWebhook", { url: url, secret_token: secret || undefined, allowed_updates: ["callback_query", "message"] });
 }
 
+function tg301Commands() { try { return require("./defense/tg301").COMMANDS; } catch (e) { return []; } }
+
 // Đăng ký menu lệnh hiện khi gõ "/" trong Telegram.
 async function setCommands() {
   return tg("setMyCommands", { commands: [
@@ -55,7 +57,7 @@ async function setCommands() {
     { command: "ds", description: "Danh sách chiến dịch & số domain mới" },
     { command: "id", description: "Xem Chat ID của chat này" },
     { command: "help", description: "Hướng dẫn" },
-  ] });
+  ].concat(tg301Commands()) });
 }
 
 // Thông tin bot (username) để hiển thị cho người dùng biết nhắn cho bot nào. Cache 10 phút.

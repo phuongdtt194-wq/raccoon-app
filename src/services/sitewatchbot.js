@@ -87,7 +87,9 @@ const COMMANDS = [
 
 async function setup() {
   if (!hasOwnBot()) return { ok: false, reason: "no_token" };
-  await tg("setMyCommands", { commands: COMMANDS }).catch(() => {});
+  let extra = [];
+  try { extra = require("./defense/tg301").COMMANDS; } catch (e) { /* module chưa có */ }
+  await tg("setMyCommands", { commands: COMMANDS.concat(extra) }).catch(() => {});
   if (!config.publicUrl) return { ok: false, reason: "Thiếu PUBLIC_URL nên chưa nhận được lệnh" };
   const r = await tg("setWebhook", {
     url: config.publicUrl + HOOK_PATH,
@@ -218,6 +220,16 @@ async function handleCommand(sw, chatId, cmd, arg) {
 
 // Xử lý update từ webhook của bot riêng.
 async function handleUpdate(update) {
+  // Lệnh 301 qua Telegram (dùng chung với bot Raccoon) — chỉ khi bot riêng đang bật
+  if (hasOwnBot()) {
+    let tg301 = null;
+    try { tg301 = require("./defense/tg301"); } catch (e) { /* module chưa có */ }
+    if (tg301 && await tg301.handle(update, {
+      send: (chatId, text, buttons) => sendTo(chatId, text, buttons),
+      answer: (id, text) => tg("answerCallbackQuery", { callback_query_id: id, text: text || "" }),
+      edit: (chatId, msgId, text) => tg("editMessageText", { chat_id: chatId, message_id: msgId, text, parse_mode: "HTML", disable_web_page_preview: true }),
+    })) return;
+  }
   if (update.callback_query) {
     const q = update.callback_query;
     const chatId = q.message && q.message.chat && q.message.chat.id;

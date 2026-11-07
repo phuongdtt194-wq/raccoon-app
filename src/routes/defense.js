@@ -5,6 +5,7 @@ const conns = require("../services/defense/connections");
 const redirects = require("../services/defense/redirects");
 const store = require("../services/defense/store");
 const monitor = require("../services/defense/monitor");
+const rotation = require("../services/defense/rotation");
 
 const router = express.Router();
 
@@ -46,6 +47,46 @@ router.get("/domains", ah(async (req, res) => {
 }));
 
 // ---- 301 hàng loạt ----
+// ---------- Xoay domain theo brand ----------
+router.get("/rotation", ah(async (req, res) => res.json(await rotation.list(owner(req)))));
+router.post("/rotation", ah(async (req, res) => res.json(await rotation.save(owner(req), req.body || {}))));
+router.post("/rotation/cfg", ah(async (req, res) => res.json(await rotation.saveCfg(owner(req), req.body || {}))));
+router.post("/rotation/import", ah(async (req, res) => {
+  const b64 = String((req.body || {}).data || "");
+  if (!b64) return res.status(400).json({ error: "Chưa có file" });
+  res.json(await rotation.importXlsx(owner(req), Buffer.from(b64, "base64")));
+}));
+router.post("/rotation/sync", ah(async (req, res) => res.json(await rotation.syncSheet(owner(req), { url: (req.body || {}).url }))));
+router.post("/rotation/:brand/delete", ah(async (req, res) => res.json(await rotation.remove(owner(req), req.params.brand))));
+router.post("/rotation/:brand/rotate", ah(async (req, res) => res.json(await rotation.rotate(owner(req), req.params.brand, { by: "web · " + owner(req) }))));
+
+// ---------- Lệnh 301 qua Telegram ----------
+router.get("/telegram", ah(async (req, res) => {
+  const bots = [];
+  try {
+    const r = await require("../services/telegram").getBotInfo();
+    if (r.ok) bots.push({ kind: "main", username: r.username, name: r.name });
+  } catch (e) { /* chưa cấu hình */ }
+  try {
+    const cfg = require("../config");
+    if (cfg.sitewatchBotToken) {
+      const fx = require("../util").fetchWithTimeout;
+      const d = await (await fx("https://api.telegram.org/bot" + cfg.sitewatchBotToken + "/getMe", {}, 8000)).json();
+      if (d && d.ok) bots.push({ kind: "sitewatch", username: d.result.username, name: d.result.first_name });
+    }
+  } catch (e) { /* bỏ qua */ }
+  let webhook = false;
+  try { webhook = !!require("../config").publicUrl; } catch (e) {}
+  res.json({ bots, webhook, links: await store.tgList(owner(req)) });
+}));
+router.post("/telegram/code", ah(async (req, res) => res.json(require("../services/defense/tg301").newLinkCode(owner(req)))));
+router.post("/telegram/unlink", ah(async (req, res) => {
+  const b = req.body || {};
+  const ok = await store.tgUnlink(owner(req), b.chatId, b.userId);
+  if (ok) await store.log(owner(req), "telegram.unlink", String(b.title || b.chatId));
+  res.json({ ok });
+}));
+
 router.post("/redirects/preview", ah(async (req, res) => {
   const b = req.body || {};
   res.json(await redirects.plan(owner(req), b.text, b.options || {}));

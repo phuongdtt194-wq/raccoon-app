@@ -100,6 +100,9 @@
     "Ô trái: mỗi dòng 1 domain hoặc URL cũ. Ô phải: đích 301 ở dòng tương ứng — ô phải chỉ 1 dòng = mọi domain bên trái cùng về đích đó. Nguồn chỉ có tên miền = chuyển cả domain; không cần ghi http/https ở nguồn.": "Left: one old domain or URL per line. Right: the 301 target on the matching line — a single line on the right = every domain on the left goes there. A bare domain = redirect the whole domain; no need for http/https on the left.",
     "Raccoon tạo": "By Raccoon", "Tạo trên Cloudflare": "Made on Cloudflare", "Mọi kiểu": "All types", "Đang tắt": "Disabled",
   };
+  Object.assign(EN, {"File Excel / Google Sheet": "Excel file / Google Sheet", "Mỗi sheet (trang tính) đặt tên theo brand. Trong sheet, mỗi hàng một domain kèm số thứ tự — Raccoon xoay theo đúng số thứ tự đó. Hàng tiêu đề tự bỏ qua.": "Name each sheet (tab) after a brand. In the sheet, one domain per row with a sequence number — Raccoon rotates in that order. Header rows are skipped.", "Ví dụ sheet tên “GA888” → lệnh #301GA888.": "E.g. a sheet named “GA888” → command #301GA888.", "Cách 1 — Google Sheet (tự cập nhật)": "Option 1 — Google Sheet (auto-updating)", "Mở file Excel bằng Google Sheets, Chia sẻ ở chế độ “Bất kỳ ai có đường liên kết — Người xem”, dán link vào đây. Raccoon đọc lại trước mỗi lần xoay, nên thêm domain vào Sheet là xong.": "Open the Excel file in Google Sheets, share it as “Anyone with the link — Viewer” and paste the link here. Raccoon re-reads it before every rotation, so just add domains to the Sheet.", "Cách 2 — Tải file Excel lên (.xlsx)": "Option 2 — Upload an Excel file (.xlsx)", "Nhập một lần; sửa file thì tải lại. Domain đang chạy của mỗi brand được giữ nguyên.": "One-off import; upload again after editing. Each brand keeps its live domain.", "Nhập file": "Import", "Chọn file Excel trước": "Choose an Excel file first", "Chỉ nhận file .xlsx — trong Excel chọn Lưu thành › Excel Workbook (.xlsx)": "Only .xlsx files — in Excel use Save As › Excel Workbook (.xlsx)", "File quá lớn (tối đa 180 KB) — chỉ giữ các sheet danh sách domain": "File too large (max 180 KB) — keep only the domain-list sheets", "Đã nhập": "Imported", "bỏ qua sheet:": "skipped sheets:"});
+  Object.assign(EN, {"Xoay domain": "Domain rotation", "Xoay domain: mỗi brand là một danh sách domain theo thứ tự. Mỗi lần xoay, domain đang chạy được 301 sang domain kế tiếp (cu.com/* → https://moi.com/$1), và domain mới được đặt canonical tự trỏ về chính nó.": "Domain rotation: each brand is an ordered list of domains. Each rotation 301s the live domain to the next one (old.com/* → https://new.com/$1), and sets a self-canonical on the new domain.", "Trên Telegram: liên kết chat ở tab Kết nối Cloudflare › Telegram, rồi nhắn": "On Telegram: link a chat under Cloudflare connections › Telegram, then send", "(vd #301GA888). Nhắn /xoay để xem tình trạng.": "(e.g. #301GA888). Send /xoay to see the status.", "Brand": "Brands", "+ Thêm brand": "+ Add brand", "Đồng bộ Sheet": "Sync Sheet", "Lệnh": "Command", "Đang chạy": "Live", "Kế tiếp": "Next", "Dự phòng": "Spare", "Lần xoay gần nhất": "Last rotation", "Hết dự phòng": "No spare left", "Xoay ngay": "Rotate now", "Sửa": "Edit", "Xoá": "Delete", "Chưa có brand nào — nhập file Excel / Google Sheet hoặc thêm tay bên dưới.": "No brands yet — import an Excel file / Google Sheet or add one below.", "Thêm brand": "Add brand", "Sửa brand": "Edit brand", "Tên brand (dùng trong lệnh #301TÊN)": "Brand name (used in the #301NAME command)", "Danh sách domain theo thứ tự xoay — mỗi dòng 1 domain": "Domains in rotation order — one per line", "Domain đang chạy": "Live domain", "Lưu": "Save", "Mỗi cột một brand: ô đầu là tên brand, bên dưới là domain theo thứ tự. Chia sẻ Sheet ở chế độ “Bất kỳ ai có đường liên kết — Người xem”. Raccoon đọc lại Sheet trước mỗi lần xoay.": "One column per brand: the first cell is the brand name, domains below in order. Share the Sheet as “Anyone with the link — Viewer”. Raccoon re-reads the Sheet before every rotation.", "Lưu & đồng bộ": "Save & sync", "Bỏ liên kết Sheet": "Unlink Sheet", "Đồng bộ lần cuối:": "Last synced:", "Khi xoay": "When rotating", "Mỗi lần xoay chỉ tạo 301 giữa 2 domain liền nhau (đang chạy → kế tiếp); các domain cũ hơn giữ nguyên.": "Each rotation only creates a 301 between two adjacent domains (live → next); older domains are left as they are.", "Canonical cho domain mới": "Canonical on the new domain", "Mọi trang tự trỏ về chính nó": "Every page self-canonical", "Không đổi canonical": "Leave canonical unchanged", "Canonical “mọi trang” chạy bằng Cloudflare Worker trên mọi request — gói Workers Free giới hạn 100.000 request/ngày cho cả tài khoản.": "“Every page” canonical runs a Cloudflare Worker on every request — the Workers Free plan allows 100,000 requests/day per account.", "Lưu tuỳ chọn": "Save options", "Đã lưu": "Saved", "Xoá danh sách brand": "Delete the brand list", "Chuyển hướng đã tạo trên Cloudflare vẫn giữ nguyên.": "Redirects already on Cloudflare stay as they are.", "Xoay": "Rotate", "Domain cũ cũng trỏ sang": "Older domains also point to", "Canonical:": "Canonical:", "tự trỏ về chính nó": "self-canonical", "chưa tạo được 301": "301 not created", "Đã tạo": "Created", "chuyển hướng": "redirects", "bỏ qua": "skipped", "Hết lượt Page Rule, đã dùng Redirect Rule:": "Out of Page Rules, used Redirect Rules:", "Đã đồng bộ": "Synced", "thay đổi": "changes", "Dán link Google Sheet trước": "Paste the Google Sheet link first"});
+  Object.assign(EN, {"Telegram — tạo 301 bằng lệnh chat": "Telegram — create 301s from chat", "Liên kết một chat Telegram với tài khoản này để gõ /301 cu.com moi.com ngay trong Telegram. Bot luôn gửi bản xem trước, chỉ khi bấm Áp dụng mới đổi trên Cloudflare.": "Link a Telegram chat to this account to type /301 old.com new.com right in Telegram. The bot always sends a preview first; nothing changes on Cloudflare until you tap Apply.", "Máy chủ chưa cấu hình bot Telegram (TELEGRAM_BOT_TOKEN hoặc SITEWATCH_BOT_TOKEN). Nhờ quản trị viên thêm token bot và PUBLIC_URL rồi deploy lại.": "No Telegram bot is configured on the server (TELEGRAM_BOT_TOKEN or SITEWATCH_BOT_TOKEN). Ask the admin to add a bot token and PUBLIC_URL, then redeploy.", "Thiếu PUBLIC_URL nên bot chưa nhận được lệnh.": "PUBLIC_URL is missing, so the bot cannot receive commands yet.", "Mở bot": "Open the bot", "hoặc": "or", "(hoặc thêm bot vào nhóm của bạn).": "(or add the bot to your group).", "Bấm “Tạo mã liên kết” bên dưới rồi gửi cho bot:": "Click “Create link code” below and send it to the bot:", "Gõ": "Type", "→ xem trước → bấm Áp dụng. Mặc định tạo Page Rule cu.com/* → https://moi.com/$1. Gõ /301 để xem thêm tuỳ chọn.": "→ preview → tap Apply. By default it creates a Page Rule old.com/* → https://new.com/$1. Type /301 for more options.", "Tạo mã liên kết": "Create link code", "Chat đã liên kết": "Linked chats", "Chat": "Chat", "Người ra lệnh": "Allowed user", "Liên kết lúc": "Linked at", "Ngắt liên kết": "Unlink", "Chưa có chat nào.": "No chats yet.", "Trong nhóm, chỉ cần một người gửi /lienket — sau đó mọi thành viên đều ra lệnh 301 được. Nhớ tắt privacy mode của bot (BotFather › /setprivacy › Disable) hoặc cho bot làm admin nhóm. Mỗi lệnh đều ghi vào Nhật ký.": "In a group, one person sends /lienket — then every member can issue 301 commands. Turn off the bot's privacy mode (BotFather › /setprivacy › Disable) or make the bot a group admin. Every command is logged.", "Chép": "Copy", "dùng trong": "valid for", "phút": "minutes", "Đã chép": "Copied", "Ngắt liên kết chat": "Unlink chat", "Lệnh 301 từ chat này sẽ không còn chạy.": "301 commands from this chat will stop working."});
   Object.assign(EN, {"Page Rules — Forwarding URL kiểu /$1 (mặc định)": "Page Rules — Forwarding URL with /$1 (default)", "Redirect Rules — theo từng domain": "Redirect Rules — per domain", "Tạo Page Rule “Forwarding URL” giống cách làm tay trên Cloudflare: cu.com/* → https://moi.com/$1. Gói Free chỉ 3 Page Rule mỗi domain — domain nào hết lượt, Raccoon tự tạo Redirect Rule thay (vẫn giữ đường dẫn).": "Creates a “Forwarding URL” Page Rule just like doing it by hand in Cloudflare: old.com/* → https://new.com/$1. The Free plan allows 3 Page Rules per domain — when a domain runs out, Raccoon creates a Redirect Rule instead (path still kept).", "Không tạo được Page Rule (domain hết lượt hoặc token thiếu quyền Page Rules) — đã tạo Redirect Rule thay, vẫn giữ đường dẫn:": "Couldn't create a Page Rule (domain out of quota or token lacks Page Rules permission) — created a Redirect Rule instead, path kept:"});
   Object.assign(EN, {"(bấm để mở)": "(click to open)", "+ Thêm domain khác…": "+ Add another domain…", "Chưa có lệnh canonical nào.": "No canonical commands yet.", "Chưa đặt canonical cho domain nào — dán URL vào ô “Đặt canonical” phía trên để bắt đầu.": "No domain has canonical yet — paste URLs into “Set canonical” above to start.", "Cập nhật gần nhất": "Last updated", "Domain đã đặt canonical": "Domains with canonical", "Dán URL của domain này vào ô “Đặt canonical” phía trên, hoặc chọn chế độ “Mọi trang” rồi Lưu chế độ.": "Paste this domain's URLs into “Set canonical” above, or pick “All pages” mode and Save mode.", "Dán URL hoặc tên domain, mỗi dòng một cái (tối đa 300) — kiểm tra được nhiều domain một lúc.": "Paste URLs or domain names, one per line (max 300) — checks many domains at once.", "Dán URL đầy đủ của bất kỳ domain nào trong Cloudflare đã kết nối — Raccoon tự chia về đúng domain. Ô phải để trống dòng = tự trỏ về chính nó; ô phải chỉ 1 dòng = áp dụng cho tất cả.": "Paste full URLs from any domain in your connected Cloudflare — Raccoon sorts each one to its own domain. Empty right-hand line = self-canonical; a single right-hand line = applies to all.", "Không có domain khớp.": "No matching domains.", "Kiểm tra domain này": "Check this domain", "Kết nối": "Connection", "Lệnh gần đây của domain này": "Recent commands for this domain", "Lịch sử lệnh canonical": "Canonical command history", "Lọc quy tắc…": "Filter rules…", "Lọc theo domain hoặc đường dẫn…": "Filter by domain or path…", "Mỗi dòng 1 URL hoặc domain": "One URL or domain per line", "Mỗi dòng 1 URL đầy đủ": "One full URL per line", "Sửa trong ô Đặt canonical": "Edit in Set canonical", "Thu gọn": "Collapse", "Tìm domain…": "Search domain…", "Xem quy tắc": "View rules", "Xem tất cả": "View all", "cần URL đầy đủ có tên domain, vd": "needs a full URL with the domain, e.g.", "quy tắc": "rules", "Đã chép quy tắc lên ô Đặt canonical — sửa rồi bấm Thêm quy tắc & áp dụng": "Rules copied into Set canonical — edit them, then click Add rules & apply", "Đặt canonical": "Set canonical", "Theo quy tắc": "Rules only", "Mọi trang": "All pages", "Tắt": "Off", "Đổi chế độ": "Changed mode", "Bỏ tất cả quy tắc": "Remove all rules", "Dòng": "Line"});
   function T(vi) { return LANG() === "en" && EN[vi] ? EN[vi] : vi; }
@@ -108,7 +111,7 @@
     "cf.add": ["Thêm kết nối Cloudflare", "Added Cloudflare connection"], "cf.update": ["Sửa kết nối Cloudflare", "Updated Cloudflare connection"],
     "cf.remove": ["Gỡ kết nối Cloudflare", "Removed Cloudflare connection"], "redirect.apply": ["Áp dụng chuyển hướng", "Applied redirects"],
     "redirect.remove": ["Xóa chuyển hướng", "Deleted redirects"],
-    "canonical.set": ["Đặt canonical", "Set canonical"], "canonical.mode": ["Đổi chế độ canonical", "Changed canonical mode"], "canonical.clear": ["Bỏ tất cả quy tắc canonical", "Removed all canonical rules"], "monitor.alert": ["Cảnh báo giám sát", "Monitoring alert"],
+    "canonical.set": ["Đặt canonical", "Set canonical"], "canonical.mode": ["Đổi chế độ canonical", "Changed canonical mode"], "canonical.clear": ["Bỏ tất cả quy tắc canonical", "Removed all canonical rules"], "telegram.301": ["301 qua Telegram", "301 via Telegram"], "rotation.rotate": ["Xoay domain", "Rotated domain"], "rotation.save": ["Lưu danh sách xoay", "Saved rotation list"], "rotation.delete": ["Xoá danh sách xoay", "Deleted rotation list"], "telegram.link": ["Liên kết Telegram", "Linked Telegram"], "telegram.unlink": ["Ngắt liên kết Telegram", "Unlinked Telegram"], "monitor.alert": ["Cảnh báo giám sát", "Monitoring alert"],
   };
 
   /* ================= API ================= */
@@ -169,7 +172,7 @@
   var LOADING = '<div class="df-loading"><span class="df-spin"></span></div>';
 
   /* ================= Khung trang ================= */
-  var TABS = [["domains", "Tên miền"], ["bulk", "301 hàng loạt"], ["active", "Đang hoạt động"], ["canon", "Canonical"], ["conn", "Kết nối Cloudflare"], ["log", "Nhật ký"], ["guide", "Hướng dẫn"]];
+  var TABS = [["domains", "Tên miền"], ["bulk", "301 hàng loạt"], ["rotate", "Xoay domain"], ["active", "Đang hoạt động"], ["canon", "Canonical"], ["conn", "Kết nối Cloudflare"], ["log", "Nhật ký"], ["guide", "Hướng dẫn"]];
   var state = { tab: "domains", draft: null };
   var section;
 
@@ -254,7 +257,7 @@
       '<div id="df-body">' + LOADING + "</div>";
     $$(".df-tabs button", section).forEach(function (b) { b.onclick = function () { state.tab = b.getAttribute("data-tab"); render(); }; });
     var body = $("#df-body", section);
-    var fn = { domains: tabDomains, bulk: tabBulk, active: tabActive, canon: tabCanon, conn: tabConn, log: tabLog, guide: tabGuide }[state.tab];
+    var fn = { domains: tabDomains, bulk: tabBulk, rotate: tabRotate, active: tabActive, canon: tabCanon, conn: tabConn, log: tabLog, guide: tabGuide }[state.tab];
     Promise.resolve(fn(body)).catch(function (e) { body.innerHTML = errBox(e); });
   }
   function go(tab) { state.tab = tab; render(); }
@@ -594,6 +597,139 @@
       });
     };
     rows();
+  }
+
+  /* ================= Tab: Xoay domain ================= */
+  // Mỗi brand: danh sách domain theo thứ tự. "Xoay" = 301 domain đang chạy → domain kế tiếp (+ domain cũ trỏ thẳng sang) + canonical cho domain mới.
+  // Gọi được trên web hoặc nhắn Telegram "#301TÊNBRAND".
+  async function tabRotate(body) {
+    var d = await api("GET", "/rotation");
+    var cfg = d.cfg, brands = d.brands;
+    body.innerHTML =
+      '<div class="note" style="margin-bottom:14px">' + ICON_INFO + "<div>" +
+        T("Xoay domain: mỗi brand là một danh sách domain theo thứ tự. Mỗi lần xoay, domain đang chạy được 301 sang domain kế tiếp (cu.com/* → https://moi.com/$1), và domain mới được đặt canonical tự trỏ về chính nó.") +
+        "<br>" + T("Trên Telegram: liên kết chat ở tab Kết nối Cloudflare › Telegram, rồi nhắn") + ' <b class="df-mono">#301TÊNBRAND</b> ' + T("(vd #301GA888). Nhắn /xoay để xem tình trạng.") +
+      "</div></div>" +
+      '<div class="panel"><div class="phead" style="flex-wrap:wrap;gap:10px"><h2 style="font-size:1rem">' + T("Brand") + ' <span class="df-muted">(' + brands.length + ")</span></h2>" +
+        '<div class="df-row"><button class="btn" id="rt-new">' + T("+ Thêm brand") + "</button>" + (cfg.sheetUrl ? '<button class="btn ghost" id="rt-sync2">' + T("Đồng bộ Sheet") + "</button>" : "") + "</div></div>" +
+        '<div class="pbody" style="padding:0">' + (brands.length ?
+          '<div class="tbl-wrap df-tbl" style="border:0;border-radius:0"><table><thead><tr><th>' + T("Lệnh") + "</th><th>" + T("Đang chạy") + "</th><th>" + T("Kế tiếp") + "</th><th>" + T("Dự phòng") + "</th><th>" + T("Lần xoay gần nhất") + "</th><th></th></tr></thead><tbody>" +
+          brands.map(function (b, i) {
+            return "<tr><td><b class=\"df-mono\">#301" + esc(b.brand) + "</b></td>" +
+              '<td><span class="badge b-ok df-mono">' + esc(b.current || "—") + "</span></td>" +
+              '<td class="df-mono">' + (b.next ? esc(b.next) : '<span class="badge b-warn">' + T("Hết dự phòng") + "</span>") + "</td>" +
+              '<td class="df-num">' + b.remaining + " / " + b.domains.length + "</td>" +
+              '<td class="df-muted" style="white-space:nowrap">' + (b.lastAt ? fmtTime(b.lastAt) + '<div style="font-size:.7rem">' + esc(b.lastBy || "") + "</div>" : "—") + "</td>" +
+              '<td style="text-align:right;white-space:nowrap">' + (b.next ? '<button class="btn primary" style="padding:5px 12px;font-size:.76rem" data-rot="' + i + '">' + T("Xoay ngay") + "</button> " : "") +
+                '<button class="lnk" data-redit="' + i + '">' + T("Sửa") + '</button> · <button class="lnk df-danger" data-rdel="' + i + '">' + T("Xoá") + "</button></td></tr>";
+          }).join("") + "</tbody></table></div>"
+          : '<p class="df-muted" style="padding:20px;margin:0">' + T("Chưa có brand nào — nhập file Excel / Google Sheet hoặc thêm tay bên dưới.") + "</p>") +
+        '<div id="rt-res" style="padding:0 16px"></div></div></div>' +
+      '<div class="grid2" style="grid-template-columns:3fr 2fr;align-items:start;margin-top:16px">' +
+        '<div class="panel"><div class="phead"><h2 style="font-size:1rem" id="rt-ftitle">' + T("Thêm brand") + '</h2></div><div class="pbody">' +
+          '<input type="hidden" id="rt-old"><label class="fld"><span>' + T("Tên brand (dùng trong lệnh #301TÊN)") + '</span><input class="inp mono" id="rt-brand" placeholder="GA888" maxlength="24" style="text-transform:uppercase"></label>' +
+          '<label class="fld" style="margin-top:10px"><span>' + T("Danh sách domain theo thứ tự xoay — mỗi dòng 1 domain") + '</span><textarea class="inp mono" id="rt-doms" rows="7" placeholder="ga888-1.com\nga888-2.com\nga888-3.com"></textarea></label>' +
+          '<label class="fld" style="margin-top:10px"><span>' + T("Domain đang chạy") + '</span><select class="inp" id="rt-cur"></select></label>' +
+          '<div class="df-row" style="margin-top:12px"><button class="btn primary" id="rt-save">' + T("Lưu") + '</button><button class="btn ghost" id="rt-cancel" hidden>' + T("Hủy") + "</button></div></div></div>" +
+        '<div>' +
+          '<div class="panel"><div class="phead"><h2 style="font-size:1rem">' + T("File Excel / Google Sheet") + '</h2></div><div class="pbody">' +
+            '<p class="df-muted" style="margin:0 0 8px">' + T("Mỗi sheet (trang tính) đặt tên theo brand. Trong sheet, mỗi hàng một domain kèm số thứ tự — Raccoon xoay theo đúng số thứ tự đó. Hàng tiêu đề tự bỏ qua.") + "</p>" +
+            '<div class="tbl-wrap df-tbl" style="display:inline-block;margin:0 0 6px"><table style="font-size:.78rem"><thead><tr><th>STT</th><th>Domain</th></tr></thead><tbody><tr><td>1</td><td class="df-mono">ga888-1.com</td></tr><tr><td>2</td><td class="df-mono">ga888-2.com</td></tr><tr><td>3</td><td class="df-mono">ga888-3.com</td></tr></tbody></table></div>' +
+            '<p class="df-muted" style="margin:0 0 14px;font-size:.76rem">' + T("Ví dụ sheet tên “GA888” → lệnh #301GA888.") + "</p>" +
+            '<p style="margin:0 0 6px;font-weight:600;font-size:.84rem">' + T("Cách 1 — Google Sheet (tự cập nhật)") + "</p>" +
+            '<p class="df-muted" style="margin:0 0 8px;font-size:.8rem">' + T("Mở file Excel bằng Google Sheets, Chia sẻ ở chế độ “Bất kỳ ai có đường liên kết — Người xem”, dán link vào đây. Raccoon đọc lại trước mỗi lần xoay, nên thêm domain vào Sheet là xong.") + "</p>" +
+            '<input class="inp mono" id="rt-sheet" placeholder="https://docs.google.com/spreadsheets/d/…" value="' + esc(cfg.sheetUrl || "") + '">' +
+            '<div class="df-row" style="margin-top:10px"><button class="btn" id="rt-sync">' + T("Lưu & đồng bộ") + "</button>" + (cfg.sheetUrl ? '<button class="btn ghost" id="rt-unsheet">' + T("Bỏ liên kết Sheet") + "</button>" : "") + "</div>" +
+            (cfg.syncError ? '<div class="note df-warn" style="margin-top:10px">' + ICON_INFO + "<div>" + esc(cfg.syncError) + "</div></div>" : cfg.syncedAt ? '<p class="df-muted" style="margin:8px 0 0;font-size:.78rem">' + T("Đồng bộ lần cuối:") + " " + fmtTime(cfg.syncedAt) + "</p>" : "") +
+            '<p style="margin:16px 0 6px;font-weight:600;font-size:.84rem">' + T("Cách 2 — Tải file Excel lên (.xlsx)") + "</p>" +
+            '<p class="df-muted" style="margin:0 0 8px;font-size:.8rem">' + T("Nhập một lần; sửa file thì tải lại. Domain đang chạy của mỗi brand được giữ nguyên.") + "</p>" +
+            '<div class="df-row"><input type="file" id="rt-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" class="inp" style="max-width:100%"><button class="btn" id="rt-upload">' + T("Nhập file") + "</button></div>" +
+          "</div></div>" +
+          '<div class="panel" style="margin-top:16px"><div class="phead"><h2 style="font-size:1rem">' + T("Khi xoay") + '</h2></div><div class="pbody">' +
+            '<p class="df-muted" style="margin:0 0 4px;font-size:.8rem">' + T("Mỗi lần xoay chỉ tạo 301 giữa 2 domain liền nhau (đang chạy → kế tiếp); các domain cũ hơn giữ nguyên.") + "</p>" +
+            '<label class="fld" style="margin-top:10px"><span>' + T("Canonical cho domain mới") + '</span><select class="inp" id="rt-canon">' +
+              '<option value="all"' + (cfg.canonMode === "all" ? " selected" : "") + ">" + T("Mọi trang tự trỏ về chính nó") + "</option>" +
+              '<option value="off"' + (cfg.canonMode === "off" ? " selected" : "") + ">" + T("Không đổi canonical") + "</option></select></label>" +
+            '<p class="df-muted" style="margin:8px 0 0;font-size:.76rem">' + T("Canonical “mọi trang” chạy bằng Cloudflare Worker trên mọi request — gói Workers Free giới hạn 100.000 request/ngày cho cả tài khoản.") + "</p>" +
+            '<div class="df-row" style="margin-top:12px"><button class="btn" id="rt-cfg">' + T("Lưu tuỳ chọn") + "</button></div>" +
+          "</div></div></div></div>";
+
+    if (state.rotRes) { $("#rt-res").innerHTML = state.rotRes; state.rotRes = null; }
+    var doms = function () { return $("#rt-doms").value.split(/\r?\n/).map(function (x) { return x.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0].replace(/^www\./, ""); }).filter(Boolean); };
+    function fillCur(sel) {
+      var list = doms(), keep = sel != null ? sel : $("#rt-cur").value;
+      $("#rt-cur").innerHTML = list.map(function (x, i) { return '<option value="' + esc(x) + '">' + (i + 1) + ". " + esc(x) + "</option>"; }).join("");
+      if (keep && list.indexOf(keep) >= 0) $("#rt-cur").value = keep;
+    }
+    $("#rt-doms").addEventListener("input", function () { fillCur(); });
+    function editBrand(b) {
+      $("#rt-old").value = b ? b.brand : ""; $("#rt-brand").value = b ? b.brand : ""; $("#rt-doms").value = b ? b.domains.join("\n") : "";
+      fillCur(b ? b.current : null);
+      $("#rt-ftitle").textContent = b ? T("Sửa brand") + " " + b.brand : T("Thêm brand"); $("#rt-cancel").hidden = !b;
+      $("#rt-brand").scrollIntoView({ behavior: "smooth", block: "center" }); $("#rt-brand").focus();
+    }
+    $("#rt-new").onclick = function () { editBrand(null); };
+    $("#rt-cancel").onclick = function () { editBrand(null); };
+    $("#rt-save").onclick = function (e) {
+      busy(e.currentTarget, async function () {
+        await api("POST", "/rotation", { brand: $("#rt-brand").value, oldBrand: $("#rt-old").value || undefined, domains: doms(), current: $("#rt-cur").value });
+        toast(T("Đã lưu")); render();
+      });
+    };
+    $$("[data-redit]", body).forEach(function (b) { b.onclick = function () { editBrand(brands[+b.getAttribute("data-redit")]); }; });
+    $$("[data-rdel]", body).forEach(function (b) {
+      b.onclick = async function () {
+        var x = brands[+b.getAttribute("data-rdel")];
+        if (!(await confirmBox("<p style=\"margin:0\">" + T("Xoá danh sách brand") + " <b>" + esc(x.brand) + "</b>? " + T("Chuyển hướng đã tạo trên Cloudflare vẫn giữ nguyên.") + "</p>", T("Xoá"), true))) return;
+        busy(b, async function () { await api("POST", "/rotation/" + encodeURIComponent(x.brand) + "/delete"); render(); });
+      };
+    });
+    $$("[data-rot]", body).forEach(function (b) {
+      b.onclick = async function () {
+        var x = brands[+b.getAttribute("data-rot")];
+        var older = [];
+        if (!(await confirmBox("<p style=\"margin:0 0 8px\">" + T("Xoay") + " <b>#301" + esc(x.brand) + "</b>:</p>" +
+          '<p class="df-mono" style="margin:0">' + esc(x.current) + "/* → https://" + esc(x.next) + "/$1</p>" +
+          (older.length ? '<p class="df-muted" style="margin:8px 0 0">' + T("Domain cũ cũng trỏ sang") + " " + esc(x.next) + ": " + older.map(esc).join(", ") + "</p>" : "") +
+          (cfg.canonMode === "all" ? '<p class="df-muted" style="margin:8px 0 0">' + T("Canonical:") + " " + esc(x.next) + " " + T("tự trỏ về chính nó") + "</p>" : ""), T("Xoay ngay")))) return;
+        busy(b, async function () {
+          var r = await api("POST", "/rotation/" + encodeURIComponent(x.brand) + "/rotate");
+          var fb = []; (r.job.results || []).forEach(function (q) { if (q.fallback) fb = fb.concat(q.fallback); });
+          var errs = (r.job.results || []).filter(function (q) { return q.error; });
+          state.rotRes = '<div class="note ' + (r.ok && !errs.length ? "df-good" : "df-warn") + '" style="margin:14px 0">' + ICON_INFO + "<div><b>#301" + esc(r.brand) + ":</b> " + esc(r.from) + " → " + esc(r.to) + (r.ok ? " ✓" : " — " + T("chưa tạo được 301")) +
+            (r.job.applied.length ? "<br>" + T("Đã tạo") + " " + r.job.applied.length + " " + T("chuyển hướng") : "") + (r.job.skipped ? " · " + T("bỏ qua") + " " + r.job.skipped : "") +
+            (fb.length ? "<br>" + T("Hết lượt Page Rule, đã dùng Redirect Rule:") + " " + fb.map(esc).join(", ") : "") +
+            errs.map(function (q) { return "<br>✕ " + esc(q.connName) + ": " + esc(M(q.error)); }).join("") +
+            (r.canonical ? "<br>Canonical: " + (r.canonical.ok ? "✓" : esc(r.canonical.error)) : "") +
+            (r.syncWarn ? "<br>⚠ " + esc(r.syncWarn) : "") + "</div></div>";
+          render();
+        });
+      };
+    });
+    var syncBtn = function (e, url) {
+      busy(e.currentTarget, async function () {
+        var r = await api("POST", "/rotation/sync", { url: url });
+        toast(T("Đã đồng bộ") + " " + r.brands + " brand" + (r.changes.length ? " · " + r.changes.length + " " + T("thay đổi") : ""));
+        render();
+      });
+    };
+    $("#rt-sync").onclick = function (e) { var u = $("#rt-sheet").value.trim(); if (!u) return toast(T("Dán link Google Sheet trước")); syncBtn(e, u); };
+    if ($("#rt-sync2")) $("#rt-sync2").onclick = function (e) { syncBtn(e); };
+    $("#rt-upload").onclick = function (e) {
+      var f = $("#rt-file").files[0];
+      if (!f) return toast(T("Chọn file Excel trước"));
+      if (!/\.xlsx$/i.test(f.name)) return toast(T("Chỉ nhận file .xlsx — trong Excel chọn Lưu thành › Excel Workbook (.xlsx)"));
+      if (f.size > 180 * 1024) return toast(T("File quá lớn (tối đa 180 KB) — chỉ giữ các sheet danh sách domain"));
+      busy(e.currentTarget, async function () {
+        var b64 = await new Promise(function (ok, no) { var rd = new FileReader(); rd.onload = function () { ok(String(rd.result).split(",")[1] || ""); }; rd.onerror = no; rd.readAsDataURL(f); });
+        var r = await api("POST", "/rotation/import", { data: b64 });
+        toast(T("Đã nhập") + " " + r.brands + " brand" + (r.changes.length ? " · " + r.changes.length + " " + T("thay đổi") : "") + (r.skipped && r.skipped.length ? " · " + T("bỏ qua sheet:") + " " + r.skipped.join(", ") : ""));
+        render();
+      });
+    };
+    if ($("#rt-unsheet")) $("#rt-unsheet").onclick = function (e) { busy(e.currentTarget, async function () { await api("POST", "/rotation/cfg", { sheetUrl: "" }); render(); }); };
+    $("#rt-cfg").onclick = function (e) { busy(e.currentTarget, async function () { await api("POST", "/rotation/cfg", { canonMode: $("#rt-canon").value }); toast(T("Đã lưu")); }); };
+    fillCur();
   }
 
   /* ================= Tab: Canonical ================= */
@@ -1144,7 +1280,47 @@
           "<li>Account Resources: Include → (your account) · Zone Resources: Include → All zones from an account</li></ol>" +
         '<p class="df-muted" style="margin:10px 0 0">' + T("Mẹo: nếu một email được mời làm thành viên ở nhiều tài khoản Cloudflare, tạo token bằng email đó và chọn “All accounts” — một token bao luôn mọi tài khoản.") + "</p>" +
         '<div class="note" style="margin-top:12px">' + ICON_INFO + "<div>" + T("Token được mã hóa trên máy chủ và chỉ tài khoản của bạn dùng được. Raccoon chỉ dùng token để đọc danh sách domain, tạo chuyển hướng và bản ghi DNS cho chuyển hướng.") + "</div></div>" +
-      "</div></div></div>";
+      "</div></div></div>" +
+      '<div class="panel" id="df-tg" style="margin-top:16px"><div class="phead"><div><h2 style="font-size:1rem">' + T("Telegram — tạo 301 bằng lệnh chat") + '</h2><p class="df-muted" style="margin:6px 0 0">' +
+        T("Liên kết một chat Telegram với tài khoản này để gõ /301 cu.com moi.com ngay trong Telegram. Bot luôn gửi bản xem trước, chỉ khi bấm Áp dụng mới đổi trên Cloudflare.") + '</p></div></div>' +
+        '<div class="pbody" id="df-tg-body">' + LOADING + "</div></div>";
+    loadTg();
+
+    function loadTg() {
+      var box = $("#df-tg-body"); if (!box) return;
+      api("GET", "/telegram").then(function (d) {
+        var bots = d.bots || [];
+        if (!bots.length) { box.innerHTML = '<div class="note df-warn">' + ICON_INFO + "<div>" + T("Máy chủ chưa cấu hình bot Telegram (TELEGRAM_BOT_TOKEN hoặc SITEWATCH_BOT_TOKEN). Nhờ quản trị viên thêm token bot và PUBLIC_URL rồi deploy lại.") + "</div></div>"; return; }
+        box.innerHTML =
+          (d.webhook ? "" : '<div class="note df-warn" style="margin-bottom:12px">' + ICON_INFO + "<div>" + T("Thiếu PUBLIC_URL nên bot chưa nhận được lệnh.") + "</div></div>") +
+          '<ol class="df-muted" style="padding-left:18px;margin:0 0 12px;line-height:1.7">' +
+            "<li>" + T("Mở bot") + " " + bots.map(function (b) { return '<a href="https://t.me/' + esc(b.username) + '" target="_blank" rel="noopener" style="color:var(--accent)">@' + esc(b.username) + "</a>"; }).join(" " + T("hoặc") + " ") + " " + T("(hoặc thêm bot vào nhóm của bạn).") + "</li>" +
+            "<li>" + T("Bấm “Tạo mã liên kết” bên dưới rồi gửi cho bot:") + ' <span class="df-mono">/lienket MÃ</span></li>' +
+            "<li>" + T("Gõ") + ' <span class="df-mono">/301 cu.com moi.com</span> ' + T("→ xem trước → bấm Áp dụng. Mặc định tạo Page Rule cu.com/* → https://moi.com/$1. Gõ /301 để xem thêm tuỳ chọn.") + "</li></ol>" +
+          '<div class="df-row"><button class="btn primary" id="df-tg-code">' + T("Tạo mã liên kết") + '</button><span id="df-tg-out"></span></div>' +
+          '<div class="df-sub" style="margin-top:16px">' + T("Chat đã liên kết") + " (" + d.links.length + ")</div>" +
+          (d.links.length ? '<div class="tbl-wrap df-tbl" style="margin-top:6px"><table><thead><tr><th>' + T("Chat") + "</th><th>" + T("Người ra lệnh") + "</th><th>" + T("Liên kết lúc") + "</th><th></th></tr></thead><tbody>" +
+            d.links.map(function (l, i) {
+              return "<tr><td><b>" + esc(l.title || l.chatId) + '</b><div class="df-muted df-mono" style="font-size:.7rem">' + esc(l.chatId) + '</div></td><td>' + esc(l.tgUser || l.userId) + '</td><td class="df-muted">' + fmtTime(l.createdAt) +
+                '</td><td style="text-align:right"><button class="lnk df-danger" data-tgun="' + i + '">' + T("Ngắt liên kết") + "</button></td></tr>";
+            }).join("") + "</tbody></table></div>" : '<p class="df-muted" style="margin:6px 0 0">' + T("Chưa có chat nào.") + "</p>") +
+          '<p class="df-muted" style="margin:12px 0 0;font-size:.78rem">' + T("Trong nhóm, chỉ cần một người gửi /lienket — sau đó mọi thành viên đều ra lệnh 301 được. Nhớ tắt privacy mode của bot (BotFather › /setprivacy › Disable) hoặc cho bot làm admin nhóm. Mỗi lệnh đều ghi vào Nhật ký.") + "</p>";
+        $("#df-tg-code").onclick = function (e) {
+          busy(e.currentTarget, async function () {
+            var r = await api("POST", "/telegram/code");
+            $("#df-tg-out").innerHTML = '<span class="df-mono" style="font-size:1.05rem;font-weight:700;letter-spacing:.08em;color:var(--fg)">/lienket ' + esc(r.code) + '</span> <button class="lnk" id="df-tg-copy">' + T("Chép") + '</button> <span class="df-muted">· ' + T("dùng trong") + " " + r.ttlMin + " " + T("phút") + "</span>";
+            $("#df-tg-copy").onclick = function () { try { navigator.clipboard.writeText("/lienket " + r.code); toast(T("Đã chép")); } catch (x) {} };
+          });
+        };
+        $$("[data-tgun]", box).forEach(function (b) {
+          b.onclick = async function () {
+            var l = d.links[+b.getAttribute("data-tgun")];
+            if (!(await confirmBox("<p style=\"margin:0\">" + T("Ngắt liên kết chat") + " <b>" + esc(l.title || l.chatId) + "</b>? " + T("Lệnh 301 từ chat này sẽ không còn chạy.") + "</p>", T("Ngắt liên kết"), true))) return;
+            busy(b, async function () { await api("POST", "/telegram/unlink", { chatId: l.chatId, userId: l.userId, title: l.title }); loadTg(); });
+          };
+        });
+      }).catch(function (e) { box.innerHTML = errBox(e); });
+    }
 
     function resetForm() { $("#df-cid").value = ""; $("#df-cname").value = ""; $("#df-ctok").value = ""; $("#df-cnote").value = ""; $("#df-ftitle").textContent = T("Thêm kết nối"); $("#df-ccancel").hidden = true; }
     function showPerm(c) {

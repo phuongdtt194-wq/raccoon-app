@@ -18,7 +18,7 @@ const { aiDraft } = require("../services/ai");
 const store = require("../services/store");
 const { runCampaign, handleCallback, handleMessage, testTelegram } = require("../services/monitor");
 const { provider: serpProvider } = require("../services/serp");
-const { getBotInfo } = require("../services/telegram");
+const { getBotInfo, sendTelegram, answerCallback, editMessageText } = require("../services/telegram");
 const auth = require("../services/auth");
 const { lookupRegistrar, PORTALS } = require("../registrars");
 const sitewatch = require("../services/sitewatch");
@@ -463,6 +463,14 @@ router.post("/telegram/webhook", async (req, res) => {
   res.json({ ok: true }); // trả lời nhanh để Telegram không gửi lại
   const upd = req.body || {};
   try {
+    // Lệnh 301 (/301, /301ds, /lienket…) và nút Áp dụng / Huỷ của nó
+    let tg301 = null;
+    try { tg301 = require("../services/defense/tg301"); } catch (e) { /* module chưa có */ }
+    if (tg301 && await tg301.handle(upd, {
+      send: (chatId, text, buttons) => sendTelegram(text, chatId, buttons),
+      answer: (id, text) => answerCallback(id, text),
+      edit: (chatId, msgId, text) => editMessageText(chatId, msgId, text),
+    })) return;
     if (upd.callback_query) await handleCallback(upd);     // nút bấm (Duyệt & gửi / Bỏ qua)
     else if (upd.message) await handleMessage(upd);        // lệnh text (/quet, /baocao, /ds)
   } catch (e) { console.error("telegram webhook:", e.message); }
