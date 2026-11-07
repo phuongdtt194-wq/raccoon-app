@@ -181,23 +181,26 @@ async function handle(update, io) {
 }
 
 function fmtRotate(r) {
-  let t = (r.ok ? "✔️" : "❌") + " <b>#301" + esc(r.brand) + "</b>: <code>" + esc(r.from) + "</code> → <code>" + esc(r.to) + "</code>\n";
   const main = (r.job.applied || []).some((a) => String(a.source).split("/")[0] === r.from);
-  t += main ? "• 301 " + esc(r.from) + "/* → https://" + esc(r.to) + "/$1 ✅\n" : "• 301 cho " + esc(r.from) + " chưa tạo được\n";
-  if (r.older.length) {
-    const done = (r.job.applied || []).map((a) => String(a.source).split("/")[0]);
-    const ok = r.older.filter((d) => done.indexOf(d) >= 0), miss = r.older.filter((d) => done.indexOf(d) < 0);
-    if (ok.length) t += "• Domain cũ trỏ thẳng sang " + esc(r.to) + ": " + ok.map(esc).join(", ") + "\n";
-    if (miss.length) t += "• Bỏ qua (không còn trong Cloudflare hoặc lỗi): " + miss.map(esc).join(", ") + "\n";
-  }
+  let t = (main ? "✅" : "❌") + " <b>#301" + esc(r.brand) + "</b>\n\n";
+  t += main
+    ? "🔀 <b>Đã 301</b> <code>" + esc(r.from) + "</code> → <code>" + esc(r.to) + "</code>\n    (" + esc(r.from) + "/* → https://" + esc(r.to) + "/$1)\n"
+    : "🔀 <b>Chưa 301 được</b> <code>" + esc(r.from) + "</code> → <code>" + esc(r.to) + "</code>\n";
   (r.job.results || []).forEach((x) => {
-    if (x.error) t += "• ❌ " + esc(x.connName || "") + ": " + esc(M(x.error)) + "\n";
-    if (x.fallback && x.fallback.length) t += "• ↪️ Hết lượt Page Rule, đã dùng Redirect Rule: " + x.fallback.map(esc).join(", ") + "\n";
+    if (x.error) t += "    ❌ " + esc(x.connName || "") + ": " + esc(M(x.error)) + "\n";
+    if (x.fallback && x.fallback.length) t += "    ↪️ Hết lượt Page Rule nên dùng Redirect Rule\n";
   });
-  if (r.canonMode === "all") t += r.canonical ? (r.canonical.ok ? "• Canonical " + esc(r.to) + " tự trỏ về chính nó ✅\n" : "• ⚠️ Canonical chưa đặt được: " + esc(r.canonical.error) + "\n") : "";
-  if (r.syncWarn) t += "• ⚠️ Không đọc được Google Sheet, dùng danh sách đã lưu: " + esc(r.syncWarn) + "\n";
-  if (r.ok) t += "\nĐang chạy: <b>" + esc(r.to) + "</b>" + (r.next ? " · lần sau: " + esc(r.next) + " (còn " + r.remaining + " dự phòng)" : " · ⚠️ <b>hết domain dự phòng</b> — thêm domain vào danh sách");
+  t += fmtCanon(r.to, r.canonMode, r.canonical, main);
+  if (r.syncWarn) t += "⚠️ Không đọc được Google Sheet, dùng danh sách đã lưu: " + esc(r.syncWarn) + "\n";
+  if (main) t += "\n▶️ Đang chạy: <b>" + esc(r.to) + "</b>" + (r.next ? "\n⏭ Lần sau: " + esc(r.next) + " (còn " + r.remaining + " dự phòng)" : "\n⚠️ <b>Hết domain dự phòng</b> — thêm domain vào danh sách");
   return t;
+}
+// Dòng báo canonical cho domain đích
+function fmtCanon(host, mode, res, applied) {
+  if (!applied) return "";
+  if (mode !== "all") return "🏷 Canonical <code>" + esc(host) + "</code>: <b>không đổi</b> (đang tắt ở web › 301 tự động › Khi xoay)\n";
+  if (res && res.ok) return "🏷 <b>Đã set canonical</b> <code>" + esc(host) + "</code> — mọi trang trỏ về chính " + esc(host) + "\n";
+  return "🏷 <b>Chưa set được canonical</b> <code>" + esc(host) + "</code>" + (res && res.error ? ": " + esc(res.error) : "") + "\n";
 }
 
 async function doRotate(io, chatId, owner, brand, who) {
@@ -280,7 +283,22 @@ async function onButton(q, io) {
   if (j.status === "running") { await io.send(chatId, "⏳ Vẫn đang chạy — xem kết quả ở tab Đang hoạt động trên web."); return; }
   if (j.status === "error") { await io.send(chatId, "❌ Lỗi: " + esc(M(j.error))); return; }
   await store.log(job.owner, "telegram.301", job.who + ": " + (j.applied || []).slice(0, 30).map((x) => x.source + " → " + x.target).join("; "));
-  let t = "✔️ <b>Đã áp dụng " + (j.applied || []).length + " chuyển hướng</b> (" + KIND[job.opt.mode] + ")\n";
+  // Canonical cho domain đích của các lệnh 301 cả domain (theo tuỳ chọn ở tab 301 tự động)
+  const hostOf = (u) => String(u || "").replace(/^https?:\/\//i, "").split(/[/?#]/)[0].toLowerCase();
+  const targets = [...new Set((j.applied || []).filter((a) => /^[^/]+\/?$/.test(String(a.source))).map((a) => hostOf(a.target)).filter(Boolean))].slice(0, 20);
+  let canonMode = "off";
+  try { canonMode = (await store.rotCfg(job.owner)).canonMode; } catch (e) { /* mặc định không đổi */ }
+  const canonRes = {};
+  if (canonMode === "all") {
+    for (const h of targets) {
+      try { await require("./canonical").setMode(job.owner, h, "all", false); canonRes[h] = { ok: true }; }
+      catch (e) { canonRes[h] = { ok: false, error: e.vi || e.message }; }
+    }
+  }
+  let t = "✅ <b>Đã 301 " + (j.applied || []).length + " chuyển hướng</b> (" + KIND[job.opt.mode] + ")\n\n";
+  (j.applied || []).slice(0, 30).forEach((a) => { t += "🔀 <code>" + esc(String(a.source).replace(/\/$/, "")) + "</code> → <code>" + esc(hostOf(a.target) && /^[^/]+\/?$/.test(String(a.source)) ? hostOf(a.target) : a.target) + "</code>\n"; });
+  if ((j.applied || []).length > 30) t += "… và " + (j.applied.length - 30) + " dòng khác\n";
+  if (targets.length) t += "\n" + targets.map((h) => fmtCanon(h, canonMode, canonRes[h], true)).join("");
   (j.results || []).forEach((r) => {
     t += "\n" + (r.error ? "❌ " : "✅ ") + esc(r.connName || "") + ": thêm " + (r.added || 0) + ", thay " + (r.replaced || 0) +
       (r.removed ? ", gỡ rule cũ " + r.removed : "") + (r.dnsCreated ? ", tạo DNS " + r.dnsCreated : "") +
