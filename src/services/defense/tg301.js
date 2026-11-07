@@ -59,15 +59,11 @@ function showRule(r, opt) {
 const KIND = { pagerule: "Page Rule", rule: "Redirect Rule", bulk: "Bulk Redirect" };
 
 function helpText(linked) {
-  return "🔀 <b>Chuyển hướng 301 qua Telegram</b>\n\n" +
-    "<code>/301 cu.com moi.com</code> — chuyển cả domain, giữ đường dẫn (cu.com/* → https://moi.com/$1)\n" +
-    "Nhiều domain: mỗi dòng một cặp\n<code>/301\ncu1.com moi.com\ncu2.com moi.com/trang-dich</code>\n\n" +
-    "Tuỳ chọn thêm vào lệnh: <code>#302</code> mã khác · <code>#www</code> gồm cả www &amp; subdomain · <code>#rule</code> dùng Redirect Rules · <code>#nopath</code> không giữ đường dẫn\n\n" +
-    "<code>/301ds</code> [từ khoá] — chuyển hướng đang chạy\n" +
-    "<code>#301A</code> — <b>301 tự động</b> brand A sang domain kế tiếp trong danh sách (301 + canonical) · <code>/xoay</code> xem tình trạng các brand\n" +
-    "<code>/huylienket</code> — ngắt liên kết chat này\n\n" +
-    (linked ? "Bot luôn gửi <b>bản xem trước</b>; chỉ khi bạn bấm <b>Áp dụng</b> mới đổi trên Cloudflare."
-      : "⚠️ Chat này chưa liên kết tài khoản Raccoon. Vào Raccoon › <b>Bảo vệ</b> › <b>Kết nối Cloudflare</b> › <b>Telegram</b> để lấy mã, rồi gửi <code>/lienket MÃ</code>.");
+  if (!linked) return "⚠️ Nhóm/chat này chưa liên kết Raccoon. Trên web Raccoon › <b>Kết nối Cloudflare</b> › <b>Telegram</b> bấm <b>Tạo mã liên kết</b>, rồi gửi <code>/lienket MÃ</code>.";
+  return "<code>#301TÊNBRAND</code> — 301 sang domain kế tiếp (vd <code>#301GA888</code>)\n" +
+    "<code>/xoay</code> — xem domain đang chạy của các brand\n" +
+    "<code>/301 cu.com moi.com</code> — 301 tay (nhiều cặp: mỗi dòng 1 cặp)\n" +
+    "<code>/301ds</code> — các chuyển hướng đang chạy";
 }
 
 // ---------- Xử lý ----------
@@ -106,8 +102,7 @@ async function handle(update, io) {
     const title = msg.chat.type === "private" ? "Chat riêng " + who : (msg.chat.title || "Nhóm") + "";
     await store.tgLink(c.owner, { chatId, userId, title, tgUser: who });
     await store.log(c.owner, "telegram.link", title + " · " + who);
-    await reply("✅ Đã liên kết với tài khoản Raccoon <b>" + esc(c.owner) + "</b>." +
-      (msg.chat.type === "private" ? "" : "\nMọi thành viên trong nhóm này đều ra lệnh 301 được (gửi đúng cú pháp). Lưu ý: bot phải tắt privacy mode (BotFather › /setprivacy › Disable) hoặc là admin nhóm thì mới đọc được tin nhắn #301.") + "\n\n" + helpText(true));
+    await reply("✅ Đã liên kết với Raccoon <b>" + esc(c.owner) + "</b>." + (msg.chat.type === "private" ? "" : " Ai trong nhóm cũng ra lệnh được.") + "\n\n" + helpText(true));
     return true;
   }
 
@@ -156,27 +151,17 @@ async function handle(update, io) {
   const lines = text.split("\n").filter(Boolean);
   if (!lines.length) { await reply(helpText(true)); return true; }
   if (lines.length > MAX_LINES) { await reply("Mỗi lệnh Telegram tối đa " + MAX_LINES + " dòng. Danh sách dài hơn hãy dùng tab 301 hàng loạt trên web."); return true; }
-  await reply("⏳ Đang kiểm tra " + lines.length + " dòng trên Cloudflare…");
+  await reply("⏳ Đang 301 " + lines.length + " dòng…");
   let p;
   try { p = await redirects.plan(owner, text, opt); } catch (e) { await reply("❌ " + esc(e.vi || e.message)); return true; }
   const ok = p.rows.filter((r) => !r.issues.length && r.connId && !r.unchanged);
   const same = p.rows.filter((r) => r.unchanged);
   const bad = p.rows.filter((r) => r.issues.length);
-  let t = "🔀 <b>Xem trước chuyển hướng " + opt.statusCode + "</b> · " + KIND[opt.mode] + "\n";
-  if (ok.length) t += "\n✅ <b>Sẽ tạo " + ok.length + "</b>:\n" + ok.slice(0, 25).map((r) => "• " + showRule(r, opt) +
-    ((r.overrides || []).length ? " <i>(thay " + r.overrides.length + " rule cũ)</i>" : "") + (r.dns === "missing" ? " <i>(tạo DNS)</i>" : "") +
-    (r.warnings || []).map((w) => "\n   ⚠️ " + esc(M(w))).join("")).join("\n") + (ok.length > 25 ? "\n… +" + (ok.length - 25) : "") + "\n";
-  if (same.length) t += "\n➖ Không đổi (đã có sẵn): " + same.slice(0, 10).map((r) => esc(r.host)).join(", ") + (same.length > 10 ? " …" : "") + "\n";
-  if (bad.length) t += "\n❌ <b>Bỏ qua " + bad.length + "</b>:\n" + bad.slice(0, 15).map((r) => "• dòng " + r.line + " <code>" + esc(r.raw) + "</code> — " + esc(M(r.issues[0]))).join("\n") + "\n";
-  (p.connectionErrors || []).forEach((e) => { t += "\n⚠️ Kết nối " + esc(e.connName) + ": " + esc(M(e.error)); });
-  if (!ok.length) { await reply(t + "\nKhông có dòng nào để áp dụng."); return true; }
-  for (const [k, v] of pending) if (Date.now() - v.at > PENDING_TTL) pending.delete(k);
-  const id = crypto.randomBytes(8).toString("hex");
-  pending.set(id, { owner, chatId: String(chatId), userId: String(userId), text, opt, at: Date.now(), who, n: ok.length });
-  await reply(t + "\nBấm <b>Áp dụng</b> trong " + PENDING_TTL / 60e3 + " phút để tạo trên Cloudflare.", [[
-    { text: "✅ Áp dụng " + ok.length + " dòng", callback_data: "r301:ok:" + id },
-    { text: "✖ Huỷ", callback_data: "r301:no:" + id },
-  ]]);
+  const skipInfo = (bad.length ? "❌ <b>Bỏ qua " + bad.length + " dòng</b>:\n" + bad.slice(0, 15).map((r) => "• <code>" + esc(r.raw) + "</code> — " + esc(M(r.issues[0]))).join("\n") + "\n" : "") +
+    (same.length ? "➖ Đã có sẵn, không đổi: " + same.slice(0, 10).map((r) => esc(r.host)).join(", ") + "\n" : "") +
+    (p.connectionErrors || []).map((e) => "⚠️ Kết nối " + esc(e.connName) + ": " + esc(M(e.error)) + "\n").join("");
+  if (!ok.length) { await reply((skipInfo || "Không có dòng nào để 301.") .trim()); return true; }
+  await applyJob(io, chatId, { owner, text: ok.map((r) => r.raw).join("\n"), opt, who, n: ok.length, skipInfo });
   return true;
 }
 
@@ -217,17 +202,6 @@ async function rotateFromChat(io, link, msg, brandRaw) {
   let p;
   try { p = await rotationMod().preview(link.owner, brandRaw, { sync: true }); } catch (e) { await io.send(chatId, "❌ " + esc(e.vi || e.message)); return; }
   if (!p.next) { await io.send(chatId, "⚠️ Brand <b>" + esc(p.brand) + "</b> đang ở domain cuối (<code>" + esc(p.current) + "</code>). Thêm domain dự phòng vào danh sách trước."); return; }
-  // Vừa xoay brand này trong 10 phút → hỏi lại cho chắc (tránh lỡ gửi #301 hai lần là nhảy 2 domain)
-  if (p.lastAt && Date.now() - new Date(p.lastAt).getTime() < ROTATE_COOLDOWN) {
-    for (const [k, v] of pending) if (Date.now() - v.at > PENDING_TTL) pending.delete(k);
-    const id = crypto.randomBytes(8).toString("hex");
-    pending.set(id, { type: "rot", owner: link.owner, chatId: String(chatId), userId: String(msg.from.id), brand: p.brand, from: p.current, at: Date.now(), who });
-    const mins = Math.max(1, Math.round((Date.now() - new Date(p.lastAt).getTime()) / 60e3));
-    await io.send(chatId, "⚠️ <b>#301" + esc(p.brand) + "</b> vừa xoay " + mins + " phút trước (" + esc(p.lastBy || "") + ").\nXoay tiếp: <code>" + esc(p.current) + "</code> → <code>" + esc(p.next) + "</code>?", [[
-      { text: "✅ Xoay tiếp", callback_data: "r301:ok:" + id }, { text: "✖ Thôi", callback_data: "r301:no:" + id },
-    ]]);
-    return;
-  }
   await doRotate(io, chatId, link.owner, p.brand, who);
 }
 
@@ -268,6 +242,10 @@ async function onButton(q, io) {
   }
   await io.answer(q.id, "Đang áp dụng…");
   await io.edit(chatId, msgId, "⏳ Đang tạo " + job.n + " chuyển hướng trên Cloudflare…");
+  await applyJob(io, chatId, job);
+}
+
+async function applyJob(io, chatId, job) {
   let j;
   try {
     j = await redirects.startApply(job.owner, job.text, job.opt);
@@ -295,18 +273,18 @@ async function onButton(q, io) {
       catch (e) { canonRes[h] = { ok: false, error: e.vi || e.message }; }
     }
   }
-  let t = "✅ <b>Đã 301 " + (j.applied || []).length + " chuyển hướng</b> (" + KIND[job.opt.mode] + ")\n\n";
-  (j.applied || []).slice(0, 30).forEach((a) => { t += "🔀 <code>" + esc(String(a.source).replace(/\/$/, "")) + "</code> → <code>" + esc(hostOf(a.target) && /^[^/]+\/?$/.test(String(a.source)) ? hostOf(a.target) : a.target) + "</code>\n"; });
-  if ((j.applied || []).length > 30) t += "… và " + (j.applied.length - 30) + " dòng khác\n";
-  if (targets.length) t += "\n" + targets.map((h) => fmtCanon(h, canonMode, canonRes[h], true)).join("");
+  const n = (j.applied || []).length;
+  let t = (n ? "✅ <b>Đã 301 " + n + " domain</b>" : "❌ <b>Chưa 301 được</b>") + "\n\n";
+  (j.applied || []).slice(0, 30).forEach((a) => { t += "🔀 <code>" + esc(String(a.source).replace(/\/$/, "")) + "</code> → <code>" + esc(/^[^/]+\/?$/.test(String(a.source)) ? hostOf(a.target) : a.target) + "</code>\n"; });
+  if (n > 30) t += "… và " + (n - 30) + " dòng khác\n";
+  if (targets.length) t += targets.map((h) => fmtCanon(h, canonMode, canonRes[h], true)).join("");
   (j.results || []).forEach((r) => {
-    t += "\n" + (r.error ? "❌ " : "✅ ") + esc(r.connName || "") + ": thêm " + (r.added || 0) + ", thay " + (r.replaced || 0) +
-      (r.removed ? ", gỡ rule cũ " + r.removed : "") + (r.dnsCreated ? ", tạo DNS " + r.dnsCreated : "") +
-      (r.error ? "\n   " + esc(M(r.error)) : "") +
-      (r.fallback && r.fallback.length ? "\n   ↪️ Hết lượt Page Rule nên dùng Redirect Rule (vẫn giữ đường dẫn): " + r.fallback.slice(0, 10).map(esc).join(", ") : "");
+    if (r.error) t += "❌ " + esc(r.connName || "") + ": " + esc(M(r.error)) + "\n";
+    if (r.fallback && r.fallback.length) t += "↪️ Hết lượt Page Rule nên dùng Redirect Rule: " + r.fallback.slice(0, 10).map((x) => esc(String(x).replace(/\/$/, ""))).join(", ") + "\n";
   });
-  if (j.skipped) t += "\n\nBỏ qua " + j.skipped + " dòng lỗi.";
-  t += "\n\nĐợi ~1 phút để Cloudflare cập nhật, rồi gõ <code>/301ds " + esc(((j.applied || [])[0] || {}).source ? String(j.applied[0].source).split("/")[0] : "") + "</code> để xem lại.";
+  if (j.skipped) t += "Bỏ qua " + j.skipped + " dòng lỗi.\n";
+  if (job.skipInfo) t += "\n" + job.skipInfo.trim();
+  t = t.trim();
   await io.send(chatId, t);
 }
 
