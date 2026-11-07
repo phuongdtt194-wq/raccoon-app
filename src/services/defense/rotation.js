@@ -240,7 +240,7 @@ async function preview(owner, brand, { sync = false } = {}) {
   const k = brandKey(brand);
   if (sync) { const c = await store.rotCfg(owner); if (c.sheetUrl) { try { await syncSheet(owner); } catch (e) { /* dùng danh sách đã lưu */ } } }
   const r = await store.rotGet(owner, k);
-  if (!r) throw new DErr(404, `Chưa có brand ${k} — thêm danh sách ở tab Xoay domain hoặc đồng bộ Google Sheet`, `Brand ${k} not found`);
+  if (!r) throw new DErr(404, `Chưa có brand ${k} — thêm danh sách ở tab 301 tự động hoặc đồng bộ Google Sheet`, `Brand ${k} not found`);
   return Object.assign(view(r), { cfg: await store.rotCfg(owner) });
 }
 
@@ -254,7 +254,7 @@ async function rotate(owner, brand, { by = "web", skipSync = false } = {}) {
     let syncWarn = null;
     if (cfg.sheetUrl && !skipSync) { try { await syncSheet(owner); } catch (e) { syncWarn = e.vi || e.message; } }
     const r = await store.rotGet(owner, k);
-    if (!r) throw new DErr(404, `Chưa có brand ${k} — thêm danh sách ở tab Xoay domain hoặc đồng bộ Google Sheet`, `Brand ${k} not found`);
+    if (!r) throw new DErr(404, `Chưa có brand ${k} — thêm danh sách ở tab 301 tự động hoặc đồng bộ Google Sheet`, `Brand ${k} not found`);
     const from = r.domains[r.idx], to = r.domains[r.idx + 1];
     if (!to) throw new DErr(400, `Brand ${k} đang ở domain cuối (${from}) — thêm domain dự phòng vào danh sách trước`, `Brand ${k} is on its last domain (${from}) — add a spare domain first`);
     // Chỉ đụng 2 domain liền nhau: domain đang chạy → domain kế tiếp. Domain cũ hơn giữ nguyên rule cũ.

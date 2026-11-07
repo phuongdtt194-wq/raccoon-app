@@ -64,7 +64,7 @@ function helpText(linked) {
     "Nhiều domain: mỗi dòng một cặp\n<code>/301\ncu1.com moi.com\ncu2.com moi.com/trang-dich</code>\n\n" +
     "Tuỳ chọn thêm vào lệnh: <code>#302</code> mã khác · <code>#www</code> gồm cả www &amp; subdomain · <code>#rule</code> dùng Redirect Rules · <code>#nopath</code> không giữ đường dẫn\n\n" +
     "<code>/301ds</code> [từ khoá] — chuyển hướng đang chạy\n" +
-    "<code>#301A</code> — <b>xoay domain</b> brand A sang domain kế tiếp trong danh sách (301 + canonical) · <code>/xoay</code> xem tình trạng các brand\n" +
+    "<code>#301A</code> — <b>301 tự động</b> brand A sang domain kế tiếp trong danh sách (301 + canonical) · <code>/xoay</code> xem tình trạng các brand\n" +
     "<code>/huylienket</code> — ngắt liên kết chat này\n\n" +
     (linked ? "Bot luôn gửi <b>bản xem trước</b>; chỉ khi bạn bấm <b>Áp dụng</b> mới đổi trên Cloudflare."
       : "⚠️ Chat này chưa liên kết tài khoản Raccoon. Vào Raccoon › <b>Bảo vệ</b> › <b>Kết nối Cloudflare</b> › <b>Telegram</b> để lấy mã, rồi gửi <code>/lienket MÃ</code>.");
@@ -128,8 +128,8 @@ async function handle(update, io) {
   if (cmd === "xoay" || cmd === "rotate") {
     if (arg) { await rotateFromChat(io, link, msg, arg.split(/\s+/)[0].replace(/^#?(301)?/i, "")); return true; }
     const data = await rotationMod().list(owner);
-    if (!data.brands.length) { await reply("Chưa có brand nào. Vào Raccoon › Bảo vệ › <b>Xoay domain</b> để nhập danh sách hoặc nối Google Sheet."); return true; }
-    await reply("🔄 <b>Xoay domain</b> — gõ <code>#301TÊN</code> để chuyển sang domain kế tiếp\n\n" + data.brands.map((b) =>
+    if (!data.brands.length) { await reply("Chưa có brand nào. Vào Raccoon › Bảo vệ › <b>301 tự động</b> để nhập danh sách hoặc nối Google Sheet."); return true; }
+    await reply("🔄 <b>301 tự động</b> — gõ <code>#301TÊN</code> để chuyển sang domain kế tiếp\n\n" + data.brands.map((b) =>
       "<b>#301" + esc(b.brand) + "</b>: đang chạy <code>" + esc(b.current) + "</code>" +
       (b.next ? " → kế tiếp <code>" + esc(b.next) + "</code> · còn " + b.remaining + " dự phòng" : " · ⚠️ <i>hết domain dự phòng</i>")).join("\n") +
       (data.cfg.sheetUrl ? "\n\n📄 Đồng bộ từ Google Sheet trước mỗi lần xoay." : ""));
@@ -295,7 +295,7 @@ async function onButton(q, io) {
 const COMMANDS = [
   { command: "301", description: "Chuyển hướng 301: /301 cu.com moi.com" },
   { command: "301ds", description: "Danh sách chuyển hướng đang chạy" },
-  { command: "xoay", description: "Xoay domain theo brand: /xoay A (hoặc nhắn #301A)" },
+  { command: "xoay", description: "301 tự động theo brand: /xoay A (hoặc nhắn #301A)" },
   { command: "lienket", description: "Liên kết chat với tài khoản Raccoon: /lienket MÃ" },
 ];
 
