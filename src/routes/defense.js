@@ -113,6 +113,18 @@ router.post("/canonical-audit", ah(async (req, res) => res.json({ results: await
 router.get("/canonical-history", ah(async (req, res) => res.json({ log: (await store.getLog(owner(req), 1000)).filter((l) => String(l.action).startsWith("canonical.")).slice(0, 300) })));
 router.post("/canonical/:domain/audit", ah(async (req, res) => res.json({ results: await canonical.audit(owner(req), req.params.domain, (req.body || {}).list) })));
 
+// ---- Chống DDoS: bộ custom rule chuẩn cho nhiều domain + Under Attack Mode ----
+// Nạp trong try/catch: nếu module này lỗi thì chỉ tắt riêng nó, 301 / canonical vẫn chạy.
+try {
+  const shield = require("../services/defense/shield");
+  router.get("/shield/zones", ah(async (req, res) => res.json(await shield.zonesOverview(owner(req), { refresh: req.query.refresh === "1" }))));
+  router.post("/shield/status", ah(async (req, res) => res.json(await shield.status(owner(req), (req.body || {}).zoneIds))));
+  router.post("/shield/preview", ah(async (req, res) => res.json(await shield.preview(owner(req), (req.body || {}).zoneIds, (req.body || {}).options || {}))));
+  router.post("/shield/apply", ah(async (req, res) => res.json(await shield.apply(owner(req), (req.body || {}).zoneIds, (req.body || {}).options || {}))));
+  router.post("/shield/remove", ah(async (req, res) => res.json(await shield.remove(owner(req), (req.body || {}).zoneIds))));
+  router.post("/shield/uam", ah(async (req, res) => res.json(await shield.setUam(owner(req), String((req.body || {}).zoneId || ""), !!(req.body || {}).on))));
+} catch (e) { console.error("  Module chống DDoS lỗi, tạm tắt:", e.message); }
+
 // ---- Nhật ký ----
 router.get("/log", ah(async (req, res) => res.json({ log: await store.getLog(owner(req), 100) })));
 
