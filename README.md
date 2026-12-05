@@ -45,7 +45,31 @@ RDAP (WHOIS/DNS, tuổi tên miền, email abuse) và tra Spamhaus bằng DNS **
 | POST | `/api/report/email` | gửi email abuse `{to,subject,body}` |
 | POST | `/api/batch` | quét danh sách `{domains:[...]}` (tối đa 25) |
 
+| POST | `/api/report/blast-bulk` | báo cáo nhiều domain một lượt `{domains:[...],brand}` (tối đa 20, chạy song song 3) |
+| GET  | `/api/mailboxes` | danh sách hộp thư gửi báo cáo (mật khẩu/proxy được che) |
+| POST | `/api/mailboxes` | thêm/cập nhật hộp thư (SMTP + proxy riêng + kênh + quota) |
+| DELETE | `/api/mailboxes/:id` | xoá hộp thư |
+| POST | `/api/mailboxes/test` | kiểm tra kết nối SMTP qua proxy của hộp |
+| POST | `/api/mailboxes/reset-proxy` | bật lại proxy bị tạm khoá sau 3 lần lỗi |
+
 Có rate limit 60 request/phút/IP để tránh lạm dụng và không spam dịch vụ ngoài.
+
+## Hộp thư & Proxy (mail pool)
+
+Mỗi hộp thư gửi báo cáo qua **một proxy riêng**, có quota/ngày và kênh phụ trách riêng.
+Cấu hình ngay trong web: menu **Hệ thống → Hộp thư & Proxy** (chỉ admin).
+
+- **Kênh**: `hosting` (abuse desk của nơi host — gỡ nội dung nhanh nhất), `registrar` (khoá/suspend domain), `blocklist` (APWG).
+- **Proxy**: hỗ trợ `socks5://`, `socks5h://`, `socks4://`, `http://`, `https://` (HTTP dùng CONNECT). Để trống = đi ra bằng IP máy chủ.
+- **Quota**: mặc định 40 thư/ngày/hộp. Hết quota hộp tự nghỉ, hệ thống xoay sang hộp khác cùng kênh.
+- **Tự bảo vệ**: sai đăng nhập → hộp bị bỏ qua trong phiên; proxy lỗi 3 lần → tạm khoá, bật lại bằng nút "Bật proxy".
+- **Lưu trữ**: Postgres (bảng `mailboxes`) nếu có `DATABASE_URL`, không thì `data/mailboxes.json`.
+
+Gợi ý chia hộp: 3 hộp `hosting` + 2 hộp `registrar`, quota 30–50/ngày/hộp. Không dồn nhiều hộp vào cùng một abuse desk — bị đánh dấu spam là mất kênh.
+
+Nút **"Gửi email tới registrar/host"** ở trang *Gỡ bỏ hàng loạt* giờ đi qua mail pool và gọi `/api/report/blast-bulk`.
+
+Test: `node --test test/mailpool.test.js` (dùng SMTP server giả, không gửi ra ngoài).
 
 ## Deploy lên DigitalOcean
 

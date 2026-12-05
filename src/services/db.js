@@ -115,7 +115,45 @@ async function deleteCampaign(id) {
   return r.rowCount > 0;
 }
 
+/* ===================== HỘP THƯ GỬI BÁO CÁO (MAIL POOL) ===================== */
+// Mỗi hộp thư là một object JSONB: email, SMTP, proxy riêng, kênh phụ trách, quota/ngày.
+
+async function initMailboxes() {
+  const p = getPool();
+  if (!p) return false;
+  await p.query(
+    "CREATE TABLE IF NOT EXISTS mailboxes (" +
+    "id TEXT PRIMARY KEY, data JSONB NOT NULL, updated_at TIMESTAMPTZ DEFAULT now())"
+  );
+  return true;
+}
+
+async function allMailboxes() {
+  const p = getPool();
+  if (!p) return [];
+  const r = await p.query("SELECT data FROM mailboxes ORDER BY updated_at ASC");
+  return r.rows.map((x) => x.data);
+}
+
+async function upsertMailbox(m) {
+  const p = getPool();
+  if (!p) return;
+  await p.query(
+    "INSERT INTO mailboxes (id,data,updated_at) VALUES ($1,$2::jsonb,now()) " +
+    "ON CONFLICT (id) DO UPDATE SET data=EXCLUDED.data, updated_at=now()",
+    [m.id, JSON.stringify(m)]
+  );
+}
+
+async function deleteMailbox(id) {
+  const p = getPool();
+  if (!p) return false;
+  const r = await p.query("DELETE FROM mailboxes WHERE id=$1", [id]);
+  return r.rowCount > 0;
+}
+
 module.exports = {
   init, allUsers, existsUser, upsertUser, updateSmtp, deleteUser, getPool,
   initCampaigns, allCampaigns, upsertCampaign, deleteCampaign,
+  initMailboxes, allMailboxes, upsertMailbox, deleteMailbox,
 };

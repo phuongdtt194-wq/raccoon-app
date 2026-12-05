@@ -19,6 +19,7 @@ const { lookupRdap, lookupIp } = require("./rdap");
 const { lookupDns } = require("./dns");
 const { lookupRegistrar } = require("../registrars");
 const { sendAbuseEmail } = require("./mailer");
+const mailpool = require("./mailpool");
 const { reportLetter } = require("./letters");
 const { recentlySent, markSent, COOLDOWN_DAYS } = require("./reportlog");
 
@@ -76,14 +77,14 @@ async function submitNetcraft(url, reporterEmail, reason) {
 //   tier "takedown" (thu hồi tận gốc): registrar (khoá tên miền) + hosting/IP (gỡ nội dung) + CDN.
 //   tier "blocklist" (chặn/cảnh báo nhanh, không thu hồi): APWG, VirusTotal, Netcraft...
 async function resolveTargets(domain, en) {
-  const emails = []; // { email, label, tier }
+  const emails = []; // { email, label, tier, kind }
   const seen = new Set();
-  const add = (email, label, tier) => {
+  const add = (email, label, tier, kind) => {
     if (!email || String(email).indexOf("@") < 0) return;
     const e = String(email).toLowerCase();
     if (seen.has(e)) return;
     seen.add(e);
-    emails.push({ email: e, label, tier });
+    emails.push({ email: e, label, tier, kind: kind || (tier === "blocklist" ? "blocklist" : "registrar") });
   };
 
   let behindCloudflare = false, ip = null, hostOrg = null, registrar = "registrar";
@@ -95,8 +96,8 @@ async function resolveTargets(domain, en) {
   registrar = (rdap && rdap.registrar) || (reg && reg.name) || "registrar";
   const regLabel = en ? ("Registrar " + registrar + " — request to LOCK/suspend the domain")
     : ("Registrar " + registrar + " — đề nghị KHOÁ/suspend tên miền");
-  add(rdap && rdap.abuseEmail, regLabel, "takedown");
-  if (reg && reg.abuse) add(reg.abuse, regLabel, "takedown");
+  add(rdap && rdap.abuseEmail, regLabel, "takedown", "registrar");
+  if (reg && reg.abuse) add(reg.abuse, regLabel, "takedown", "registrar");
 
   // Hosting/IP — đòn thu hồi mạnh thứ 2 (gỡ nội dung / tạm ngừng dịch vụ).
   try {
@@ -112,13 +113,13 @@ async function resolveTargets(domain, en) {
         const label = behindCloudflare
           ? (en ? "Cloudflare (CDN hiding the real host) — forward to origin" : "Cloudflare (CDN che host thật) — chuyển tới host gốc")
           : (en ? ("Hosting " + (hostOrg || ip) + " — request to REMOVE content/suspend") : ("Hosting " + (hostOrg || ip) + " — đề nghị GỠ nội dung/tạm ngừng"));
-        add(ipr.abuseEmail, label, "takedown");
+        add(ipr.abuseEmail, label, "takedown", "hosting");
       }
     }
   } catch (e) {}
 
   // APWG — blocklist trình duyệt (bảo vệ người dùng nhanh, KHÔNG thu hồi domain).
-  add(APWG_EMAIL, en ? "APWG — add to browser blocklist" : "APWG — đưa vào blocklist trình duyệt", "blocklist");
+  add(APWG_EMAIL, en ? "APWG — add to browser blocklist" : "APWG — đưa vào blocklist trình duyệt", "blocklist", "blocklist");
 
   return { emails, behindCloudflare, ip, hostOrg, registrar };
 }
@@ -176,7 +177,7 @@ function englishLetter(d, brand, evidence, target) {
 }
 
 // user: { email, smtp } của người đang đăng nhập (gửi bằng danh tính của họ nếu có).
-async function blast({ domain, brand, evidence, target, user, lang }) {
+async function blast({ domain, brand, evidence, target, user, lang, emailOnly }) {
   const en = lang === "en";
   const d = cleanDomain(domain);
   const url = toUrl(domain);
@@ -198,29 +199,40 @@ async function blast({ domain, brand, evidence, target, user, lang }) {
   const subject = (target === "scam")
     ? ("Illegal gambling / scam site report: " + d)
     : ("Phishing / brand-impersonation report: " + d);
+  const usePool = mailpool.configured();
   for (const tg of ordered) {
-    if (!config.has.smtp) { results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: false, skipped: true, reason: "chưa cấu hình SMTP" }); continue; }
+    if (!config.has.smtp && !usePool) { results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: false, skipped: true, reason: "chưa cấu hình SMTP" }); continue; }
     const prev = await recentlySent(d, tg.email);
     if (prev) {
       results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: false, skipped: true,
         reason: (en ? "already reported on " : "đã báo cáo ngày ") + prev.toISOString().slice(0, 10) + (en ? (" — waiting " + COOLDOWN_DAYS + " days to avoid spam") : (" — chờ " + COOLDOWN_DAYS + " ngày để tránh bị coi là spam")) });
       continue;
     }
-    const r = await sendAbuseEmail({
-      to: tg.email, subject, text: letter,
-      replyTo: (user && user.email) || undefined,
-      from: user && user.email,
-      smtp: user && user.smtp,
-    }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
+    const r = usePool
+      ? await mailpool.send({
+          channel: tg.kind,
+          to: tg.email,
+          subject,
+          text: letter,
+          replyTo: (user && user.email) || undefined,
+        }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }))
+      : await sendAbuseEmail({
+          to: tg.email, subject, text: letter,
+          replyTo: (user && user.email) || undefined,
+          from: user && user.email,
+          smtp: user && user.smtp,
+        }).catch((e) => ({ ok: false, reason: String((e && e.message) || e) }));
     if (r && r.ok) await markSent(d, tg.email);
-    results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: !!(r && r.ok), reason: r && r.reason });
+    results.push({ platform: tg.label, channel: "email", tier: tg.tier, ok: !!(r && r.ok), reason: r && r.reason, mailbox: r && r.mailbox });
   }
 
-  // VirusTotal (API) — aggregator/blocklist.
-  const vt = await submitVirusTotal(url, d); vt.tier = "blocklist"; results.push(vt);
+  if (!emailOnly) {
+    // VirusTotal (API) — aggregator/blocklist.
+    const vt = await submitVirusTotal(url, d); vt.tier = "blocklist"; results.push(vt);
 
-  // Netcraft (API) — blocklist chống lừa đảo.
-  const nc = await submitNetcraft(url, (user && user.email) || "", "Illegal gambling / scam site — " + d); nc.tier = "blocklist"; results.push(nc);
+    // Netcraft (API) — blocklist chống lừa đảo.
+    const nc = await submitNetcraft(url, (user && user.email) || "", "Illegal gambling / scam site — " + d); nc.tier = "blocklist"; results.push(nc);
+  }
 
   return {
     ok: true, domain: d, letter,

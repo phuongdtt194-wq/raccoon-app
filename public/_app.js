@@ -297,13 +297,14 @@
   }
 
   /* ---------- navigation ---------- */
-  var VIEWS = ["assistant", "recon", "virustotal", "urlhaus", "safebrowsing", "spamhaus", "triage", "brand", "sitewatch", "batch", "report", "dispute", "telegram"];
+  var VIEWS = ["assistant", "recon", "virustotal", "urlhaus", "safebrowsing", "spamhaus", "triage", "brand", "sitewatch", "batch", "report", "dispute", "mailpool", "telegram"];
   function navigate(v) {
     VIEWS.forEach(function (x) { var el = $("#view-" + x); if (el) el.hidden = (x !== v); });
     $$(".nav-item").forEach(function (b) { b.classList.toggle("active", b.getAttribute("data-view") === v); });
     $(".scroll").scrollTop = 0;
     if (v === "brand" && typeof loadCampaigns === "function") loadCampaigns();
     if (v === "telegram") loadTgStatus();
+    if (v === "mailpool" && typeof loadMailboxes === "function") loadMailboxes();
     if (typeof swOnView === "function") swOnView(v);
     applyI18n();
   }
@@ -1043,18 +1044,148 @@
   $("#bt-sendmail").addEventListener("click", async function () {
     var targets = batchData.filter(function (x) { return x.via === "Email" && x.abuse && x.level !== "ok"; });
     if (!targets.length) { toast("Không có tên miền cần gửi email"); return; }
-    if (!API_UP || !FEATURES.smtp) { toast("Cần cấu hình SMTP ở backend (" + targets.length + " email chờ gửi)"); return; }
-    toast("Đang gửi " + targets.length + " email...");
-    var ok = 0;
-    for (var i = 0; i < targets.length; i++) {
-      var x = targets[i];
-      var body = reportLetter(x.domain, "registrar", "(thương hiệu của chúng tôi)", "(đính kèm bằng chứng)");
-      var r = await postJSON("/api/report/email", { to: x.abuse, subject: "Abuse report: " + x.domain, body: body });
-      if (r.ok) ok++;
-    }
-    toast("Đã gửi " + ok + "/" + targets.length + " email");
+    if (!API_UP) { toast("Cần backend để gửi email"); return; }
+    toast("Đang gửi " + targets.length + " tên miền qua hộp thư…");
+    var r = await postJSON("/api/report/blast-bulk", {
+      domains: targets.map(function (x) { return x.domain; }),
+      brand: $("#rp-brand") ? $("#rp-brand").value : "",
+    }).catch(function () { return null; });
+    if (!r || !r.ok) { toast("Không gửi được — kiểm tra Hộp thư & Proxy"); return; }
+    var sent = 0, total = 0;
+    (r.results || []).forEach(function (x) { sent += x.sent || 0; total += x.total || 0; });
+    toast("Đã gửi " + sent + "/" + total + " báo cáo cho " + r.domains + " tên miền");
   });
   $("#bt-queue").addEventListener("click", function () { var n = batchData.filter(function (x) { return x.via === "Cổng web"; }).length; toast("Đã xếp hàng " + n + " tên miền để duyệt thủ công"); });
+
+  /* ================= MAIL POOL (hộp thư & proxy) ================= */
+  var mpCache = [];
+  function mpStatus(st) {
+    var map = { ready: ["Sẵn sàng", "ok"], quota: ["Hết quota", "warn"], proxy_error: ["Proxy lỗi", "crit"], disabled: ["Đã tắt", "crit"], incomplete: ["Thiếu cấu hình", "warn"] };
+    var v = map[st] || [st, "info"];
+    return '<span class="badge b-' + v[1] + '">' + v[0] + '</span>';
+  }
+  function mpChan(c) { return c === "hosting" ? "hosting" : c === "registrar" ? "registrar" : "blocklist"; }
+  function renderMailboxes() {
+    var rows = $("#mp-rows"); if (!rows) return;
+    if (!mpCache.length) {
+      rows.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Chưa có hộp thư nào. Bấm “+ Thêm hộp thư” để thêm hộp đầu tiên.</td></tr>';
+    } else {
+      rows.innerHTML = mpCache.map(function (b) {
+        var chans = (b.channels || []).map(function (c) { return '<span class="badge b-info" style="margin-right:4px">' + mpChan(c) + '</span>'; }).join("");
+        return '<tr><td><b>' + esc(b.name) + '</b><br><span class="mono" style="color:var(--muted);font-size:.74rem">' + esc(b.email) + '</span></td>' +
+          '<td>' + chans + '</td>' +
+          '<td class="mono" style="font-size:.74rem">' + (b.proxy ? esc(b.proxy) : '—') + '</td>' +
+          '<td class="tnum">' + b.sentToday + ' / ' + b.quota + '</td>' +
+          '<td>' + mpStatus(b.status) + '</td>' +
+          '<td style="text-align:right; white-space:nowrap">' +
+          '<button class="lnk" data-mp-act="edit" data-id="' + b.id + '">Sửa</button> · ' +
+          '<button class="lnk" data-mp-act="test" data-id="' + b.id + '">Test</button>' +
+          (b.proxyFails > 0 ? ' · <button class="lnk" data-mp-act="reset" data-id="' + b.id + '">Bật proxy</button>' : '') +
+          '</td></tr>';
+      }).join("");
+    }
+    var total = mpCache.length;
+    var on = mpCache.filter(function (b) { return b.enabled; }).length;
+    var sent = mpCache.reduce(function (s, b) { return s + (b.sentToday || 0); }, 0);
+    var cap = mpCache.reduce(function (s, b) { return s + (b.quota || 0); }, 0);
+    $("#mp-stats").innerHTML = '<div class="stat"><div class="k">Hộp thư đang bật</div><div class="v tnum">' + on + ' / ' + total + '</div></div>' +
+      '<div class="stat"><div class="k">Đã gửi hôm nay</div><div class="v tnum">' + sent + '</div></div>' +
+      '<div class="stat"><div class="k">Hạn mức/ngày</div><div class="v tnum">' + cap + '</div></div>';
+  }
+  async function loadMailboxes() {
+    var rows = $("#mp-rows"); if (!rows) return;
+    if (!API_UP) { rows.innerHTML = '<tr><td colspan="6" style="color:var(--muted)">Cần backend để quản lý hộp thư.</td></tr>'; return; }
+    try { var d = await getJSON("/api/mailboxes"); mpCache = d.mailboxes || []; renderMailboxes(); }
+    catch (e) { rows.innerHTML = '<tr><td colspan="6" style="color:var(--crit)">Không tải được danh sách hộp thư (kiểm tra đăng nhập).</td></tr>'; }
+  }
+  function mpOpen(id) {
+    var b = mpCache.filter(function (x) { return x.id === id; })[0] || null;
+    $("#mp-formpanel").hidden = false;
+    $("#mp-formtitle").textContent = b ? "Sửa hộp thư" : "Thêm hộp thư";
+    $("#mp-id").value = b ? b.id : "";
+    $("#mp-name").value = b ? b.name : "";
+    $("#mp-email").value = b ? b.email : "";
+    $("#mp-host").value = b ? b.host : "smtp.gmail.com";
+    $("#mp-port").value = b ? b.port : 465;
+    $("#mp-user").value = b ? b.user : "";
+    $("#mp-pass").value = "";
+    $("#mp-pass").placeholder = b ? "Để trống nếu không đổi" : "App password";
+    $("#mp-from").value = b ? b.from : "";
+    $("#mp-reply").value = b ? b.replyTo : "";
+    $("#mp-proxy").value = "";
+    $("#mp-proxy").placeholder = (b && b.hasProxy) ? ("Đang dùng " + b.proxy + " — nhập mới để đổi") : "socks5://user:pass@host:1080";
+    $("#mp-quota").value = b ? b.quota : 40;
+    $("#mp-ch-hosting").checked = b ? b.channels.indexOf("hosting") >= 0 : true;
+    $("#mp-ch-registrar").checked = b ? b.channels.indexOf("registrar") >= 0 : true;
+    $("#mp-ch-blocklist").checked = b ? b.channels.indexOf("blocklist") >= 0 : false;
+    $("#mp-enabled").checked = b ? b.enabled : true;
+    $("#mp-del").hidden = !b;
+    $("#mp-formpanel").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  async function mpSave() {
+    var id = $("#mp-id").value;
+    var chans = [];
+    if ($("#mp-ch-hosting").checked) chans.push("hosting");
+    if ($("#mp-ch-registrar").checked) chans.push("registrar");
+    if ($("#mp-ch-blocklist").checked) chans.push("blocklist");
+    if (!chans.length) { toast("Chọn ít nhất một kênh phụ trách"); return; }
+    var port = parseInt($("#mp-port").value || "465", 10);
+    var payload = {
+      id: id || undefined,
+      name: $("#mp-name").value.trim(),
+      email: $("#mp-email").value.trim(),
+      host: $("#mp-host").value.trim(),
+      port: port,
+      secure: port === 465,
+      starttls: port !== 465,
+      user: $("#mp-user").value.trim(),
+      from: $("#mp-from").value.trim(),
+      replyTo: $("#mp-reply").value.trim(),
+      quota: parseInt($("#mp-quota").value || "40", 10),
+      channels: chans,
+      enabled: $("#mp-enabled").checked,
+    };
+    var pw = $("#mp-pass").value; if (pw) payload.pass = pw;
+    var px = $("#mp-proxy").value.trim();
+    if (px) payload.proxy = px; else if (!id) payload.proxy = "";
+    var r = await postJSON("/api/mailboxes", payload).catch(function () { return null; });
+    if (r && r.ok) { toast("Đã lưu hộp thư"); $("#mp-formpanel").hidden = true; loadMailboxes(); }
+    else toast((r && r.error) || "Lưu thất bại — kiểm tra lại thông tin");
+  }
+  $("#mp-add").addEventListener("click", function () { mpOpen(null); });
+  $("#mp-formclose").addEventListener("click", function () { $("#mp-formpanel").hidden = true; });
+  $("#mp-save").addEventListener("click", mpSave);
+  $("#mp-test").addEventListener("click", async function () {
+    var id = $("#mp-id").value;
+    if (!id) { toast("Lưu hộp thư trước rồi mới kiểm tra được"); return; }
+    toast("Đang kiểm tra kết nối SMTP…");
+    var r = await postJSON("/api/mailboxes/test", { id: id }).catch(function () { return null; });
+    if (r && r.ok) toast("Kết nối OK — đăng nhập thành công");
+    else toast("Lỗi: " + ((r && (r.error || (r.mailbox && r.mailbox.lastError))) || "không kết nối được"));
+    loadMailboxes();
+  });
+  $("#mp-del").addEventListener("click", async function () {
+    var id = $("#mp-id").value;
+    if (!id) return;
+    if (!confirm("Xoá hộp thư này?")) return;
+    await delJSON("/api/mailboxes/" + encodeURIComponent(id)).catch(function () {});
+    $("#mp-formpanel").hidden = true; toast("Đã xoá hộp thư"); loadMailboxes();
+  });
+  $("#mp-rows").addEventListener("click", async function (e) {
+    var b = e.target.closest("[data-mp-act]"); if (!b) return;
+    var act = b.getAttribute("data-mp-act"), id = b.getAttribute("data-id");
+    if (act === "edit") return mpOpen(id);
+    if (act === "test") {
+      toast("Đang kiểm tra…");
+      var r = await postJSON("/api/mailboxes/test", { id: id }).catch(function () { return null; });
+      toast(r && r.ok ? "Kết nối OK" : ("Lỗi: " + ((r && r.error) || "không kết nối được")));
+      return loadMailboxes();
+    }
+    if (act === "reset") {
+      await postJSON("/api/mailboxes/reset-proxy", { id: id }).catch(function () {});
+      toast("Đã bật lại proxy"); return loadMailboxes();
+    }
+  });
 
   /* ================= TELEGRAM ================= */
 

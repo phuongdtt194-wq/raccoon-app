@@ -12,6 +12,7 @@ const { urlhausHost, urlhausSubmit } = require("../services/urlhaus");
 const { triageUrl, screenshot, evidenceText } = require("../services/urlscan");
 const { sendAbuseEmail, verify: verifySmtp } = require("../services/mailer");
 const { blast } = require("../services/blast");
+const mailpool = require("../services/mailpool");
 const { riskScore, suspiciousName } = require("../services/score");
 const { reportLetter, appealLetter } = require("../services/letters");
 const { aiDraft } = require("../services/ai");
@@ -229,6 +230,81 @@ router.post("/report/blast", async (req, res) => {
   if (!isValidDomain(d)) return badDomain(res);
   const r = await blast({ domain: d, brand, evidence, target, lang, user: req.user });
   res.json(r);
+});
+
+// ---- Báo cáo HÀNG LOẠT nhiều domain trong một lượt (dùng mail pool: nhiều hộp + proxy) ----
+router.post("/report/blast-bulk", async (req, res) => {
+  const body = req.body || {};
+  let domains = body.domains || [];
+  if (typeof domains === "string") domains = domains.match(/[a-z0-9-]+(?:\.[a-z0-9-]+)+/gi) || [];
+  domains = [...new Set(domains.map(cleanDomain).filter(isValidDomain))].slice(0, 20);
+  if (!domains.length) return res.status(400).json({ ok: false, error: "Danh sách tên miền trống" });
+
+  const out = new Array(domains.length);
+  let cursor = 0;
+  async function worker() {
+    while (cursor < domains.length) {
+      const i = cursor++;
+      const d = domains[i];
+      try {
+        const r = await blast({
+          domain: d, brand: body.brand, evidence: body.evidence,
+          target: body.target, lang: body.lang, user: req.user, emailOnly: true,
+        });
+        const mails = (r.results || []).filter((x) => x.channel === "email");
+        out[i] = {
+          domain: d,
+          ok: mails.some((x) => x.ok),
+          sent: mails.filter((x) => x.ok).length,
+          total: mails.length,
+          results: mails,
+          host: r.host,
+        };
+      } catch (e) {
+        out[i] = { domain: d, ok: false, sent: 0, total: 0, error: String((e && e.message) || e) };
+      }
+    }
+  }
+  await Promise.all([0, 1, 2].map(worker));
+  res.json({ ok: true, domains: domains.length, results: out });
+});
+
+// ---- Hộp thư gửi báo cáo (mail pool): nhiều SMTP + proxy riêng từng hộp ----
+router.get("/mailboxes", auth.requireAdmin, async (req, res) => {
+  try {
+    res.json({ ok: true, configured: mailpool.configured(), mailboxes: await mailpool.list() });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: String((e && e.message) || e) });
+  }
+});
+
+router.post("/mailboxes", auth.requireAdmin, async (req, res) => {
+  const b = req.body || {};
+  if (!b.email || String(b.email).indexOf("@") < 1) {
+    return res.status(400).json({ ok: false, error: "Email hộp thư không hợp lệ" });
+  }
+  if (!b.host || !b.user) {
+    return res.status(400).json({ ok: false, error: "Thiếu SMTP host hoặc tài khoản" });
+  }
+  try {
+    const m = await mailpool.upsert(b);
+    res.json({ ok: true, mailbox: m });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: String((e && e.message) || e) });
+  }
+});
+
+router.delete("/mailboxes/:id", auth.requireAdmin, async (req, res) => {
+  res.json({ ok: await mailpool.remove(req.params.id) });
+});
+
+router.post("/mailboxes/test", auth.requireAdmin, async (req, res) => {
+  const r = await mailpool.test((req.body || {}).id);
+  res.status(r.ok ? 200 : 400).json(r);
+});
+
+router.post("/mailboxes/reset-proxy", auth.requireAdmin, async (req, res) => {
+  res.json({ ok: await mailpool.resetProxy((req.body || {}).id) });
 });
 
 // ---- Gửi THƯ KHÁNG CÁO trực tiếp qua email (chỉ kênh registrar — tra WHOIS domain của bạn) ----

@@ -329,6 +329,7 @@
     <button class="nav-item" data-view="dispute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14 13-7.5 7.5a2.1 2.1 0 0 1-3-3L11 10M14 13l6-6M14 13 9 8m11-1-2-2a2.8 2.8 0 0 0-4 0l-1 1 6 6 1-1a2.8 2.8 0 0 0 0-4Z"/></svg><span>Gỡ khỏi danh sách đen</span></button>
     <div class="nav-sep">Tài sản số</div>
     <div class="nav-sep">Hệ thống</div>
+    <button class="nav-item" data-view="mailpool"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 7 10 6 10-6"/><path d="M17 19v-6"/></svg><span>Hộp thư &amp; Proxy</span></button>
     <button class="nav-item" data-view="telegram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m22 3-10 9M22 3l-7 18-4-8-8-4Z"/></svg><span>Cảnh báo Telegram</span></button>
     <div class="info-links m-info" aria-label="Thông tin"><a href="/gioi-thieu.html">Giới thiệu</a><a href="/phuong-phap.html">Phương pháp</a><a href="/bao-mat.html">Bảo mật</a><a href="/quyen-rieng-tu.html">Quyền riêng tư</a><a href="/dieu-khoan.html">Điều khoản</a><a href="/lien-he.html">Liên hệ</a></div>
     <div class="m-foot" id="m-foot"><span id="m-who"></span><button class="btn ghost" id="m-logout" type="button" style="padding:7px 12px">Đăng xuất</button></div>
@@ -894,6 +895,78 @@ my-brand-pay.net</textarea>
     </section>
 
     <!-- ============ TELEGRAM ============ -->
+    <!-- ============ HỘP THƯ & PROXY ============ -->
+    <section id="view-mailpool" class="page wide" hidden>
+      <div class="panel" style="margin-bottom:18px">
+        <div class="phead">
+          <div>
+            <h2>Hộp thư &amp; Proxy</h2>
+            <p>Mỗi hộp thư gửi báo cáo qua một proxy riêng. Hộp được xoay vòng theo kênh (hosting / registrar / blocklist), tự dừng khi hết quota ngày hoặc khi proxy hỏng.</p>
+          </div>
+          <button class="btn primary" id="mp-add" type="button">+ Thêm hộp thư</button>
+        </div>
+        <div class="pbody">
+          <div class="grid3" id="mp-stats"></div>
+          <div class="tbl-wrap" style="margin-top:14px">
+            <table>
+              <thead><tr><th>Hộp thư</th><th>Kênh</th><th>Proxy</th><th>Hôm nay</th><th>Trạng thái</th><th style="text-align:right">Thao tác</th></tr></thead>
+              <tbody id="mp-rows"></tbody>
+            </table>
+          </div>
+          <div class="note" style="margin-top:14px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <div>Gợi ý: 3 hộp cho <b>hosting</b>, 2 hộp cho <b>registrar</b>, quota 30–50 thư/ngày/hộp. Nhiều hộp bắn vào <b>cùng một</b> abuse desk sẽ bị đánh dấu spam — hãy chia kênh, đừng dồn.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="mp-formpanel" hidden>
+        <div class="phead">
+          <div><h2 id="mp-formtitle" style="font-size:1rem">Thêm hộp thư</h2>
+            <p>Dùng app password (Gmail/Outlook bật 2FA rồi tạo mật khẩu ứng dụng), không dùng mật khẩu đăng nhập chính.</p></div>
+          <button class="btn ghost" id="mp-formclose" type="button">Đóng</button>
+        </div>
+        <div class="pbody">
+          <input type="hidden" id="mp-id">
+          <div class="grid2">
+            <label class="fld"><span>Tên gợi nhớ</span><input class="inp" id="mp-name" placeholder="box-01"></label>
+            <label class="fld"><span>Email hộp thư</span><input class="inp mono" id="mp-email" placeholder="abuse01@brand.com"></label>
+          </div>
+          <div class="grid2">
+            <label class="fld"><span>SMTP host</span><input class="inp mono" id="mp-host" placeholder="smtp.gmail.com"></label>
+            <label class="fld"><span>Cổng</span><input class="inp mono" id="mp-port" value="465" placeholder="465"></label>
+          </div>
+          <div class="grid2">
+            <label class="fld"><span>Tài khoản SMTP</span><input class="inp mono" id="mp-user" placeholder="abuse01@brand.com"></label>
+            <label class="fld"><span>App password</span><input class="inp mono" id="mp-pass" type="password" placeholder="Để trống nếu không đổi"></label>
+          </div>
+          <div class="grid2">
+            <label class="fld"><span>From (tuỳ chọn)</span><input class="inp mono" id="mp-from" placeholder="abuse01@brand.com"></label>
+            <label class="fld"><span>Reply-To (tuỳ chọn)</span><input class="inp mono" id="mp-reply" placeholder="legal@brand.com"></label>
+          </div>
+          <div class="grid2">
+            <label class="fld"><span>Proxy riêng cho hộp này</span><input class="inp mono" id="mp-proxy" placeholder="socks5://user:pass@host:1080 — để trống = ra IP máy chủ"></label>
+            <label class="fld"><span>Quota thư/ngày</span><input class="inp mono" id="mp-quota" value="40" placeholder="40"></label>
+          </div>
+          <div class="fld" style="margin-top:6px"><span>Kênh phụ trách</span>
+            <div style="display:flex; gap:18px; flex-wrap:wrap; padding-top:8px; font-size:.82rem">
+              <label style="display:flex; align-items:center; gap:7px"><input type="checkbox" id="mp-ch-hosting" checked> Hosting abuse</label>
+              <label style="display:flex; align-items:center; gap:7px"><input type="checkbox" id="mp-ch-registrar" checked> Registrar abuse</label>
+              <label style="display:flex; align-items:center; gap:7px"><input type="checkbox" id="mp-ch-blocklist"> Blocklist (APWG)</label>
+            </div>
+          </div>
+          <div class="fld" style="margin-top:6px"><span>&nbsp;</span>
+            <label style="display:flex; align-items:center; gap:8px; font-size:.82rem"><input type="checkbox" id="mp-enabled" checked> Bật hộp thư này</label>
+          </div>
+          <div style="display:flex; gap:9px; flex-wrap:wrap; margin-top:16px">
+            <button class="btn primary" id="mp-save" type="button">Lưu hộp thư</button>
+            <button class="btn" id="mp-test" type="button">Kiểm tra kết nối</button>
+            <button class="btn ghost" id="mp-del" type="button" style="color:var(--crit)">Xoá hộp thư</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="view-telegram" class="page" hidden>
       <div class="panel">
         <div class="phead"><div><h2>Cảnh báo Telegram</h2><p>Nhận cảnh báo domain lạ và điều khiển Raccoon ngay trong Telegram.</p></div></div>

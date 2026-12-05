@@ -89,6 +89,11 @@ app.get("*", (req, res) => sendIndex(res));
   try { await store.load(); } catch (e) { console.error("store.load lỗi:", e.message); }
   try { await authSvc.load(); } catch (e) { console.error("auth.load lỗi:", e.message); }
   try { await sitewatch.load(); } catch (e) { console.error("sitewatch.load lỗi:", e.message); }
+  try {
+    const pool = require("./src/services/mailpool");
+    const boxes = await pool.load();
+    if (boxes.length) console.log("  Hộp thư gửi báo cáo: " + boxes.length + " hộp (" + boxes.filter((b) => b.enabled).length + " đang bật).");
+  } catch (e) { console.error("mailpool.load lỗi:", e.message); }
   app.listen(config.port, () => {
   console.log(`\n  Raccoon chạy tại  http://localhost:${config.port}`);
   console.log("  Tính năng đã bật:", JSON.stringify(config.has));
