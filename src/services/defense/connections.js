@@ -28,7 +28,13 @@ async function add(owner, { name, token, note }) {
   // Không thêm trùng: token mới chỉ trỏ vào các tài khoản CF đã có kết nối khác
   const known = new Set(existing.flatMap((c) => (c.accounts || []).map((a) => a.id)));
   if (v.accounts.length && v.accounts.every((a) => known.has(a.id))) {
-    throw new DErr(400, "Các tài khoản Cloudflare của token này đã được kết nối rồi", "The Cloudflare accounts of this token are already connected");
+    // Tài khoản đã có nhưng kết nối cũ có thể chỉ thấy một phần domain → chỉ chặn khi token mới không thấy thêm domain nào
+    const [mine, all] = [await cf.listZones(token), (await allZones(owner)).zones];
+    const have = new Map(all.map((z) => [z.id, z.connName]));
+    if (mine.every((z) => have.has(z.id))) {
+      const via = [...new Set(mine.map((z) => have.get(z.id)))].join(", ") || existing.filter((c) => (c.accounts || []).some((a) => v.accounts.some((x) => x.id === a.id))).map((c) => c.name).join(", ");
+      throw new DErr(400, "Không cần thêm: " + mine.length + " domain của token này đều đã có trong kết nối " + via + ". Muốn dùng token này thay thì bấm Đổi token ở kết nối đó", "Not needed: all " + mine.length + " domains of this token are already in connection " + via + ". To use this token instead, click Replace token there");
+    }
   }
   const c = {
     id: rid("cfc"), owner, name: String(name || "").trim().slice(0, 80) || (v.accounts[0] && v.accounts[0].name) || "Cloudflare",
