@@ -144,6 +144,7 @@ try {
   router.get("/clone/config", ah(async (req, res) => res.json(await clone.config(owner(req)))));
   router.post("/clone/config", ah(async (req, res) => res.json(await clone.saveConfig(owner(req), (req.body || {})))));
   router.delete("/clone/config", ah(async (req, res) => res.json(await clone.removeToken(owner(req)))));
+  router.post("/clone/ssh", ah(async (req, res) => res.json(await clone.createSshKey(owner(req)))));
   router.get("/clone/droplets", ah(async (req, res) => res.json({ droplets: await clone.listDroplets(owner(req), { refresh: req.query.refresh === "1" }) })));
   router.post("/clone/droplets/check", ah(async (req, res) => res.json(await clone.startCheck(owner(req), (req.body || {}).ids))));
   router.get("/clone/droplets/check/:id", ah(async (req, res) => res.json(await clone.getCheck(owner(req), req.params.id))));
