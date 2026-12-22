@@ -112,6 +112,7 @@
     var t = $("#cl-text", section); if (!t) return;
     st.form.text = t.value;
     if ($("#cl-del", section)) { st.form.deleteSource = $("#cl-del", section).checked; st.form.keepSnap = $("#cl-keep", section).checked; }
+    if ($("#cl-idx", section)) st.form.index = $("#cl-idx", section).checked;
     if ($("#cl-ren", section)) st.form.rename = $("#cl-ren", section).checked;
   }
   function render() {
@@ -150,6 +151,7 @@
       (m === "both" ? chk("cl-del", f.deleteSource, L("Xoá droplet nguồn sau khi 301 xong", "Delete the source droplet after the 301"), L("Chỉ xoá khi web đích đã trả 200, 301 chạy đúng và không còn domain nào khác cần máy này.", "Only when the target returns 200, the 301 works and no other domain needs the server.")) +
         '<div id="cl-keepbox" style="margin-left:24px"' + (f.deleteSource ? "" : " hidden") + ">" + chk("cl-keep", f.keepSnap, L("Giữ snapshot dự phòng trước khi xoá", "Keep a backup snapshot before deleting"), L("Dùng luôn snapshot vừa chụp để clone.", "Reuses the snapshot taken for the clone.")) + "</div>" : "") +
       (m === "sub" ? chk("cl-ren", f.rename, L("Đổi tên droplet theo tên mới", "Rename the droplet to match"), L("Nên bật: Raccoon tìm máy theo tên wp-<domain>-seo cho các lần clone sau.", "Recommended: Raccoon finds servers by the name wp-<domain>-seo.").replace(/</g, "&lt;")) : "") +
+      (m === "wp" ? "" : chk("cl-idx", f.index, L("Ép index các page của domain đích", "Force-index the target domain's pages"), L("Gửi sang SpeedyIndex sau khi web đích trả 200, tốn 100 token mỗi page. Không gửi domain nguồn.", "Sent to SpeedyIndex once the target returns 200, 100 tokens per page. The source domain is never sent."))) +
       '<div class="cl-row cl-end"><button class="btn primary" id="cl-prev">' + L("Xem trước", "Preview") + '</button></div></div></div><div id="cl-jobs"></div>';
     $$("[data-m]", box).forEach(function (b) { b.onclick = function () { keep(); f.mode = b.getAttribute("data-m"); render(); }; });
     if ($("#cl-del", box)) $("#cl-del", box).onchange = function () { $("#cl-keepbox", box).hidden = !this.checked; };
@@ -172,6 +174,7 @@
       (sub && ok.length ? note("<b>" + L("Không tốn thêm tiền", "No extra cost") + "</b>. " + L("Database và cấu hình web server được sao lưu trong /root của máy trước khi đổi.", "The database and web server config are backed up in /root before the change.")) : "") +
       (p.rows.some(function (r) { return r.needKey; }) ? note(L("Máy chưa cho Raccoon vào: mở Web Console của droplet đó trên DigitalOcean, dán dòng này một lần rồi Xem trước lại.", "The server lacks Raccoon's key: open the droplet's Web Console on DigitalOcean, paste this line once, then preview again.") + cmdBox(p.sshCmd), "cl-warn") : "") +
       (clone && !sub && ok.length ? note("<b>" + L("Chi phí thêm: ", "Added cost: ") + usd(p.monthly) + L("/tháng", "/month") + "</b> (" + p.newDroplets + " droplet)" + (p.deleteSource ? "<br>" + L("Droplet nguồn xoá được thì hết tính tiền máy cũ.", "Source droplets stop billing once deleted.") : "")) : "") +
+      (p.idx && ok.length ? note("<b>" + L("Ép index", "Force index") + "</b> · " + L("còn ", "balance ") + (p.idx.balance == null ? "?" : p.idx.balance) + " token<br>" + p.idx.rows.map(function (r) { return esc(r.domain) + ": " + (r.pages == null ? L("chưa ước tính được số page", "page count unknown") : L("khoảng ", "about ") + r.pages + " page, " + r.tokens + " token"); }).join("<br>") + "<br>" + L("Số thật tính lại khi web đích chạy. Vượt " + p.idx.limit + " URL hoặc thiếu token thì không gửi.", "Recounted once the target is live. Nothing is sent over " + p.idx.limit + " URLs or without enough tokens."), p.idx.rows.some(function (r) { return r.tokens > p.idx.balance || r.pages > p.idx.limit; }) ? "cl-warn" : "") : "") +
       p.warnings.map(function (w) { return note(esc(M(w)), "cl-warn"); }).join("") +
       '<div class="tbl-wrap"><table class="cl-stack"><thead><tr><th>' + (p.mode === "wp" ? "Domain" : L("Nguồn → đích", "Source → target")) + "</th>" + (clone ? "<th>" + (sub ? L("Droplet đang chạy và DNS mới", "Current droplet and new DNS") : L("Droplet và DNS mới", "New droplet and DNS")) + "</th>" : "") + "<th>" + L("Ghi chú", "Notes") + "</th></tr></thead><tbody>" +
       p.rows.map(function (r) {
