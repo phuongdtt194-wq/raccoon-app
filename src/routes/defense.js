@@ -154,6 +154,7 @@ try {
   router.get("/clone/jobs", ah(async (req, res) => res.json({ jobs: await clone.jobs(owner(req)) })));
   router.get("/clone/jobs/:id", ah(async (req, res) => res.json(await clone.getJob(owner(req), req.params.id))));
   router.post("/clone/jobs/:id/retry", ah(async (req, res) => res.json(await clone.retry(owner(req), req.params.id))));
+  router.post("/clone/jobs/:id/wp-login", ah(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await clone.wpLogin(owner(req), req.params.id, (req.body || {}).item, owner(req))); }));
   router.get("/clone/log", ah(async (req, res) => res.json({ log: await clone.history(owner(req)) })));
   clone.boot();
 } catch (e) { console.error("  Module Clone & 301 lỗi, tạm tắt:", e.message); }
