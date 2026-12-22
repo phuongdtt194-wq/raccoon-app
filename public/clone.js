@@ -122,7 +122,7 @@
       (wp ? L("Tạo web WordPress trống cho domain mới: Raccoon tạo droplet, trỏ DNS, cài WordPress và SSL. Trên Telegram: ", "Create a blank WordPress site for a new domain: Raccoon creates the droplet, sets DNS and installs WordPress with SSL. On Telegram: ") + '<code>/wp domain-a.com</code>' : L("Clone web WordPress sang domain mới trên droplet riêng, chuyển 301 domain cũ, và xoá droplet không dùng nữa.", "Clone a WordPress site to a new domain on its own droplet, 301 the old domain, and delete droplets you no longer need.")) + "</p></div>";
     if (st.err) { section.innerHTML = head + note(esc(st.err), "cl-bad"); return; }
     if (!st.cfg) { section.innerHTML = head + loading(); return; }
-    var tabs = wp ? [["run", L("Tạo web", "Create")], ["cfg", L("Cài đặt", "Settings")]] : [["run", L("Clone & 301", "Clone & 301")], ["drops", L("Xoá droplet", "Delete droplets")], ["log", L("Nhật ký", "Log")], ["cfg", L("Cài đặt", "Settings")]];
+    var tabs = wp ? [["run", L("Tạo web", "Create")], ["cfg", L("Cài đặt", "Settings")]] : [["run", L("Clone & 301", "Clone & 301")], ["drops", "Droplet"], ["log", L("Nhật ký", "Log")], ["cfg", L("Cài đặt", "Settings")]];
     section.innerHTML = head + '<div class="cl-tabs">' + tabs.map(function (t) { return '<button data-t="' + t[0] + '"' + (st.tab === t[0] ? ' class="on"' : "") + ">" + esc(t[1]) + "</button>"; }).join("") + '</div><div id="cl-main"></div>';
     $$(".cl-tabs button", section).forEach(function (b) { b.onclick = function () { keep(); st.tab = b.getAttribute("data-t"); if (st.tab === "log") st.log = null; render(); }; });
     ({ run: tabRun, drops: tabDrops, log: tabLog, cfg: wp ? tabWpCfg : tabCfg })[st.tab]($("#cl-main", section));
@@ -204,13 +204,13 @@
     var list = st.jobs.filter(function (j) { return (j.mode === "wp") === (st.page === "wp"); });
     if (!list.length) { box.innerHTML = '<p class="cl-muted" style="margin-top:18px">' + L("Chưa có lượt chạy nào.", "No runs yet.") + "</p>"; return; }
     box.innerHTML = '<h3 style="font-size:.95rem;margin:22px 0 10px">' + L("Các lượt chạy", "Runs") + "</h3>" + list.map(function (j) {
-      var m = j.kind === "delete" ? L("Xoá droplet", "Delete droplets") : (MODES.filter(function (x) { return x[0] === j.mode; })[0] || ["", ""])[LANG() === "en" ? 2 : 1];
+      var m = j.kind === "resize" ? L("Đổi cấu hình", "Resize") : j.kind === "delete" ? L("Xoá droplet", "Delete droplets") : (MODES.filter(function (x) { return x[0] === j.mode; })[0] || ["", ""])[LANG() === "en" ? 2 : 1];
       var again = j.kind === "clone" && j.status !== "running" && j.items.some(function (i) { return i.status === "error" || i.status === "warn"; });
       return '<div class="panel" style="margin-bottom:12px"><div class="pbody"><div class="cl-row"><b>' + esc(m) + '</b><span class="cl-muted">' + time(j.createdAt) + " · " + esc(j.by) + "</span>" +
         (j.status === "running" ? '<span class="badge">' + SPIN + " " + L("đang chạy", "running") + "</span>" : "") + (again ? '<button class="btn ghost" data-re="' + esc(j.id) + '" style="margin-left:auto">' + L("Chạy tiếp dòng lỗi", "Resume failed lines") + "</button>" : "") + "</div>" +
         j.items.map(function (i, n) {
           var k = j.id + ":" + n, last = i.log[i.log.length - 1];
-          return '<div class="cl-item"><button data-k="' + esc(k) + '" aria-expanded="' + !!st.open[k] + '"><span>' + ICON[i.status] + "</span><span><b>" + (j.kind === "delete" ? esc(i.name) : (i.src ? esc(i.src) + " → " : "") + esc(i.dst)) + "</b>" + (i.ip ? ' <span class="cl-muted">' + esc(i.ip) + "</span>" : "") +
+          return '<div class="cl-item"><button data-k="' + esc(k) + '" aria-expanded="' + !!st.open[k] + '"><span>' + ICON[i.status] + "</span><span><b>" + (j.kind === "resize" ? esc(i.dst || i.name) + ": " + i.from.vcpus + "-" + i.from.memory / 1024 + " → " + i.to.vcpus + "-" + i.to.memory / 1024 + " GB" : j.kind === "delete" ? esc(i.name) : (i.src ? esc(i.src) + " → " : "") + esc(i.dst)) + "</b>" + (i.ip ? ' <span class="cl-muted">' + esc(i.ip) + "</span>" : "") +
             (!st.open[k] && last ? '<br><span class="cl-muted">' + esc(M(last)) + "</span>" : "") + '</span><span class="cl-muted">' + (st.open[k] ? "▴" : "▾") + "</span></button>" +
             (st.open[k] ? '<ul class="cl-steps">' + i.log.map(function (l) { return '<li class="' + esc(l.lv) + '"><time>' + new Date(l.t).toLocaleTimeString("vi-VN", { hour12: false }) + "</time>" + esc(M(l)) + "</li>"; }).join("") + "</ul>" : "") +
             (j.mode === "wp" && i.status === "done" ? '<div class="cl-row" style="padding:0 12px 12px 38px"><a href="https://' + esc(i.dst) + '/wp-admin" target="_blank" rel="noopener" class="cl-mono">' + esc(i.dst) + '/wp-admin</a><button class="btn ghost" data-pw="' + esc(k) + '">' + L("Lấy mật khẩu", "Get password") + "</button></div>" : "") + "</div>";
@@ -250,14 +250,15 @@
     if (!st.cfg.connected) { box.innerHTML = needToken(); return; }
     if (st.dropErr) { box.innerHTML = note(esc(st.dropErr), "cl-bad") + '<button class="btn ghost" id="cl-rl">' + L("Tải lại", "Reload") + "</button>"; $("#cl-rl", box).onclick = function () { loadDrops(true); }; return; }
     if (!st.drops) { box.innerHTML = loading(); if (!tabDrops.busy) { tabDrops.busy = true; loadDrops(false).finally(function () { tabDrops.busy = false; }); } return; }
-    box.innerHTML = '<div class="cl-row" style="margin-bottom:10px"><input class="inp" id="cl-q" style="width:260px" placeholder="' + L("Lọc tên, IP, tag…", "Filter name, IP, tag…") + '" value="' + esc(st.q) + '"><button class="btn ghost" id="cl-rl">' + L("Tải lại", "Reload") + '</button><button class="btn cl-danger" id="cl-delgo" style="margin-left:auto"></button></div><div class="tbl-wrap cl-tbl"><table class="cl-stack"><thead><tr><th></th><th>' + L("Tên", "Name") + "</th><th>IP</th><th>Tag</th><th>" + L("Giá", "Price") + '</th></tr></thead><tbody id="cl-rows"></tbody></table></div>';
+    box.innerHTML = '<div class="cl-row" style="margin-bottom:10px"><input class="inp" id="cl-q" style="width:260px" placeholder="' + L("Lọc tên, IP, tag…", "Filter name, IP, tag…") + '" value="' + esc(st.q) + '"><button class="btn ghost" id="cl-rl">' + L("Tải lại", "Reload") + '</button><button class="btn cl-danger" id="cl-delgo" style="margin-left:auto"></button></div><div class="tbl-wrap cl-tbl"><table class="cl-stack"><thead><tr><th></th><th>' + L("Tên", "Name") + "</th><th>IP</th><th>Tag</th><th>" + L("Giá", "Price") + '</th><th></th></tr></thead><tbody id="cl-rows"></tbody></table></div>';
     var btn = $("#cl-delgo", box);
     function count() { var n = Object.keys(st.sel).length; btn.textContent = L("Xoá ", "Delete ") + n + " droplet"; btn.disabled = !n; }
     function rows() {
       var q = st.q.toLowerCase(), l = st.drops.filter(function (d) { return !q || (d.name + " " + d.ip + " " + d.tags.join(" ")).toLowerCase().indexOf(q) >= 0; });
       $("#cl-rows", box).innerHTML = l.length ? l.map(function (d) {
-        return '<tr><td><input type="checkbox" aria-label="' + esc(d.name) + '" data-id="' + esc(d.id) + '"' + (st.sel[d.id] ? " checked" : "") + '></td><td><b>' + esc(d.name) + '</b><div class="cl-muted">' + esc(d.vcpus + " vCPU · " + d.memory / 1024 + " GB · " + d.region + (d.status !== "active" ? " · " + d.status : "")) + '</div></td><td class="cl-mono">' + esc(d.ip) + "</td><td>" + esc(d.tags.join(", ")) + "</td><td>" + usd(d.price) + L("/tháng", "/mo") + "</td></tr>";
-      }).join("") : '<tr><td colspan="5" class="cl-muted">' + L("Không có droplet nào", "No droplets") + "</td></tr>";
+        return '<tr><td><input type="checkbox" aria-label="' + esc(d.name) + '" data-id="' + esc(d.id) + '"' + (st.sel[d.id] ? " checked" : "") + '></td><td><b>' + esc(d.name) + '</b><div class="cl-muted">' + esc(d.vcpus + " vCPU · " + d.memory / 1024 + " GB · " + d.region + (d.status !== "active" ? " · " + d.status : "")) + '</div></td><td class="cl-mono">' + esc(d.ip) + "</td><td>" + esc(d.tags.join(", ")) + "</td><td>" + usd(d.price) + L("/tháng", "/mo") + '</td><td><button class="btn ghost" data-rs="' + esc(d.id) + '">' + L("Đổi cấu hình", "Resize") + "</button></td></tr>";
+      }).join("") : '<tr><td colspan="6" class="cl-muted">' + L("Không có droplet nào", "No droplets") + "</td></tr>";
+      $$("[data-rs]", box).forEach(function (b) { b.onclick = function () { resizeFlow(b.getAttribute("data-rs")); }; });
       $$("[data-id]", box).forEach(function (c) { c.onchange = function () { var id = c.getAttribute("data-id"); if (c.checked) st.sel[id] = 1; else delete st.sel[id]; count(); }; });
     }
     Object.keys(st.sel).forEach(function (id) { if (!st.drops.some(function (d) { return d.id === id; })) delete st.sel[id]; });
@@ -265,6 +266,25 @@
     $("#cl-q", box).oninput = function () { st.q = this.value; rows(); };
     $("#cl-rl", box).onclick = function () { loadDrops(true); };
     btn.onclick = delFlow;
+  }
+  async function resizeFlow(id) {
+    var b = modal(L("Đổi cấu hình máy", "Resize server")), r;
+    var close = '<button class="btn ghost" data-x>' + L("Đóng", "Close") + "</button>";
+    var bind = function () { $$("[data-x]", b.box).forEach(function (x) { x.onclick = b.close; }); };
+    var sp = function (z) { return z.vcpus + " vCPU · " + z.memory / 1024 + " GB"; };
+    b.box.innerHTML = loading();
+    try { r = await api("GET", "/droplets/" + encodeURIComponent(id) + "/sizes"); } catch (e) { b.box.innerHTML = note(esc(e.message), "cl-bad") + '<div class="cl-row cl-end">' + close + "</div>"; return bind(); }
+    b.box.innerHTML = "<p style=\"margin-top:0\"><b>" + esc(r.droplet.name) + '</b> <span class="cl-mono">' + esc(r.droplet.ip) + "</span><br>" + L("Đang dùng: ", "Current: ") + sp(r.now) + " · " + usd(r.now.price) + L("/tháng", "/month") + "</p>" +
+      (r.sizes.length ? '<label class="fld"><span>' + L("Cấu hình mới", "New size") + '</span><select class="inp" id="cl-size">' + r.sizes.map(function (z) { var df = Math.round((z.price - r.now.price) * 100) / 100; return '<option value="' + esc(z.size) + '">' + sp(z) + " · " + usd(z.price) + L("/tháng", "/month") + " (" + (df >= 0 ? "+" : "−") + Math.abs(df) + ")</option>"; }).join("") + "</select></label>" : note(L("Không còn cấu hình nào khác dùng được cho máy này ở khu vực hiện tại.", "No other size is available for this server in its region."), "cl-warn")) +
+      '<div style="height:12px"></div>' + note(L("Máy phải tắt để đổi nên web ngừng vài phút. IP, dữ liệu và ổ đĩa giữ nguyên, sau này hạ xuống lại được.", "The server must power off, so the site is down for a few minutes. IP, data and disk stay the same and you can size down later."), "cl-warn") +
+      (r.dnsOnly ? note(L("<b>" + esc(r.site) + "</b> đang DNS only: tấn công đi thẳng vào máy, Cloudflare không lọc được. Đang bị DDoS thì bật proxy và Under Attack Mode ở mục DDOS Defense trước, riêng nâng máy không đủ.", "<b>" + esc(r.site) + "</b> is DNS only: attacks reach the server directly and Cloudflare cannot filter them. Under a DDoS, turn on the proxy and Under Attack Mode in DDOS Defense first. A bigger server alone is not enough."), "cl-warn") : "") +
+      '<div class="cl-row cl-end">' + close + '<button class="btn primary" id="cl-rsgo"' + (r.sizes.length ? "" : " disabled") + ">" + L("Tắt máy và đổi", "Power off and resize") + "</button></div>";
+    bind();
+    var up = r.sizes.filter(function (z) { return z.vcpus > r.now.vcpus && z.memory > r.now.memory; })[0]; if (up) $("#cl-size", b.box).value = up.size;
+    $("#cl-rsgo", b.box).onclick = async function () {
+      this.disabled = true;
+      try { var j = await api("POST", "/droplets/resize", { id: id, size: $("#cl-size", b.box).value }); b.close(); st.drops = null; started(j); } catch (e) { toast(e.message); this.disabled = false; }
+    };
   }
   async function delFlow() {
     var b = modal(L("Xoá droplet", "Delete droplets")), c, alive = true;
@@ -309,7 +329,7 @@
   }
 
   /* ---------- Nhật ký ---------- */
-  var ACT = { "droplet.delete": ["Xoá droplet", "Droplet deleted"], "clone.start": ["Bắt đầu lượt chạy", "Run started"], "clone.token": ["Token DigitalOcean", "DigitalOcean token"], "clone.sshkey": ["Tạo SSH key", "SSH key created"], "clone.wppass": ["Đặt mật khẩu WordPress", "WordPress password set"] };
+  var ACT = { "droplet.resize": ["Đổi cấu hình máy", "Server resized"], "droplet.delete": ["Xoá droplet", "Droplet deleted"], "clone.start": ["Bắt đầu lượt chạy", "Run started"], "clone.token": ["Token DigitalOcean", "DigitalOcean token"], "clone.sshkey": ["Tạo SSH key", "SSH key created"], "clone.wppass": ["Đặt mật khẩu WordPress", "WordPress password set"] };
   async function tabLog(box) {
     if (!st.log) {
       box.innerHTML = loading();

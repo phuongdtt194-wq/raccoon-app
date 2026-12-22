@@ -1430,7 +1430,7 @@
       if (!API_UP) pill.innerHTML = '<span class="dot" style="background:var(--warn)"></span>Dữ liệu mẫu (API offline)';
       else pill.innerHTML = '<span class="dot"></span>Backend online · VT:' + (FEATURES.vt ? "✓" : "–") + ' SB:' + (FEATURES.sb ? "✓" : "–") + ' US:' + (FEATURES.urlscan ? "✓" : "–") + ' SMTP:' + (FEATURES.smtp ? "✓" : "–") + ' AI:' + (FEATURES.ai ? "✓" : "–");
     }
-    runRecon(); runVT(); runUH(); runSB(); runSH(); runTR(); renderReport(); renderDispute(); renderCases(); loadCampaigns();
+    runRecon(); runVT(); runSB(); runTR(); renderReport(); renderDispute(); renderCases();
   }
 
   /* ================= AUTH (đăng nhập nhiều người) ================= */
@@ -1741,7 +1741,6 @@
       if (nb) { nb.hidden = !n; nb.textContent = n; }
     } catch (e) {}
   }
-  setTimeout(swBadge, 2500); setInterval(swBadge, 5 * 60 * 1000);
   function swOnView(v) { if (v === "sitewatch") swLoad(); else clearTimeout(swPoll); }
 
   if ($("#view-sitewatch")) {
