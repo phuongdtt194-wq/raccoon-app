@@ -69,10 +69,14 @@ fi
 
 # 4. Chờ DNS trỏ về máy này rồi mới bật web server, để lấy SSL ngay lần đầu (tối đa 3 phút).
 MYIP=$(curl -s --max-time 5 http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address)
-for i in $(seq 36); do
-  resolvectl flush-caches >/dev/null 2>&1
-  getent hosts "$DOMAIN" | grep -q "$MYIP" && break
-  sleep 5
+NS="__NS__"
+dns_ok() {
+  if [ -n "$NS" ] && command -v dig >/dev/null; then dig +short +time=2 +tries=1 A "$1" @"$NS" | grep -qxF "$MYIP"
+  else resolvectl flush-caches >/dev/null 2>&1; getent hosts "$1" | grep -qF "$MYIP"; fi
+}
+for i in $(seq 90); do
+  dns_ok "$DOMAIN" && { [ "$WWW" != "1" ] || dns_ok "www.$DOMAIN"; } && break
+  sleep 2
 done
 systemctl restart caddy
 

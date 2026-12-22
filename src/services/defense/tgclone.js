@@ -4,11 +4,13 @@ const store = require("./store");
 const clone = require("./clone");
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const HELP = "<code>/clone301 a.com - b.com</code> — clone a sang b rồi 301 a → b\n<code>/clone a.com - b.com</code> — chỉ clone\n<code>/subdomain a.com - m.a.com</code> — đổi tên web ngay trên máy cũ, không tạo máy\n<code>/wp a.com</code> — tạo web WordPress mới cho a.com";
+const HELP = "<code>/clone301 a.com - b.com</code> — clone a sang b rồi 301 a → b\n<code>/clone a.com - b.com</code> — chỉ clone\n<code>/subdomain a.com - m.a.com</code> — đổi tên web ngay trên máy cũ, không tạo máy\n<code>/wp a.com</code> — tạo web WordPress mới cho a.com\n<code>/upgrade a.com</code> — nâng CPU/RAM máy đang chạy a.com lên 1 bậc (<code>/upgrade a.com 4-8</code> = 4 vCPU, 8 GB)\n<code>/downgrade a.com</code> — hạ xuống 1 bậc";
 const COMMANDS = [
   { command: "clone301", description: "Clone + 301: /clone301 a.com - b.com" },
   { command: "clone", description: "Chỉ clone: /clone a.com - b.com" },
   { command: "subdomain", description: "Đổi sang subdomain, không tạo máy: /subdomain a.com - m.a.com" },
+  { command: "upgrade", description: "Nâng CPU/RAM máy: /upgrade a.com" },
+  { command: "downgrade", description: "Hạ CPU/RAM máy: /downgrade a.com" },
   { command: "wp", description: "Tạo web WordPress mới: /wp a.com" },
 ];
 
@@ -27,15 +29,39 @@ function nearMiss(text) {
   if (/^[/#](clo?n?e?|colne|clnoe|cloen|clone.+|sub|subdomai.*|subdomian.*|301[-_]?clone.*|clone[-_]301.*)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
   if (/^[/#](wpp|wps|wordpress|wp[-_].*|newwp|taowp|tao-?web)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
   if (/^wp$/i.test(first) && new RegExp("^wp\\s+" + HOST + "\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
-  if (/^[/#]\s+(clone|301|wp\b)/i.test(text)) return "có dấu cách sau dấu /.";
+  if (/^[/#](up|upgra.*|upgarde.*|nang-?cap|down|downg.*|ha-?cap|resize)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
+  if (/^(up|down)grade$/i.test(first) && new RegExp("^\\w+\\s+" + HOST + "(\\s+\\d+-\\d+)?\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
+  if (/^[/#]\s+(clone|301|wp\b|upgrade|downgrade)/i.test(text)) return "có dấu cách sau dấu /.";
   if (/^(clone301|clone|301)\b/i.test(first) && PAIR.test(text)) return "thiếu dấu / ở đầu lệnh.";
   return null;
+}
+
+// /upgrade, /downgrade: mỗi dòng "a.com" hoặc "a.com 4-8"
+async function resize(owner, text, dir, who) {
+  const good = [], bad = [];
+  for (const line of text.split(/\r?\n/).map((x) => x.trim()).filter(Boolean).slice(0, 10)) {
+    try {
+      const p = line.split(/\s+/), host = p[0].toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+      if (p.length > 2 || (p[1] && !/^\d+-\d+$/.test(p[1]))) throw { vi: "Cấu hình phải viết dạng vCPU-RAM, vd 4-8" };
+      const d = await clone.dropletOf(owner, host), z = await clone.pickSize(owner, d, p[1] || dir);
+      if (p[1] && (dir === "up") !== (z.price > d.price)) throw { vi: "Cấu hình " + p[1] + (dir === "up" ? " thấp hơn máy hiện tại, dùng /downgrade" : " cao hơn máy hiện tại, dùng /upgrade") };
+      good.push({ host, d, z, open: await clone.exposed(owner, host) });
+    } catch (e) { bad.push({ line, e }); }
+  }
+  let t = "";
+  if (good.length) {
+    await clone.startResize(owner, good.map((g) => ({ id: g.d.id, size: g.z.size })), "Telegram " + who);
+    t = "⏳ <b>Đang " + (dir === "up" ? "nâng" : "hạ") + " cấu hình</b>\n" + good.map((g) => "• <code>" + esc(g.host) + "</code> (" + esc(g.d.ip) + ")\n    " + g.d.vcpus + " vCPU · " + g.d.memory / 1024 + " GB → <b>" + g.z.vcpus + " vCPU · " + g.z.memory / 1024 + " GB</b>\n    Giá: " + g.d.price + " → " + g.z.price + " USD/tháng" +
+      (g.open && dir === "up" ? "\n    ⚠️ Domain đang DNS only nên Cloudflare không chặn DDoS cho máy này. Đang bị tấn công thì bật proxy và Under Attack Mode ở DDOS Defense, riêng nâng máy không đủ." : "")).join("\n") + "\n⚠️ Máy phải tắt để đổi, web ngừng vài phút. IP và dữ liệu giữ nguyên.";
+  }
+  if (bad.length) t += (t ? "\n\n" : "") + "❌ <b>" + (good.length ? "Không chạy " + bad.length + " dòng" : "Lệnh chưa chạy") + "</b>\n" + bad.map((b) => "<code>" + esc(b.line.slice(0, 120)) + "</code>\n" + html(b.e)).join("\n\n");
+  return t;
 }
 
 // Trả về true nếu là lệnh clone (đã xử lý)
 async function handle(msg, io) {
   const raw = String(msg.text || "").trim();
-  const m = raw.match(/^[/#](clone301|clone|subdomain|wp)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  const m = raw.match(/^[/#](clone301|clone|subdomain|wp|upgrade|downgrade)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
   const near = m ? null : nearMiss(raw);
   if (!m && !near) return false;
   const chatId = msg.chat.id;
@@ -47,10 +73,11 @@ async function handle(msg, io) {
     }
     if (near) { await io.send(chatId, guide(near)); return true; }
     const text = (m[2] || "").trim();
-    if (!text) { await io.send(chatId, guide(/^wp$/i.test(m[1]) ? "chưa ghi domain cần tạo web." : "chưa ghi domain nguồn và đích.")); return true; }
+    if (!text) { await io.send(chatId, guide(/grade$/i.test(m[1]) ? "chưa ghi domain cần đổi cấu hình máy." : /^wp$/i.test(m[1]) ? "chưa ghi domain cần tạo web." : "chưa ghi domain nguồn và đích.")); return true; }
     if (m[1].toLowerCase() === "clone" && /^301\s/.test(text)) { await io.send(chatId, guide("có dấu cách giữa “clone” và “301”, viết liền là /clone301.")); return true; }
     const mode = { clone: "clone", clone301: "both", subdomain: "sub", wp: "wp" }[m[1].toLowerCase()];
     const who = msg.from.username ? "@" + msg.from.username : [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "Telegram";
+    if (/grade$/i.test(m[1])) { await io.send(chatId, await resize(link.owner, text, /^up/i.test(m[1]) ? "up" : "down", who)); return true; }
     const p = await clone.preview(link.owner, { mode, text });
     // Không có bước xem trước trên Telegram → đích đã có droplet thì không chạy (tránh gõ ngược đè web đang chạy, tạo thừa máy)
     p.rows.forEach((r) => { if (!r.issues.length && r.exists) r.issues.push({ vi: "đích đã có droplet " + r.newName + " (" + r.exists.join(", ") + ")" }); else if (!r.issues.length && r.live) r.issues.push({ vi: "Domain này đang được dùng (" + r.live + ")" }); });
@@ -58,7 +85,7 @@ async function handle(msg, io) {
     let t = "";
     if (ok.length) {
       await clone.start(link.owner, { mode, text: ok.map((r) => (r.src ? r.src + " " : "") + r.dst).join("\n") }, "Telegram " + who);
-      t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : mode === "sub" ? "đổi sang subdomain" : mode === "wp" ? "tạo web WordPress" : "clone") + "</b> (khoảng " + (mode === "sub" ? "2–4" : "5–7") + " phút)\n" + ok.map((r) => "• " + (r.src ? "<code>" + esc(r.src) + "</code> → " : "") + "<code>" + esc(r.dst) + "</code>\n" + detail(r, mode === "sub" ? r.droplet.ip : "") + (r.hosts ? "\n    301: " + r.hosts.map((n) => "<code>" + esc(n) + "/*</code>").join(", ") + " → <code>https://" + esc(r.dst) + "/$1</code>" : "") + (mode === "wp" ? "\n    Máy: " + esc(r.droplet.vcpus + " vCPU · " + r.droplet.memory / 1024 + " GB · " + r.droplet.region) : "") + r.warns.map((w) => "\n    ⚠️ " + esc(w.vi)).join("")).join("\n") +
+      t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : mode === "sub" ? "đổi sang subdomain" : mode === "wp" ? "tạo web WordPress" : "clone") + "</b> (khoảng " + (mode === "sub" ? "1–3" : mode === "wp" ? "2–3" : "3–5") + " phút)\n" + ok.map((r) => "• " + (r.src ? "<code>" + esc(r.src) + "</code> → " : "") + "<code>" + esc(r.dst) + "</code>\n" + detail(r, mode === "sub" ? r.droplet.ip : "") + (r.hosts ? "\n    301: " + r.hosts.map((n) => "<code>" + esc(n) + "/*</code>").join(", ") + " → <code>https://" + esc(r.dst) + "/$1</code>" : "") + (mode === "wp" ? "\n    Máy: " + esc(r.droplet.vcpus + " vCPU · " + r.droplet.memory / 1024 + " GB · " + r.droplet.region) : "") + r.warns.map((w) => "\n    ⚠️ " + esc(w.vi)).join("")).join("\n") +
         (mode === "sub" ? "\n💵 Không tốn thêm tiền" : "\n💵 Thêm " + ok.reduce((s, r) => s + (r.droplet.price || 0), 0) + " USD/tháng");
     }
     if (bad.length) {

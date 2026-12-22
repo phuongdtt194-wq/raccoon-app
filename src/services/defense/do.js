@@ -71,7 +71,8 @@ const deleteSnapshot = (t, id) => call(t, "/snapshots/" + encodeURIComponent(id)
 const addSshKey = async (t, name, pub) => (await call(t, "/account/keys", { method: "POST", body: { name, public_key: pub } })).ssh_key;
 const renameDroplet = async (t, id, name) => String((await call(t, "/droplets/" + encodeURIComponent(id) + "/actions", { method: "POST", body: { type: "rename", name } })).action.id);
 const sizes = (t) => all(t, "/sizes", "sizes");
+const act = async (t, id, body) => String((await call(t, "/droplets/" + encodeURIComponent(id) + "/actions", { method: "POST", body })).action.id);
 const createDroplet = async (t, body) => slim((await call(t, "/droplets", { method: "POST", body })).droplet);
 const deleteDroplet = (t, id) => call(t, "/droplets/" + encodeURIComponent(id), { method: "DELETE" });
 
-module.exports = { sizes, addSshKey, renameDroplet, call, droplets, droplet, sshKeys, reservedIps, account, snapshotDroplet, action, dropletSnapshots, renameImage, deleteSnapshot, createDroplet, deleteDroplet };
+module.exports = { act, sizes, addSshKey, renameDroplet, call, droplets, droplet, sshKeys, reservedIps, account, snapshotDroplet, action, dropletSnapshots, renameImage, deleteSnapshot, createDroplet, deleteDroplet };
