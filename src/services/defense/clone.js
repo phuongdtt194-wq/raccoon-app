@@ -18,6 +18,8 @@ const { DErr, msg, encrypt, decrypt, rid, mapLimit, cached, clearCache } = requi
 const SSH_KEY = "do-admin";
 const DEF_EMAIL = "seo@mcwchat.com";
 const PLACEHOLDER_IP = "192.0.2.1";
+// Trang đỗ tên miền mặc định của nhà đăng ký (Cloudflare tự chép sang khi thêm domain) — coi như domain trống
+const PARKED = /^162\.255\.119\.\d+$|(^|\.)(parkingpage\.namecheap\.com|sedoparking\.com|parkingcrew\.net|bodis\.com)\.?$/i;
 const MAX_ROWS = 50;
 const PARALLEL = 8;
 // Thời gian chờ (test ghi đè được)
@@ -264,7 +266,7 @@ async function plan(owner, input) {
           else if (cur.length) r.warns.push(msg("Bản ghi cũ sẽ bị thay: " + cur.map((x) => x.name + " " + x.type + " " + x.content).join(", "), "Existing records will be replaced: " + cur.map((x) => x.name + " " + x.type + " " + x.content).join(", ")));
           const old = await redirectsOn(owner, zd, r.dst);
           if (wp) { // domain đang dùng: trên Telegram không có bước xem trước nên phải dừng
-            const used = cur.filter((x) => x.content !== PLACEHOLDER_IP).map((x) => x.name + " → " + x.content);
+            const used = cur.filter((x) => x.content !== PLACEHOLDER_IP && !PARKED.test(x.content)).map((x) => x.name + " → " + x.content);
             if (old.length) r.live = "đang 301 sang " + old[0].target; else if (used.length) r.live = "đang trỏ DNS: " + used.join(", ");
           }
           if (old.length) r.warns.push(msg("Sẽ gỡ chuyển hướng cũ trên domain đích: " + old.map((i) => i.source + " → " + i.target).join(" · "), "Will remove old redirects on the target: " + old.map((i) => i.source + " → " + i.target).join(" · ")));
