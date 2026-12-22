@@ -81,9 +81,9 @@ function parse(input) {
   String(input.text || "").split(/\r?\n/).forEach((raw, i) => {
     const line = raw.replace(/#.*$/, "").trim();
     if (!line) return;
-    const p = line.split(/\s*(?:->|→|=>|[\t;,])\s*|\s+/).filter(Boolean);
+    const p = line.split(/\s*(?:-+>|→|=>|[\t;,–—])\s*|\s+-+\s*|\s*-+\s+|\s+/).filter(Boolean);
     const r = { line: i + 1, src: cleanDomain(p[0]), dst: cleanDomain(p[1]), issues: [], warns: [] };
-    if (p.length !== 2) r.issues.push(msg("Mỗi dòng cần đúng 2 domain: nguồn → đích", "Each line needs exactly 2 domains: source → target"));
+    if (p.length !== 2) r.issues.push(msg("Mỗi dòng cần đúng 2 domain: nguồn - đích (có dấu cách hai bên dấu -)", "Each line needs exactly 2 domains: source - target (with spaces around the -)"));
     else {
       if (!DOMAIN.test(r.src)) r.issues.push(msg("Domain nguồn không hợp lệ", "Invalid source domain"));
       if (!DOMAIN.test(r.dst)) r.issues.push(msg("Domain đích không hợp lệ", "Invalid target domain"));
