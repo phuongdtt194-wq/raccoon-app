@@ -156,7 +156,9 @@ async function handle(update, io) {
 
   // /301 …
   const opt = optionsFrom(arg);
-  const text = stripFlags(arg);
+  let text = stripFlags(arg), proxy = [];
+  // Domain gốc → chuyển cả www; subdomain → chỉ đúng host đó
+  if (!opt.includeSubdomains) try { const x = await require("./clone").expand301(owner, text); text = x.text; proxy = x.hosts; } catch (e) { console.error("tg301 expand:", e.message); }
   const lines = text.split("\n").filter(Boolean);
   if (!lines.length) { await reply(helpText(true)); return true; }
   if (lines.length > MAX_LINES) { await reply("Mỗi lệnh Telegram tối đa " + MAX_LINES + " dòng. Danh sách dài hơn hãy dùng tab 301 hàng loạt trên web."); return true; }
@@ -170,7 +172,7 @@ async function handle(update, io) {
     (same.length ? "➖ Đã có sẵn, không đổi: " + same.slice(0, 10).map((r) => esc(r.host)).join(", ") + "\n" : "") +
     (p.connectionErrors || []).map((e) => "⚠️ Kết nối " + esc(e.connName) + ": " + esc(M(e.error)) + "\n").join("");
   if (!ok.length) { await reply((skipInfo || "❌ <b>Lệnh chưa chạy</b>\n" + why("Thiếu URL đích")) .trim()); return true; }
-  await applyJob(io, chatId, { owner, text: ok.map((r) => r.raw).join("\n"), opt, who, n: ok.length, skipInfo });
+  await applyJob(io, chatId, { owner, text: ok.map((r) => r.raw).join("\n"), opt, who, n: ok.length, skipInfo, proxy });
   return true;
 }
 
@@ -282,6 +284,9 @@ async function applyJob(io, chatId, job) {
       catch (e) { canonRes[h] = { ok: false, error: e.vi || e.message }; }
     }
   }
+  let proxyErr = null;
+  const on = (j.applied || []).map((a) => hostOf(a.source)).filter((h) => (job.proxy || []).includes(h));
+  if (on.length) try { await require("./clone").proxyHosts(job.owner, on); } catch (e) { proxyErr = e; }
   const n = (j.applied || []).length;
   let t = (n ? "✅ <b>Đã 301 " + n + " domain</b>" : "❌ <b>Chưa 301 được</b>") + "\n\n";
   (j.applied || []).slice(0, 30).forEach((a) => { t += "🔀 <code>" + esc(String(a.source).replace(/\/$/, "")) + "</code> → <code>" + esc(/^[^/]+\/?$/.test(String(a.source)) ? hostOf(a.target) : a.target) + "</code>\n"; });
@@ -291,6 +296,7 @@ async function applyJob(io, chatId, job) {
     if (r.error) t += "❌ " + esc(r.connName || "") + "\n" + why(r.error) + "\n(" + esc(M(r.error)) + ")\n";
     if (r.fallback && r.fallback.length) t += "↪️ Hết lượt Page Rule nên dùng Redirect Rule: " + r.fallback.slice(0, 10).map((x) => esc(String(x).replace(/\/$/, ""))).join(", ") + "\n";
   });
+  if (proxyErr) t += "⚠️ Chưa bật được proxy cho domain nguồn nên 301 có thể chưa chạy\n" + why(proxyErr) + "\n";
   if (j.skipped) t += "Bỏ qua " + j.skipped + " dòng lỗi.\n";
   if (job.skipInfo) t += "\n" + job.skipInfo.trim();
   t = t.trim();

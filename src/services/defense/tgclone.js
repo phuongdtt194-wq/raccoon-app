@@ -10,6 +10,10 @@ const COMMANDS = [
   { command: "clone", description: "Chỉ clone: /clone a.com - b.com" },
 ];
 
+// Tên đích, kiểu, DNS, droplet — dùng cho tin nhắn lúc bắt đầu và lúc xong
+function detail(r, ip) {
+  return "    Kiểu: " + (r.kind === "sub" ? "subdomain của " + esc(r.zone) : "domain mới") + "\n    DNS: " + r.dns.map((n) => "A <code>" + esc(n) + "</code>").join(", ") + " → " + esc(ip || "IP máy mới") + "\n    Droplet: <code>" + esc(r.newName) + "</code>";
+}
 const HOST = "[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}";
 const PAIR = new RegExp(HOST + "[\\s\\S]*?[\\s,;>→–—-]" + "[\\s\\S]*?" + HOST, "i");
 const { html } = require("./explain");
@@ -50,7 +54,7 @@ async function handle(msg, io) {
     let t = "";
     if (ok.length) {
       await clone.start(link.owner, { mode, text: ok.map((r) => r.src + " " + r.dst).join("\n") }, "Telegram " + who);
-      t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : "clone") + "</b> (khoảng 5–7 phút)\n" + ok.map((r) => "• <code>" + esc(r.src) + "</code> → <code>" + esc(r.dst) + "</code>").join("\n") +
+      t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : "clone") + "</b> (khoảng 5–7 phút)\n" + ok.map((r) => "• <code>" + esc(r.src) + "</code> → <code>" + esc(r.dst) + "</code>\n" + detail(r) + (r.hosts ? "\n    301: " + r.hosts.map((n) => "<code>" + esc(n) + "/*</code>").join(", ") + " → <code>https://" + esc(r.dst) + "/$1</code>" : "") + r.warns.map((w) => "\n    ⚠️ " + esc(w.vi)).join("")).join("\n") +
         "\n💵 Thêm " + ok.reduce((s, r) => s + (r.droplet.price || 0), 0) + " USD/tháng";
     }
     if (bad.length) {
@@ -64,4 +68,4 @@ async function handle(msg, io) {
   return true;
 }
 
-module.exports = { handle, HELP, COMMANDS };
+module.exports = { detail, handle, HELP, COMMANDS };

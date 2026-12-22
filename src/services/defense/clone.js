@@ -7,7 +7,6 @@ const dnsp = require("dns").promises;
 const doApi = require("./do");
 const cf = require("./cf");
 const conns = require("./connections");
-const dns = require("./dns");
 const redirects = require("./redirects");
 const zr = require("./zonerules");
 const store = require("./store");
@@ -74,7 +73,8 @@ async function listDroplets(owner, { refresh = false } = {}) {
 }
 
 // ---------- Đọc dữ liệu nhập ----------
-const cleanDomain = (s) => String(s || "").trim().toLowerCase().replace(/^https?:\/\//, "").split(/[/?#]/)[0].replace(/\.$/, "").replace(/^www\./, "");
+const cleanDomain = (s) => String(s || "").trim().toLowerCase().replace(/^https?:\/\//, "").split(/[/?#]/)[0].replace(/\.$/, "");
+const bare = (d) => String(d).replace(/^www\./, ""); // chỉ để so trùng — tên thật luôn dùng đúng như người dùng gõ
 function parse(input) {
   const mode = MODES.includes(input.mode) ? input.mode : "both";
   const rows = [];
@@ -87,18 +87,18 @@ function parse(input) {
     else {
       if (!DOMAIN.test(r.src)) r.issues.push(msg("Domain nguồn không hợp lệ", "Invalid source domain"));
       if (!DOMAIN.test(r.dst)) r.issues.push(msg("Domain đích không hợp lệ", "Invalid target domain"));
-      if (r.src === r.dst) r.issues.push(msg("Nguồn và đích giống nhau", "Source equals target"));
+      if (bare(r.src) === bare(r.dst)) r.issues.push(msg("Nguồn và đích giống nhau", "Source equals target"));
     }
     rows.push(r);
   });
   const srcs = new Map(), dsts = new Map();
   for (const r of rows) {
     if (r.issues.length) continue;
-    if (mode !== "clone") { if (srcs.has(r.src)) r.issues.push(msg("Nguồn trùng với dòng " + srcs.get(r.src), "Same source as line " + srcs.get(r.src))); else srcs.set(r.src, r.line); }
-    if (mode !== "redirect") { if (dsts.has(r.dst)) r.issues.push(msg("Đích trùng với dòng " + dsts.get(r.dst), "Same target as line " + dsts.get(r.dst))); else dsts.set(r.dst, r.line); }
+    if (mode !== "clone") { const k = bare(r.src); if (srcs.has(k)) r.issues.push(msg("Nguồn trùng với dòng " + srcs.get(k), "Same source as line " + srcs.get(k))); else srcs.set(k, r.line); }
+    if (mode !== "redirect") { const k = bare(r.dst); if (dsts.has(k)) r.issues.push(msg("Đích trùng với dòng " + dsts.get(k), "Same target as line " + dsts.get(k))); else dsts.set(k, r.line); }
   }
-  const allSrc = new Set(rows.map((r) => r.src));
-  for (const r of rows) if (!r.issues.length && allSrc.has(r.dst)) r.issues.push(msg("Đích đang là nguồn của dòng khác — tách thành 2 lượt", "Target is another line's source — run them separately"));
+  const allSrc = new Set(rows.map((r) => bare(r.src)));
+  for (const r of rows) if (!r.issues.length && allSrc.has(bare(r.dst))) r.issues.push(msg("Đích đang là nguồn của dòng khác — tách thành 2 lượt", "Target is another line's source — run them separately"));
   return { mode, rows };
 }
 
@@ -109,15 +109,16 @@ async function zoneOf(owner, host) {
   return z;
 }
 // Chuyển hướng cấp domain đang đặt trên chính domain đích (vd đích từng 301 về nguồn)
+const namesFor = (host, zone) => (host === zone.name ? [host, "www." + host] : [host]);
 async function redirectsOn(owner, zone, host) {
   const token = await conns.tokenFor(owner, zone.connId);
   const { items } = await zr.listZone(token, zone);
-  return items.filter((i) => i.wholeDomain && i.enabled && i.host.replace(/^www\./, "") === host).map((i) => Object.assign(i, { key: zone.connId + ":" + zone.id }));
+  return items.filter((i) => i.wholeDomain && i.enabled && namesFor(host, zone).includes(i.host)).map((i) => Object.assign(i, { key: zone.connId + ":" + zone.id }));
 }
 
 function busyDomains(owner) {
   const s = new Set();
-  for (const j of running.values()) if (j.owner === owner) for (const it of j.items) if (it.status === "running" || it.status === "waiting") { if (it.src) s.add(it.src); if (it.dst) s.add(it.dst); if (it.dropletId) s.add("#" + it.dropletId); if (it.s && it.s.srcId) s.add("#" + it.s.srcId); }
+  for (const j of running.values()) if (j.owner === owner) for (const it of j.items) if (it.status === "running" || it.status === "waiting") { if (it.src) s.add(bare(it.src)); if (it.dst) s.add(bare(it.dst)); if (it.dropletId) s.add("#" + it.dropletId); if (it.s && it.s.srcId) s.add("#" + it.s.srcId); }
   return s;
 }
 
@@ -142,10 +143,12 @@ async function plan(owner, input) {
   await mapLimit(rows, 4, async (r) => {
     if (r.issues.length) return;
     try {
-      if (busy.has(r.src) || busy.has(r.dst)) { r.issues.push(msg("Domain này đang nằm trong một lượt khác chưa chạy xong", "This domain is part of another run still in progress")); return; }
+      if (busy.has(bare(r.src)) || busy.has(bare(r.dst))) { r.issues.push(msg("Domain này đang nằm trong một lượt khác chưa chạy xong", "This domain is part of another run still in progress")); return; }
       const [zs, zd] = [await zoneOf(owner, r.src), await zoneOf(owner, r.dst)];
+      if (zd) { r.zone = zd.name; r.kind = r.dst === zd.name ? "domain" : "sub"; }
       if (doClone) {
-        if (!zd) { r.issues.push(msg("Domain đích không có trong kết nối Cloudflare nào", "Target domain is not in any Cloudflare connection")); }
+        if (zd) r.dns = namesFor(r.dst, zd);
+        if (!zd) { r.issues.push(msg("Không tìm thấy zone Cloudflare nào chứa tên đích " + r.dst, "No connected Cloudflare zone contains the target " + r.dst)); }
         else if (zd.status !== "active") r.issues.push(msg(`Domain đích đang “${zd.status}” trên Cloudflare — cần đổi nameserver trước, nếu không máy mới không lấy được SSL`, `Target zone is “${zd.status}” on Cloudflare — switch its nameservers first or SSL cannot be issued`));
         // Tìm droplet nguồn theo tên; trùng tên thì chọn máy mà DNS của domain đang trỏ về
         let cand = list.filter((d) => d.name.toLowerCase() === dropName(r.src));
@@ -164,8 +167,8 @@ async function plan(owner, input) {
         if (same.length) r.exists = same.map((d) => d.ip);
         if (same.length) r.warns.push(msg(`Đã có droplet ${dropName(r.dst)} (${same.map((d) => d.ip).join(", ")}) — máy cũ được giữ nguyên, bạn tự xoá sau`, `Droplet ${dropName(r.dst)} already exists (${same.map((d) => d.ip).join(", ")}) — it is kept; delete it later yourself`));
         if (zd) {
-          const cur = (await cf.listDns(await conns.tokenFor(owner, zd.connId), zd.id)).filter((x) => x.name === r.dst && POINT.includes(x.type));
-          if (cur.length) r.warns.push(msg(`${r.dst} đang trỏ về ${cur.map((x) => x.content).join(", ")} — sẽ đổi sang máy mới`, `${r.dst} points to ${cur.map((x) => x.content).join(", ")} — will switch to the new server`));
+          const cur = (await cf.listDns(await conns.tokenFor(owner, zd.connId), zd.id)).filter((x) => r.dns.includes(x.name) && POINT.includes(x.type));
+          if (cur.length) r.warns.push(msg("Bản ghi cũ sẽ bị thay: " + cur.map((x) => x.name + " " + x.type + " " + x.content).join(", "), "Existing records will be replaced: " + cur.map((x) => x.name + " " + x.type + " " + x.content).join(", ")));
           const old = await redirectsOn(owner, zd, r.dst);
           if (old.length) r.warns.push(msg("Sẽ gỡ chuyển hướng cũ trên domain đích: " + old.map((i) => i.source + " → " + i.target).join(" · "), "Will remove old redirects on the target: " + old.map((i) => i.source + " → " + i.target).join(" · ")));
         }
@@ -175,7 +178,10 @@ async function plan(owner, input) {
       }
       if (do301) {
         if (!zs) r.issues.push(msg("Domain nguồn không có trong kết nối Cloudflare nào", "Source domain is not in any Cloudflare connection"));
-        else r.hosts = hostsFor(r.src, zs);
+        else {
+          r.hosts = namesFor(r.src, zs);
+          if (r.src !== zs.name && r.src.slice(0, -zs.name.length - 1).includes(".")) r.warns.push(msg("Nguồn là subdomain nhiều cấp — SSL miễn phí của Cloudflare không phủ, https của nguồn có thể báo lỗi thay vì chuyển hướng", "The source is a multi-level subdomain — Cloudflare's free SSL does not cover it, https may fail instead of redirecting"));
+        }
       }
     } catch (e) { r.issues.push(text(e)); }
   });
@@ -198,7 +204,6 @@ async function plan(owner, input) {
   if (limit && list.length + newDroplets > limit) warnings.push(msg(`Tài khoản DigitalOcean giới hạn ${limit} droplet, đang có ${list.length} — tạo thêm ${newDroplets} sẽ vượt`, `DigitalOcean account limit is ${limit} droplets, ${list.length} in use — ${newDroplets} more would exceed it`));
   return { mode, rows, deleteSource, keepSnap: input.keepSnap !== false, newDroplets, monthly, warnings, keyId };
 }
-const hostsFor = (host, zone) => (host === zone.name ? [host, "www." + host] : [host]);
 const line301 = (r) => r.hosts.map((h) => h + " -> https://" + r.dst).join("\n");
 const OPT301 = { mode: "pagerule", statusCode: 301, keepQuery: true, keepPath: true, includeSubdomains: false, subpaths: false, createDns: false };
 
@@ -215,7 +220,7 @@ function checkConfirm(names, typed) {
 const running = new Map(); // id → job đang chạy trên máy chủ này
 function view(j) {
   return { id: j.id, kind: j.kind, mode: j.mode, opts: j.opts, by: j.by, status: j.status, createdAt: j.createdAt, finishedAt: j.finishedAt || null,
-    items: j.items.map((i) => ({ src: i.src, dst: i.dst, name: i.name, ip: i.ip || (i.s && i.s.ip) || null, status: i.status, log: i.log, newName: i.newName, price: i.price })) };
+    items: j.items.map((i) => ({ src: i.src, dst: i.dst, name: i.name, ip: i.ip || (i.s && i.s.ip) || null, status: i.status, log: i.log, newName: i.newName, price: i.price, kind: i.kind, zone: i.zone, dns: i.dns })) };
 }
 function add(job, it, vi, en, lv) { it.log.push({ t: now(), vi, en: en || vi, lv: lv || "" }); return db.saveJob(job); }
 
@@ -227,10 +232,10 @@ async function start(owner, input, by) {
   const job = {
     id: rid("cl"), owner, by, kind: "clone", mode: p.mode, status: "running", createdAt: now(), snaps: {},
     opts: { deleteSource: p.deleteSource, keepSnap: p.keepSnap }, keyId: p.keyId,
-    items: rows.map((r) => ({ src: r.src, dst: r.dst, status: "waiting", log: [], newName: r.newName, price: r.droplet && r.droplet.price, s: r.droplet ? { srcId: r.droplet.id, srcName: r.droplet.name, srcIp: r.droplet.ip } : {} })),
+    items: rows.map((r) => ({ src: r.src, dst: r.dst, status: "waiting", log: [], newName: r.newName, kind: r.kind, zone: r.zone, dns: r.dns, price: r.droplet && r.droplet.price, s: r.droplet ? { srcId: r.droplet.id, srcName: r.droplet.name, srcIp: r.droplet.ip } : {} })),
   };
   const busy = busyDomains(owner); // giữa lúc xem trước và lúc này có thể đã có lượt khác
-  if (job.items.some((i) => busy.has(i.src) || busy.has(i.dst))) throw new DErr(409, "Có domain đang nằm trong lượt khác", "A domain is already in another run");
+  if (job.items.some((i) => busy.has(bare(i.src)) || busy.has(bare(i.dst)))) throw new DErr(409, "Có domain đang nằm trong lượt khác", "A domain is already in another run");
   running.set(job.id, job);
   try { await db.saveJob(job); } catch (e) { running.delete(job.id); throw e; }
   await store.log(owner, "clone.start", by + " · " + p.mode + " · " + rows.slice(0, 30).map((r) => r.src + " → " + r.dst).join("; "));
@@ -371,10 +376,10 @@ async function runClone(job, it) {
         await redirects.remove(owner, old);
         await add(job, it, "Đã gỡ chuyển hướng cũ trên " + it.dst, "Removed old redirects on " + it.dst);
       }
-      const r = (await dns.apply(owner, { text: it.dst + " " + s.ip, www: true, proxied: false })).rows[0];
-      if (!r.ok) { const i = r.issues && r.issues[0]; throw new DErr(400, "Trỏ DNS lỗi: " + ((i && i.vi) || r.error), "DNS error: " + ((i && i.en) || r.error)); }
+      const names = namesFor(it.dst, zd);
+      await pointTo(owner, zd, names, s.ip);
       s.dns = true;
-      await add(job, it, "Đã trỏ DNS " + it.dst + (it.dst === zd.name ? " và www" : "") + " → " + s.ip + " (DNS only)", "DNS " + it.dst + (it.dst === zd.name ? " and www" : "") + " → " + s.ip + " (DNS only)");
+      await add(job, it, "Đã tạo DNS: A " + names.join(", A ") + " → " + s.ip + " (DNS only)", "DNS set: A " + names.join(", A ") + " → " + s.ip + " (DNS only)");
     }
     if (!s.web) {
       await add(job, it, "Đang chờ https://" + it.dst + " trả 200", "Waiting for https://" + it.dst + " to return 200");
@@ -388,7 +393,7 @@ async function runClone(job, it) {
   if (mode !== "clone") {
     const zs = await zoneOf(owner, it.src);
     if (!zs) throw new DErr(400, "Domain nguồn không còn trong Cloudflare", "Source domain is no longer in Cloudflare");
-    const hosts = hostsFor(it.src, zs);
+    const hosts = namesFor(it.src, zs);
     if (!s.r301) {
       await set301(owner, { src: it.src, dst: it.dst, hosts });
       s.r301 = true;
@@ -439,6 +444,39 @@ async function do301(owner, r) {
     const i = p.rows.flatMap((x) => x.issues)[0] || msg("không rõ lý do", "unknown reason");
     throw new DErr(400, "Đặt 301 lỗi: " + i.vi, "301 error: " + i.en);
   }
+}
+// Trỏ đúng các tên này về IP (DNS only): thay A / AAAA / CNAME cũ của chính tên đó, không đụng bản ghi khác
+async function pointTo(owner, zone, names, ip) {
+  const token = await conns.tokenFor(owner, zone.connId);
+  const recs = await cf.listDns(token, zone.id);
+  for (const name of names) {
+    const cur = recs.filter((x) => x.name === name && POINT.includes(x.type));
+    const keep = cur.find((x) => x.type === "A");
+    for (const x of cur) if (x !== keep) await cf.cf(token, `/zones/${zone.id}/dns_records/${x.id}`, { method: "DELETE" });
+    const body = { type: "A", name, content: ip, proxied: false, ttl: 1 };
+    if (!keep) await cf.createDns(token, zone.id, body);
+    else if (keep.content !== ip || keep.proxied) await cf.cf(token, `/zones/${zone.id}/dns_records/${keep.id}`, { method: "PUT", body });
+  }
+  await store.log(owner, "dns.bulk", names.length + " bản ghi A → " + ip + ": " + names.join(", "));
+}
+// Cho lệnh /301: domain gốc thì thêm dòng www, subdomain giữ nguyên; trả về các host cần bật proxy
+async function expand301(owner, text) {
+  const hosts = [], lines = [];
+  for (const line of String(text).split("\n")) {
+    lines.push(line);
+    const p = line.trim().split(/\s+/);
+    const src = String(p[0] || "").toLowerCase().replace(/^https?:\/\//, "").replace(/\/$/, "");
+    if (p.length !== 2 || !DOMAIN.test(src)) continue;
+    const z = await zoneOf(owner, src);
+    if (!z) continue;
+    const names = namesFor(src, z);
+    hosts.push(...names);
+    names.slice(1).forEach((n) => { if (!String(text).toLowerCase().includes(n + " ")) lines.push(n + " " + p[1]); });
+  }
+  return { text: lines.join("\n"), hosts };
+}
+async function proxyHosts(owner, hosts) {
+  for (const h of hosts) { const z = await zoneOf(owner, h); if (z) await proxyOn(owner, z, [h]); }
 }
 async function proxyOn(owner, zone, hosts) {
   const token = await conns.tokenFor(owner, zone.connId);
@@ -640,7 +678,7 @@ async function startCheck(owner, ids) {
   const list = (await listDroplets(owner, { refresh: true })).filter((d) => ids.includes(d.id));
   if (list.length !== ids.length) throw new DErr(404, "Có droplet không còn tồn tại — bấm Tải lại", "A selected droplet no longer exists — reload the list");
   const busy = busyDomains(owner);
-  const b = list.find((d) => busy.has("#" + d.id) || [...busy].some((x) => dropName(x) === d.name));
+  const b = list.find((d) => busy.has("#" + d.id) || [...busy].some((x) => dropName(x) === d.name || dropName("www." + x) === d.name));
   if (b) throw new DErr(409, b.name + " đang được dùng trong một lượt clone / xoá khác", b.name + " is in use by another run");
   const c = { id: rid("ck"), owner, status: "running", done: 0, total: 0, at: Date.now() };
   checks.set(c.id, c);
@@ -707,7 +745,7 @@ async function retry(owner, id) {
   const again = j.items.filter((i) => i.status === "error" || i.status === "warn");
   if (!again.length) throw new DErr(400, "Không có dòng nào cần chạy tiếp", "Nothing to resume");
   const busy = busyDomains(owner);
-  if (again.some((i) => busy.has(i.src) || busy.has(i.dst))) throw new DErr(409, "Có domain đang nằm trong lượt khác", "A domain is in another run");
+  if (again.some((i) => busy.has(bare(i.src)) || busy.has(bare(i.dst)))) throw new DErr(409, "Có domain đang nằm trong lượt khác", "A domain is in another run");
   if (running.has(id)) throw new DErr(409, "Lượt này đang chạy", "This run is in progress");
   again.forEach((i) => { i.status = "waiting"; });
   j.status = "running"; j.finishedAt = null;
@@ -734,7 +772,7 @@ async function notify(job) {
       if (i.status === "error" && job.kind === "clone") more += "\n<b>Hiện trạng:</b> " + (i.s.dropletId ? "đã tạo máy " + h(i.newName) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + ", vẫn tính tiền. " : job.mode === "redirect" ? "" : "chưa tạo máy mới, không mất tiền. ") + (i.s.r301 ? "Đã đặt 301." : "Chưa đặt 301, web nguồn không đổi.") + (i.s.dropletId ? "\nĐừng gửi lại lệnh — bấm <b>Chạy tiếp dòng lỗi</b> trên web để làm nốt, không tạo thêm máy." : "");
       if (i.status === "error" && job.kind === "delete") more += "\n<b>Hiện trạng:</b> máy chưa bị xoá.";
     }
-    const head = job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : h(i.src) + " → " + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "");
+    const head = job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : h(i.src) + " → " + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + (i.dns && i.status !== "error" ? "\n" + require("./tgclone").detail(i, i.s.ip) : "");
     return ic[i.status] + " " + head + more;
   });
   const title = job.kind === "delete" ? "Xoá droplet" : { both: "Clone + 301", clone: "Clone", redirect: "301" }[job.mode];
@@ -764,4 +802,4 @@ function boot() {
   if (timer.unref) timer.unref();
 }
 
-module.exports = { config, saveConfig, removeToken, listDroplets, preview, start, startCheck, getCheck, startDelete, jobs, getJob, retry, history, boot, _test: { parse, userData, covered, W, T, resume, running, siteUp } };
+module.exports = { config, saveConfig, removeToken, listDroplets, preview, start, startCheck, getCheck, startDelete, jobs, getJob, retry, history, boot, expand301, proxyHosts, _test: { parse, userData, covered, W, T, resume, running, siteUp } };

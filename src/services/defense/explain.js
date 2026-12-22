@@ -11,7 +11,7 @@ const RULES = [
   [/Không tìm thấy droplet (\S+)/, (m) => "DigitalOcean không có droplet nào tên " + m[1], "Kiểm tra domain nguồn có đúng không. Nếu đúng, vào DigitalOcean đổi tên máy thành đúng tên trên"],
   [/droplet cùng tên/, (m, t) => t.split(" — ")[0], "Vào DigitalOcean đổi tên hoặc xoá bớt máy thừa để Raccoon biết clone từ máy nào"],
   [/đích đã có droplet (\S+) \(([^)]*)\)/, (m) => "Domain đích đã có máy riêng: " + m[1] + " (" + m[2] + "). Dừng lại để không đè lên web đang chạy", "Kiểm tra có gõ ngược nguồn và đích không. Nếu đúng là muốn đè thì chạy trên web Raccoon"],
-  [/Domain đích không c(ó|òn) trong/, "Domain đích chưa có trong tài khoản Cloudflare nào đã nối với Raccoon", "Thêm domain vào Cloudflare rồi gửi lại lệnh"],
+  [/Không tìm thấy zone Cloudflare nào chứa tên đích (\S+)|Domain đích không còn trong/, (m) => "Không có domain nào trong các tài khoản Cloudflare đã nối với Raccoon chứa tên đích" + (m[1] ? " " + m[1] : ""), "Kiểm tra chính tả. Nếu đúng, thêm domain gốc của nó vào Cloudflare rồi gửi lại lệnh"],
   [/Domain nguồn không c(ó|òn) trong|Tên miền nguồn không nằm trong/, "Domain nguồn chưa có trong tài khoản Cloudflare nào đã nối với Raccoon nên không đặt 301 được", "Thêm domain vào Cloudflare. Nếu chỉ cần clone thì dùng /clone"],
   [/đang “(\w+)” trên Cloudflare/, (m) => "Domain đích chưa kích hoạt trên Cloudflare (trạng thái " + m[1] + ") nên máy mới không lấy được SSL", "Đổi nameserver của domain sang Cloudflare, chờ hiện Active rồi gửi lại"],
   [/nằm trong (một )?lượt khác/, "Một trong hai domain đang được xử lý ở lệnh khác chưa xong", "Đợi bot báo xong lệnh kia rồi gửi lại"],
