@@ -10,21 +10,42 @@ const COMMANDS = [
   { command: "clone", description: "Chỉ clone: /clone a.com - b.com" },
 ];
 
+const HOST = "[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}";
+const PAIR = new RegExp(HOST + "[\\s\\S]*?[\\s,;>→–—-]" + "[\\s\\S]*?" + HOST, "i");
+const { html } = require("./explain");
+const guide = (why) => "❌ <b>Lệnh chưa chạy</b>\n<b>Lý do:</b> " + why + "\n<b>Cú pháp đúng:</b>\n" + HELP + "\n<code>/301 a.com - b.com</code> — chỉ 301";
+
+// Gõ gần đúng: không đoán để chạy (tốn tiền tạo máy), nhưng phải nói rõ sai ở đâu
+function nearMiss(text) {
+  const first = text.split(/\s+/)[0];
+  if (/^[/#](clo?n?e?|colne|clnoe|cloen|clone.+|301[-_]?clone.*|clone[-_]301.*)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
+  if (/^[/#]\s+(clone|301)/i.test(text)) return "có dấu cách sau dấu /.";
+  if (/^(clone301|clone|301)\b/i.test(first) && PAIR.test(text)) return "thiếu dấu / ở đầu lệnh.";
+  return null;
+}
+
 // Trả về true nếu là lệnh clone (đã xử lý)
 async function handle(msg, io) {
-  const m = String(msg.text || "").trim().match(/^[/#](clone301|clone)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
-  if (!m) return false;
+  const raw = String(msg.text || "").trim();
+  const m = raw.match(/^[/#](clone301|clone)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  const near = m ? null : nearMiss(raw);
+  if (!m && !near) return false;
   const chatId = msg.chat.id;
-  const link = await store.tgFind(chatId, msg.from.id);
-  if (!link) { await io.send(chatId, "⚠️ Nhóm/chat này chưa liên kết Raccoon. Tạo mã trên web rồi gửi <code>/lienket MÃ</code>."); return true; }
-  const text = (m[2] || "").trim();
-  if (!text) { await io.send(chatId, HELP); return true; }
-  const mode = m[1].toLowerCase() === "clone" ? "clone" : "both";
-  const who = msg.from.username ? "@" + msg.from.username : [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "Telegram";
   try {
+    const link = await store.tgFind(chatId, msg.from.id);
+    if (!link) {
+      if (m) await io.send(chatId, "❌ <b>Lệnh chưa chạy</b>\n<b>Lý do:</b> nhóm/chat này chưa liên kết với Raccoon\n<b>Cách xử lý:</b> vào web Raccoon › Kết nối Cloudflare › Telegram bấm <b>Tạo mã liên kết</b>, rồi gửi <code>/lienket MÃ</code> vào đây");
+      return !!m;
+    }
+    if (near) { await io.send(chatId, guide(near)); return true; }
+    const text = (m[2] || "").trim();
+    if (!text) { await io.send(chatId, guide("chưa ghi domain nguồn và đích.")); return true; }
+    if (m[1].toLowerCase() === "clone" && /^301\s/.test(text)) { await io.send(chatId, guide("có dấu cách giữa “clone” và “301”, viết liền là /clone301.")); return true; }
+    const mode = m[1].toLowerCase() === "clone" ? "clone" : "both";
+    const who = msg.from.username ? "@" + msg.from.username : [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "Telegram";
     const p = await clone.preview(link.owner, { mode, text });
     // Không có bước xem trước trên Telegram → đích đã có droplet thì không chạy (tránh gõ ngược đè web đang chạy, tạo thừa máy)
-    p.rows.forEach((r) => { if (!r.issues.length && r.exists) r.issues.push({ vi: "đích đã có droplet " + r.newName + " (" + r.exists.join(", ") + "). Muốn clone đè thì chạy trên web" }); });
+    p.rows.forEach((r) => { if (!r.issues.length && r.exists) r.issues.push({ vi: "đích đã có droplet " + r.newName + " (" + r.exists.join(", ") + ")" }); });
     const ok = p.rows.filter((r) => !r.issues.length), bad = p.rows.filter((r) => r.issues.length);
     let t = "";
     if (ok.length) {
@@ -32,9 +53,14 @@ async function handle(msg, io) {
       t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : "clone") + "</b> (khoảng 5–7 phút)\n" + ok.map((r) => "• <code>" + esc(r.src) + "</code> → <code>" + esc(r.dst) + "</code>").join("\n") +
         "\n💵 Thêm " + ok.reduce((s, r) => s + (r.droplet.price || 0), 0) + " USD/tháng";
     }
-    if (bad.length) t += (t ? "\n\n" : "") + "❌ <b>Không chạy</b>:\n" + bad.slice(0, 20).map((r) => "• " + (r.src && r.dst ? "<code>" + esc(r.src) + "</code> → <code>" + esc(r.dst) + "</code>" : "Dòng " + r.line) + ": " + esc(r.issues[0].vi)).join("\n");
+    if (bad.length) {
+      const lines = text.split(/\r?\n/);
+      t += (t ? "\n\n" : "") + "❌ <b>" + (ok.length ? "Không chạy " + bad.length + " dòng" : "Lệnh chưa chạy") + "</b>\n" + bad.slice(0, 20).map((r) =>
+        (r.src && r.dst ? "<code>" + esc(r.src) + "</code> → <code>" + esc(r.dst) + "</code>" : "<code>" + esc((lines[r.line - 1] || "").trim().slice(0, 120)) + "</code>") + "\n" + r.issues.map((i) => html(i)).filter((x, i, a) => a.indexOf(x) === i).join("\n") +
+        (r.near && r.near.length ? "\n<b>Tên gần giống đang có:</b> " + esc(r.near.join(", ")) : "")).join("\n\n") + (bad.length > 20 ? "\n… và " + (bad.length - 20) + " dòng khác" : "");
+    }
     await io.send(chatId, t);
-  } catch (e) { await io.send(chatId, "❌ " + esc(e.vi || e.message)); }
+  } catch (e) { console.error("tgclone:", e.message); await io.send(chatId, "❌ <b>Lệnh chưa chạy</b>\n" + html(e)); }
   return true;
 }
 

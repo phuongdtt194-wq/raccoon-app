@@ -152,7 +152,7 @@ async function plan(owner, input) {
         let srcIps = [];
         if (zs) srcIps = (await cf.listDns(await conns.tokenFor(owner, zs.connId), zs.id)).filter((x) => x.name === r.src && x.type === "A").map((x) => x.content);
         if (cand.length > 1) { const m = cand.filter((d) => srcIps.includes(d.ip)); if (m.length === 1) cand = m; }
-        if (!cand.length) r.issues.push(msg("Không tìm thấy droplet " + dropName(r.src), "Droplet " + dropName(r.src) + " not found"));
+        if (!cand.length) { r.issues.push(msg("Không tìm thấy droplet " + dropName(r.src), "Droplet " + dropName(r.src) + " not found")); r.near = list.filter((d) => d.name.toLowerCase().includes(r.src.split(".")[0])).slice(0, 5).map((d) => d.name); }
         else if (cand.length > 1) r.issues.push(msg("Có " + cand.length + " droplet cùng tên " + dropName(r.src) + " (" + cand.map((d) => d.ip).join(", ") + ") — đổi tên bớt trên DigitalOcean", cand.length + " droplets share the name " + dropName(r.src)));
         else {
           const d = cand[0];
@@ -727,11 +727,18 @@ async function notify(job) {
   const mins = Math.max(1, Math.round((new Date(job.finishedAt) - new Date(job.createdAt)) / 60e3));
   const lines = job.items.map((i) => {
     const last = i.log.filter((l) => l.lv === (i.status === "error" ? "err" : "warn")).pop();
+    let more = "";
+    if (last && i.status !== "done") {
+      const keep = /^Không xoá droplet nguồn/.test(last.vi);
+      more = "\n" + (keep ? "<b>Lưu ý:</b> " + h(last.vi) : require("./explain").html(last));
+      if (i.status === "error" && job.kind === "clone") more += "\n<b>Hiện trạng:</b> " + (i.s.dropletId ? "đã tạo máy " + h(i.newName) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + ", vẫn tính tiền. " : job.mode === "redirect" ? "" : "chưa tạo máy mới, không mất tiền. ") + (i.s.r301 ? "Đã đặt 301." : "Chưa đặt 301, web nguồn không đổi.") + (i.s.dropletId ? "\nĐừng gửi lại lệnh — bấm <b>Chạy tiếp dòng lỗi</b> trên web để làm nốt, không tạo thêm máy." : "");
+      if (i.status === "error" && job.kind === "delete") more += "\n<b>Hiện trạng:</b> máy chưa bị xoá.";
+    }
     const head = job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : h(i.src) + " → " + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "");
-    return ic[i.status] + " " + head + (i.status !== "done" && last ? "\n    " + h(last.vi) : "");
+    return ic[i.status] + " " + head + more;
   });
   const title = job.kind === "delete" ? "Xoá droplet" : { both: "Clone + 301", clone: "Clone", redirect: "301" }[job.mode];
-  const body = "<b>" + title + " xong</b> · " + mins + " phút · " + h(job.by) + "\n" + lines.join("\n");
+  const body = "<b>" + title + (job.items.every((i) => i.status === "error") ? " KHÔNG chạy được" : job.items.some((i) => i.status === "error") ? " xong, có dòng lỗi" : " xong") + "</b> · " + mins + " phút · " + h(job.by) + "\n" + lines.join("\n");
   try {
     const chats = [...new Set((await store.tgList(job.owner)).map((c) => c.chatId))];
     for (const c of chats) {

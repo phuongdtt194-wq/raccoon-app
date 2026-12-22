@@ -21,6 +21,7 @@ const pending = new Map(); // id → { owner, chatId, userId, text, opt, at }
 const handled = new Map(); // id → thời điểm đã bấm (chặn bấm 2 lần)
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const why = (e) => { try { return require("./explain").html(e); } catch (x) { return esc(M(e.vi ? e : e.message || e)); } };
 const M = (m) => (m && typeof m === "object" ? m.vi || m.en || "" : String(m || ""));
 
 // ---------- Mã liên kết (web gọi) ----------
@@ -78,6 +79,12 @@ async function handle(update, io) {
   const msg = update && update.message;
   if (!msg || !msg.text || !msg.chat || !msg.from) return false;
   try { if (await require("./tgclone").handle(msg, io)) return true; } catch (e) { console.error("tgclone:", e.message); }
+  // "#301 a.com - b.com" hiểu như "/301 …"; "#301TÊN" có chữ thừa phía sau → giải thích thay vì im lặng
+  if (/^#301\s+\S+\.\S+/.test(String(msg.text).trim())) msg.text = String(msg.text).trim().replace(/^#301/, "/301");
+  else if (/^#301([A-Za-z0-9_-]*\s+\S|\s*$|[^A-Za-z0-9_\s-])/.test(String(msg.text).trim()) && await store.tgFind(msg.chat.id, msg.from.id)) {
+    await io.send(msg.chat.id, "❌ <b>Lệnh chưa chạy</b>\n<b>Lý do:</b> sau #301 phải là tên brand viết liền, không có chữ khác\n<b>Cú pháp đúng:</b> <code>#301GA888</code>, hoặc <code>/301 a.com - b.com</code>");
+    return true;
+  }
   const tag = String(msg.text).trim().match(/^#301([A-Za-z0-9_-]{1,24})\s*$/);
   if (tag) {
     const link = await store.tgFind(msg.chat.id, msg.from.id);
@@ -155,14 +162,14 @@ async function handle(update, io) {
   if (lines.length > MAX_LINES) { await reply("Mỗi lệnh Telegram tối đa " + MAX_LINES + " dòng. Danh sách dài hơn hãy dùng tab 301 hàng loạt trên web."); return true; }
   await reply("⏳ Đang 301 " + lines.length + " dòng…");
   let p;
-  try { p = await redirects.plan(owner, text, opt); } catch (e) { await reply("❌ " + esc(e.vi || e.message)); return true; }
+  try { p = await redirects.plan(owner, text, opt); } catch (e) { await reply("❌ <b>Lệnh chưa chạy</b>\n" + why(e)); return true; }
   const ok = p.rows.filter((r) => !r.issues.length && r.connId && !r.unchanged);
   const same = p.rows.filter((r) => r.unchanged);
   const bad = p.rows.filter((r) => r.issues.length);
-  const skipInfo = (bad.length ? "❌ <b>Bỏ qua " + bad.length + " dòng</b>:\n" + bad.slice(0, 15).map((r) => "• <code>" + esc(r.raw) + "</code> — " + esc(M(r.issues[0]))).join("\n") + "\n" : "") +
+  const skipInfo = (bad.length ? "❌ <b>Bỏ qua " + bad.length + " dòng</b>:\n" + bad.slice(0, 15).map((r) => "• <code>" + esc(r.raw) + "</code>\n" + why(r.issues[0])).join("\n") + "\n" : "") +
     (same.length ? "➖ Đã có sẵn, không đổi: " + same.slice(0, 10).map((r) => esc(r.host)).join(", ") + "\n" : "") +
     (p.connectionErrors || []).map((e) => "⚠️ Kết nối " + esc(e.connName) + ": " + esc(M(e.error)) + "\n").join("");
-  if (!ok.length) { await reply((skipInfo || "Không có dòng nào để 301.") .trim()); return true; }
+  if (!ok.length) { await reply((skipInfo || "❌ <b>Lệnh chưa chạy</b>\n" + why("Thiếu URL đích")) .trim()); return true; }
   await applyJob(io, chatId, { owner, text: ok.map((r) => r.raw).join("\n"), opt, who, n: ok.length, skipInfo });
   return true;
 }
@@ -257,11 +264,11 @@ async function applyJob(io, chatId, job) {
       j = redirects.getJob(job.owner, j.id);
     }
   } catch (e) {
-    await io.send(chatId, "❌ Không áp dụng được: " + esc(e.vi || e.message));
+    await io.send(chatId, "❌ <b>Chưa 301 được</b>\n" + why(e));
     return;
   }
   if (j.status === "running") { await io.send(chatId, "⏳ Vẫn đang chạy — xem kết quả ở tab Đang hoạt động trên web."); return; }
-  if (j.status === "error") { await io.send(chatId, "❌ Lỗi: " + esc(M(j.error))); return; }
+  if (j.status === "error") { await io.send(chatId, "❌ <b>Chưa 301 được</b>\n" + why(j.error)); return; }
   await store.log(job.owner, "telegram.301", job.who + ": " + (j.applied || []).slice(0, 30).map((x) => x.source + " → " + x.target).join("; "));
   // Canonical cho domain đích của các lệnh 301 cả domain (theo tuỳ chọn ở tab 301 tự động)
   const hostOf = (u) => String(u || "").replace(/^https?:\/\//i, "").split(/[/?#]/)[0].toLowerCase();
@@ -281,7 +288,7 @@ async function applyJob(io, chatId, job) {
   if (n > 30) t += "… và " + (n - 30) + " dòng khác\n";
   if (targets.length) t += targets.map((h) => fmtCanon(h, canonMode, canonRes[h], true)).join("");
   (j.results || []).forEach((r) => {
-    if (r.error) t += "❌ " + esc(r.connName || "") + ": " + esc(M(r.error)) + "\n";
+    if (r.error) t += "❌ " + esc(r.connName || "") + "\n" + why(r.error) + "\n(" + esc(M(r.error)) + ")\n";
     if (r.fallback && r.fallback.length) t += "↪️ Hết lượt Page Rule nên dùng Redirect Rule: " + r.fallback.slice(0, 10).map((x) => esc(String(x).replace(/\/$/, ""))).join(", ") + "\n";
   });
   if (j.skipped) t += "Bỏ qua " + j.skipped + " dòng lỗi.\n";
