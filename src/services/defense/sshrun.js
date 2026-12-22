@@ -33,6 +33,7 @@ function run(o, script, { onLine, timeout = 9 * 60e3 } = {}) {
     c.on("error", (e) => {
       if (e.level === "client-authentication") return end(Object.assign(new DErr(400, "Droplet chưa có SSH key của Raccoon", "The droplet does not have Raccoon's SSH key"), { needKey: true }));
       if (o.fp && fp && fp !== o.fp) return end(new DErr(400, "Dấu vân tay SSH của máy đã thay đổi so với lần trước — dừng lại để an toàn", "The server's SSH fingerprint changed since last time — stopped for safety"));
+      if (/ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH/.test(e.code || "") || e.level === "client-timeout") return end(Object.assign(new DErr(400, "Droplet chưa mở cổng cho Raccoon (cổng " + (o.port || 22) + " không trả lời)", "The droplet has not opened its Raccoon port (port " + (o.port || 22) + " does not answer)"), { needKey: true }));
       end(new DErr(502, "Không SSH được vào droplet (" + (e.code || e.message) + ")", "Cannot SSH into the droplet (" + (e.code || e.message) + ")"));
     });
     c.on("close", () => end(new DErr(502, "Mất kết nối SSH giữa chừng", "SSH connection lost")));

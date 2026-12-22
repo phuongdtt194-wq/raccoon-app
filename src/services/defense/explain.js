@@ -17,8 +17,8 @@ const RULES = [
   [/nằm trong (một )?lượt khác/, "Một trong hai domain đang được xử lý ở lệnh khác chưa xong", "Đợi bot báo xong lệnh kia rồi gửi lại"],
   // SSH / chế độ Subdomain
   [/Raccoon chưa có SSH key/, "Raccoon chưa có SSH key để vào máy chủ", "Quản trị viên vào web Raccoon › Clone & 301 › Cài đặt bấm Tạo SSH key"],
-  [/Droplet chưa có SSH key của Raccoon/, (m, t) => t, "Vào web Raccoon › Clone & 301 › Cài đặt chép dòng lệnh SSH, dán vào Web Console của droplet đó một lần rồi gửi lại"],
-  [/Không SSH được/, (m, t) => t, "Kiểm tra máy có đang bật không và tường lửa có mở cổng 22 không"],
+  [/Droplet chưa (có SSH key của|mở cổng cho) Raccoon/, (m, t) => t, "Vào web Raccoon › Clone & 301 › Cài đặt chép dòng lệnh SSH, dán vào Web Console của droplet đó một lần rồi gửi lại"],
+  [/Không SSH được/, (m, t) => t, "Kiểm tra máy có đang bật không, rồi gửi lại lệnh"],
   [/đang chạy tên (\S+), không phải/, (m, t) => t, "Kiểm tra lại domain nguồn, hoặc gõ đúng tên web đang chạy trên máy"],
   [/còn chạy domain khác/, (m, t) => t.split(" — ")[0], "Dùng /clone301 để tạo máy riêng cho domain này"],
   [/DNS của .* đang trỏ về/, (m, t) => t.split(" — ")[0], "Kiểm tra lại domain nguồn. Nếu đúng, sửa DNS nguồn về đúng máy rồi chạy lại"],

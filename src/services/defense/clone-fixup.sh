@@ -76,6 +76,9 @@ for i in $(seq 36); do
 done
 systemctl restart caddy
 
+# Cổng SSH riêng để Raccoon vào đổi tên web (chế độ Subdomain)
+__SSH__
+
 # 5. Ghi kết quả.
 {
   date

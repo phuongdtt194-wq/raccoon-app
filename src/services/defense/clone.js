@@ -38,7 +38,7 @@ async function tokenOf(owner) {
 async function config(owner) {
   const c = (await db.getCfg(owner)) || {};
   const { ssh, hosts, ...info } = c.info || {}; // private key và dấu vân tay máy không bao giờ gửi ra ngoài
-  return { connected: !!c.tokenEnc, email: c.email || DEF_EMAIL, info, sshKey: SSH_KEY, ssh: ssh ? { pub: ssh.pub, at: ssh.at } : null };
+  return { connected: !!c.tokenEnc, email: c.email || DEF_EMAIL, info, sshKey: SSH_KEY, ssh: ssh ? { pub: ssh.pub, at: ssh.at, cmd: sshCmd(ssh.pub) } : null };
 }
 async function saveConfig(owner, b) {
   const c = (await db.getCfg(owner)) || { info: {} };
@@ -69,6 +69,18 @@ async function removeToken(owner) {
 }
 
 // ---------- SSH ----------
+// DigitalOcean App Platform chặn kết nối đi ra cổng 22, nên mỗi máy chạy thêm một cổng SSH riêng cho Raccoon:
+// chỉ nhận đúng key của Raccoon, không nhận mật khẩu, tách hẳn khỏi SSH có sẵn của máy.
+const SSH_PORT = 2222;
+const PUBKEY = /^ssh-ed25519 [A-Za-z0-9+/=]{60,80} raccoon$/;
+function sshCmd(pub) {
+  if (!PUBKEY.test(pub)) throw new DErr(500, "SSH key không hợp lệ", "Invalid SSH key");
+  const unit = ["[Unit]", "Description=Raccoon SSH", "After=network.target", "[Service]", "ExecStartPre=/bin/mkdir -p /run/sshd",
+    "ExecStart=/usr/sbin/sshd -D -p " + SSH_PORT + " -o AuthorizedKeysFile=/root/.ssh/raccoon_keys -o AllowUsers=root -o PermitRootLogin=prohibit-password -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no -o PidFile=none",
+    "Restart=on-failure", "[Install]", "WantedBy=multi-user.target"].join("\\n");
+  return "mkdir -p -m 700 /root/.ssh; echo '" + pub + "' > /root/.ssh/raccoon_keys; chmod 600 /root/.ssh/raccoon_keys; printf '" + unit + "\\n' > /etc/systemd/system/raccoon-ssh.service; " +
+    "systemctl daemon-reload; systemctl enable raccoon-ssh; systemctl restart raccoon-ssh; ufw limit " + SSH_PORT + "/tcp; systemctl is-active raccoon-ssh";
+}
 async function createSshKey(owner) {
   const c = (await db.getCfg(owner)) || {};
   const token = await tokenOf(owner);
@@ -84,7 +96,7 @@ async function sshTo(owner, d, script, opt) {
   const c = (await db.getCfg(owner)) || {}, s = c.info && c.info.ssh;
   if (!s) throw new DErr(400, "Raccoon chưa có SSH key — vào Cài đặt bấm Tạo SSH key", "Raccoon has no SSH key yet — create it in Settings");
   const known = (c.info.hosts || {})[d.id];
-  const r = await T.ssh({ host: d.ip, key: decrypt(s.priv), fp: known }, script, opt);
+  const r = await T.ssh({ host: d.ip, port: SSH_PORT, key: decrypt(s.priv), fp: known }, script, opt);
   if (!known && r.fp) {
     const n = (await db.getCfg(owner)) || {}; // đọc lại, nhiều máy có thể ghi cùng lúc
     n.info = Object.assign({}, n.info, { hosts: Object.assign({}, (n.info || {}).hosts, { [d.id]: r.fp }) });
@@ -266,7 +278,6 @@ async function plan(owner, input) {
   if (limit && list.length + newDroplets > limit) warnings.push(msg(`Tài khoản DigitalOcean giới hạn ${limit} droplet, đang có ${list.length} — tạo thêm ${newDroplets} sẽ vượt`, `DigitalOcean account limit is ${limit} droplets, ${list.length} in use — ${newDroplets} more would exceed it`));
   return { mode, rows, deleteSource, keepSnap: input.keepSnap !== false, newDroplets, monthly, warnings, keyId, rename, sshCmd: cfg && cfg.ssh ? sshCmd(cfg.ssh.pub) : undefined };
 }
-const sshCmd = (pub) => 'echo "' + pub + '" >> /root/.ssh/authorized_keys';
 const line301 = (r) => r.hosts.map((h) => h + " -> https://" + r.dst).join("\n");
 const OPT301 = { mode: "pagerule", statusCode: 301, keepQuery: true, keepPath: true, includeSubdomains: false, subpaths: false, createDns: false };
 
@@ -392,10 +403,10 @@ async function dropTempSnap(job, it) {
 }
 
 let TPL = null;
-function userData(domain, email, www) {
+function userData(domain, email, www, pub) {
   if (!DOMAIN.test(domain) || !EMAIL.test(email)) throw new DErr(400, "Domain hoặc email không hợp lệ", "Invalid domain or email");
   if (!TPL) TPL = fs.readFileSync(path.join(__dirname, "clone-fixup.sh"), "utf8").replace(/\r/g, "");
-  return TPL.replace(/__DOMAIN__(?=")/, () => domain).replace(/__EMAIL__(?=")/, () => email).replace(/__WWW__(?=")/, () => (www ? "1" : "0"));
+  return TPL.replace(/__DOMAIN__(?=")/, () => domain).replace(/__EMAIL__(?=")/, () => email).replace(/__WWW__(?=")/, () => (www ? "1" : "0")).replace(/^__SSH__$/m, () => (pub ? sshCmd(pub) : "# (chưa có SSH key của Raccoon)"));
 }
 
 async function runClone(job, it) {
@@ -416,7 +427,7 @@ async function runClone(job, it) {
         await db.saveJob(job);
         const body = {
           name: it.newName, region: src.region, size: src.size, image: Number(sn.id), ssh_keys: [job.keyId].concat(await raccoonKey(owner)), tags: src.tags,
-          user_data: userData(it.dst, (await config(owner)).email, it.dst === zd.name),
+          user_data: userData(it.dst, (await config(owner)).email, it.dst === zd.name, ((await config(owner)).ssh || {}).pub),
           monitoring: src.features.includes("monitoring"), ipv6: src.features.includes("ipv6"),
         };
         if (src.vpc) body.vpc_uuid = src.vpc;
