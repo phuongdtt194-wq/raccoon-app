@@ -7,7 +7,6 @@ const config = require("./src/config");
 const api = require("./src/routes/api");
 const store = require("./src/services/store");
 const authSvc = require("./src/services/auth");
-const { startScheduler } = require("./src/services/monitor");
 const { setWebhook, setCommands } = require("./src/services/telegram");
 const sitewatch = require("./src/services/sitewatch");
 
@@ -100,18 +99,9 @@ app.get("*", (req, res) => sendIndex(res));
   console.log(authSvc.authEnabled() ? "  Đăng nhập: BẬT (" + authSvc.listUsers().length + " user)" : "  Đăng nhập: TẮT (đặt SESSION_SECRET + AUTH_USERS để bật)");
   if (!config.has.vt) console.log("  (chưa có VT_API_KEY — trang VirusTotal sẽ báo chưa cấu hình)");
   if (!config.has.smtp) console.log("  (chưa cấu hình SMTP — chưa gửi được email báo cáo)");
-  if (config.has.serp) {
-    const ms = startScheduler(config.monitorIntervalMin);
-    console.log("  Giám sát thương hiệu: quét mỗi " + Math.round(ms / 60000) + " phút.");
-  } else {
-    console.log("  (chưa cấu hình nguồn tìm kiếm — giám sát thương hiệu chỉ chạy khi bấm 'Quét ngay')");
-  }
-  // Giám sát website của công ty: luôn chạy (Safe Browsing cần SAFEBROWSING_API_KEY).
-  const swMs = sitewatch.startScheduler(config.sitewatchIntervalMin);
-  console.log("  Giám sát website: kiểm tra mỗi " + Math.round(swMs / 60000) + " phút" + (config.has.sb ? "." : " (chưa có SAFEBROWSING_API_KEY — chỉ kiểm tra mã độc/truy cập)."));
   require("./src/services/sitewatchbot").setup().then((r) => {
-    if (r.reason === "no_token") console.log("  (đặt SITEWATCH_BOT_TOKEN để có bot Telegram riêng cho giám sát website)");
-    else console.log(r.ok ? "  Bot giám sát website: webhook " + r.url : "  Bot giám sát website lỗi: " + r.reason);
+    if (r.reason === "no_token") console.log("  (đặt SITEWATCH_BOT_TOKEN để có bot Telegram riêng cho lệnh 301 / clone / wp)");
+    else console.log(r.ok ? "  Bot lệnh Telegram: webhook " + r.url : "  Bot lệnh Telegram lỗi: " + r.reason);
   }).catch(() => {});
   // Đăng ký webhook Telegram để nhận lệnh "Duyệt & gửi" từ nút bấm.
   if (config.telegramBotToken && config.publicUrl) {
