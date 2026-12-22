@@ -74,15 +74,8 @@ async function sendToChats(list, text, buttons) {
 }
 
 const COMMANDS = [
-  { command: "tinhtrang", description: "Tổng quan domain OK / đang lỗi · Overview: healthy vs problem domains" },
-  { command: "loi", description: "Domain đang có vấn đề · List domains with problems" },
-  { command: "check", description: "Kiểm tra ngay 1 domain · Check one domain now: /check abc.com" },
-  { command: "quet", description: "Quét lại toàn bộ · Rescan all your domains now" },
-  { command: "them", description: "Thêm domain · Add domains: /them a.com b.com #group" },
-  { command: "xoa", description: "Bỏ giám sát · Stop monitoring: /xoa abc.com" },
-  { command: "ds", description: "Danh sách domain · List monitored domains" },
+  { command: "help", description: "Danh sách lệnh · Help" },
   { command: "id", description: "Xem Chat ID · Show this chat's ID" },
-  { command: "help", description: "Hướng dẫn · Help" },
 ];
 
 async function setup() {
@@ -230,35 +223,17 @@ async function handleUpdate(update) {
       edit: (chatId, msgId, text) => tg("editMessageText", { chat_id: chatId, message_id: msgId, text, parse_mode: "HTML", disable_web_page_preview: true }),
     })) return;
   }
-  if (update.callback_query) {
-    const q = update.callback_query;
-    const chatId = q.message && q.message.chat && q.message.chat.id;
-    tg("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
-    const o = chatId ? ownerOf(chatId) : null;
-    if (o === null) return;
-    const map = { "sw:tt": "tinhtrang", "sw:loi": "loi", "sw:quet": "quet" };
-    if (map[q.data]) return handleCommand(scoped(o), chatId, map[q.data], "");
-    return;
-  }
+  if (update.callback_query) { tg("answerCallbackQuery", { callback_query_id: update.callback_query.id }).catch(() => {}); return; }
   const msg = update.message;
   if (!msg || !msg.text || !msg.chat) return;
-  const chatId = msg.chat.id;
-  const owner = ownerOf(chatId);
-  const isAllowed = () => owner !== null;
-  const m = String(msg.text).trim().match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?\s*([\s\S]*)$/);
-  if (!m) {
-    if (isAllowed() && msg.chat.type === "private") return sendTo(chatId, "Gõ /help để xem các lệnh.", MENU);
-    return;
+  const m = String(msg.text).trim().match(/^\/([a-zA-Z0-9_]+)(?:@\w+)?/);
+  const cmd = m ? m[1].toLowerCase() : "";
+  if (cmd === "id" || cmd === "myid") return sendTo(msg.chat.id, "🦝 Chat ID của chat này: <code>" + msg.chat.id + "</code>");
+  // /help: danh sách lệnh 301 / clone / wp
+  if ((cmd === "help" || cmd === "start" || cmd === "menu") && hasOwnBot()) {
+    msg.text = "/301help";
+    return require("./defense/tg301").handle(update, { send: (chatId, text, buttons) => sendTo(chatId, text, buttons), answer: async () => {}, edit: async () => {} });
   }
-  const cmd = m[1].toLowerCase(); const arg = (m[2] || "").trim();
-  if (cmd === "id" || cmd === "myid" || (cmd === "start" && !isAllowed())) {
-    return sendTo(chatId, "🦝 Chat ID của chat này: <code>" + chatId + "</code>\n" +
-      (isAllowed() ? "Chat này đã gắn với tài khoản Raccoon <b>" + esc(owner || "mặc định") + "</b>." :
-        "Đăng nhập Raccoon › Giám sát domain › dán số này vào ô “Telegram Chat ID” rồi bấm Lưu để nhận cảnh báo cho domain của bạn."));
-  }
-  if (!isAllowed()) return; // chat chưa gắn tài khoản: im lặng
-  try { await handleCommand(scoped(owner), chatId, cmd, arg); }
-  catch (e) { await sendTo(chatId, "Lỗi: " + esc(e && e.message || e)); }
 }
 
 function info() {
