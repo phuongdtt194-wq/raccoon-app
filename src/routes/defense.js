@@ -137,6 +137,26 @@ try {
   router.post("/dns/bulk/apply", ah(async (req, res) => res.json(await dns.apply(owner(req), req.body || {}))));
 } catch (e) { console.error("  Module DNS lỗi, tạm tắt:", e.message); }
 
+// ---- Clone & 301 + xoá droplet (DigitalOcean) ----
+// Nạp trong try/catch: nếu module này lỗi thì chỉ tắt riêng nó.
+try {
+  const clone = require("../services/defense/clone");
+  router.get("/clone/config", ah(async (req, res) => res.json(await clone.config(owner(req)))));
+  router.post("/clone/config", ah(async (req, res) => res.json(await clone.saveConfig(owner(req), (req.body || {})))));
+  router.delete("/clone/config", ah(async (req, res) => res.json(await clone.removeToken(owner(req)))));
+  router.get("/clone/droplets", ah(async (req, res) => res.json({ droplets: await clone.listDroplets(owner(req), { refresh: req.query.refresh === "1" }) })));
+  router.post("/clone/droplets/check", ah(async (req, res) => res.json(await clone.startCheck(owner(req), (req.body || {}).ids))));
+  router.get("/clone/droplets/check/:id", ah(async (req, res) => res.json(await clone.getCheck(owner(req), req.params.id))));
+  router.post("/clone/droplets/delete", ah(async (req, res) => res.json(await clone.startDelete(owner(req), (req.body || {}), owner(req)))));
+  router.post("/clone/preview", ah(async (req, res) => res.json(await clone.preview(owner(req), (req.body || {})))));
+  router.post("/clone/apply", ah(async (req, res) => res.json(await clone.start(owner(req), (req.body || {}), owner(req)))));
+  router.get("/clone/jobs", ah(async (req, res) => res.json({ jobs: await clone.jobs(owner(req)) })));
+  router.get("/clone/jobs/:id", ah(async (req, res) => res.json(await clone.getJob(owner(req), req.params.id))));
+  router.post("/clone/jobs/:id/retry", ah(async (req, res) => res.json(await clone.retry(owner(req), req.params.id))));
+  router.get("/clone/log", ah(async (req, res) => res.json({ log: await clone.history(owner(req)) })));
+  clone.boot();
+} catch (e) { console.error("  Module Clone & 301 lỗi, tạm tắt:", e.message); }
+
 // ---- Nhật ký ----
 router.get("/log", ah(async (req, res) => res.json({ log: await store.getLog(owner(req), 100) })));
 
