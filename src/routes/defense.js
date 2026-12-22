@@ -167,4 +167,18 @@ router.get("/log", ah(async (req, res) => res.json({ log: await store.getLog(own
 // Bật giám sát định kỳ khi module được nạp
 monitor.start();
 
+// ---- Ép index (SpeedyIndex) ----
+try {
+  const indexer = require("../services/defense/indexer");
+  router.get("/index/config", ah(async (req, res) => res.json(await indexer.config(owner(req)))));
+  router.post("/index/config", ah(async (req, res) => res.json(await indexer.saveConfig(owner(req), req.body || {}))));
+  router.delete("/index/config", ah(async (req, res) => res.json(await indexer.removeKey(owner(req)))));
+  router.post("/index/preview", ah(async (req, res) => res.json(await indexer.preview(owner(req), req.body || {}))));
+  router.post("/index/send", ah(async (req, res) => res.json(await indexer.send(owner(req), (req.body || {}).id, owner(req)))));
+  router.get("/index/tasks", ah(async (req, res) => res.json({ tasks: await indexer.tasks(owner(req)) })));
+  router.post("/index/tasks/:id/refresh", ah(async (req, res) => res.json(await indexer.refresh(owner(req), req.params.id))));
+  router.get("/index/log", ah(async (req, res) => res.json({ log: await indexer.history(owner(req)) })));
+  indexer.boot();
+} catch (e) { console.error("  Module Ép index lỗi, tạm tắt:", e.message); }
+
 module.exports = router;
