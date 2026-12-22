@@ -15,6 +15,16 @@ const RULES = [
   [/Domain nguồn không c(ó|òn) trong|Tên miền nguồn không nằm trong/, "Domain nguồn chưa có trong tài khoản Cloudflare nào đã nối với Raccoon nên không đặt 301 được", "Thêm domain vào Cloudflare. Nếu chỉ cần clone thì dùng /clone"],
   [/đang “(\w+)” trên Cloudflare/, (m) => "Domain đích chưa kích hoạt trên Cloudflare (trạng thái " + m[1] + ") nên máy mới không lấy được SSL", "Đổi nameserver của domain sang Cloudflare, chờ hiện Active rồi gửi lại"],
   [/nằm trong (một )?lượt khác/, "Một trong hai domain đang được xử lý ở lệnh khác chưa xong", "Đợi bot báo xong lệnh kia rồi gửi lại"],
+  // SSH / chế độ Subdomain
+  [/Raccoon chưa có SSH key/, "Raccoon chưa có SSH key để vào máy chủ", "Quản trị viên vào web Raccoon › Clone & 301 › Cài đặt bấm Tạo SSH key"],
+  [/Droplet chưa có SSH key của Raccoon/, (m, t) => t, "Vào web Raccoon › Clone & 301 › Cài đặt chép dòng lệnh SSH, dán vào Web Console của droplet đó một lần rồi gửi lại"],
+  [/Không SSH được/, (m, t) => t, "Kiểm tra máy có đang bật không và tường lửa có mở cổng 22 không"],
+  [/đang chạy tên (\S+), không phải/, (m, t) => t, "Kiểm tra lại domain nguồn, hoặc gõ đúng tên web đang chạy trên máy"],
+  [/còn chạy domain khác/, (m, t) => t.split(" — ")[0], "Dùng /clone301 để tạo máy riêng cho domain này"],
+  [/DNS của .* đang trỏ về/, (m, t) => t.split(" — ")[0], "Kiểm tra lại domain nguồn. Nếu đúng, sửa DNS nguồn về đúng máy rồi chạy lại"],
+  [/đã có droplet riêng/, (m, t) => t, "Chọn tên đích khác, hoặc xoá máy đó trên web nếu không dùng"],
+  [/Chưa đổi được tên droplet/, "Web và 301 đã xong, chỉ còn tên droplet chưa đổi", "Vào DigitalOcean đổi tên tay, hoặc bấm Chạy tiếp trên web"],
+  [/đã (khôi phục|trả lại)/, (m, t) => t, "Web vẫn chạy như cũ. Chụp tin này gửi quản trị viên Raccoon"],
   // Token / quyền / hạn mức
   [/Chưa có token DigitalOcean/, "Raccoon chưa có token DigitalOcean", "Quản trị viên vào web Raccoon › Clone & 301 › Cài đặt để thêm token"],
   [/Token DigitalOcean không đúng/, "Token DigitalOcean sai hoặc đã hết hạn", "Quản trị viên tạo token mới rồi dán vào Clone & 301 › Cài đặt"],
