@@ -209,6 +209,8 @@ async function plan(owner, input) {
   input = input || {};
   const { mode, rows } = parse(input);
   if (!rows.length) throw new DErr(400, "Chưa nhập dòng nào", "No lines entered");
+  const index = !!input.index && mode !== "wp";
+  if (index) await require("./indexer").keyOf(owner); // chưa có API key thì báo ngay, không đợi tới lúc web xong
   if (rows.length > MAX_ROWS) throw new DErr(400, `Tối đa ${MAX_ROWS} dòng mỗi lần`, `Up to ${MAX_ROWS} lines at a time`);
   const sub = mode === "sub", doClone = mode !== "redirect", do301 = mode !== "clone" && mode !== "wp", wp = mode === "wp"; // sub: đi cùng đường kiểm tra với clone nhưng không tạo máy
   const cfg = sub || wp ? await config(owner) : null, rename = sub && input.rename !== false;
@@ -306,13 +308,18 @@ async function plan(owner, input) {
   const monthly = doClone && !sub ? valid.reduce((s, r) => s + (r.droplet.price || 0), 0) : 0;
   const warnings = [];
   if (limit && list.length + newDroplets > limit) warnings.push(msg(`Tài khoản DigitalOcean giới hạn ${limit} droplet, đang có ${list.length} — tạo thêm ${newDroplets} sẽ vượt`, `DigitalOcean account limit is ${limit} droplets, ${list.length} in use — ${newDroplets} more would exceed it`));
-  return { mode, rows, deleteSource, keepSnap: input.keepSnap !== false, newDroplets, monthly, warnings, keyId, spec, rename, sshCmd: cfg && cfg.ssh ? sshCmd(cfg.ssh.pub) : undefined };
+  return { mode, rows, deleteSource, keepSnap: input.keepSnap !== false, newDroplets, monthly, warnings, keyId, spec, index, rename, sshCmd: cfg && cfg.ssh ? sshCmd(cfg.ssh.pub) : undefined };
 }
 const line301 = (r) => r.hosts.map((h) => h + " -> https://" + r.dst).join("\n");
 const OPT301 = { mode: "pagerule", statusCode: 301, keepQuery: true, keepPath: true, includeSubdomains: false, subpaths: false, createDns: false };
 
 async function preview(owner, input) {
   const { keyId, spec, ...p } = await plan(owner, input);
+  if (p.index) { // web đích chưa có nên ước tính theo số page của web nguồn
+    const ix = require("./indexer"), c = await ix.config(owner);
+    p.idx = { balance: c.balance, limit: c.limit, rows: [] };
+    await mapLimit(p.rows.filter((r) => !r.issues.length).slice(0, 20), 4, async (r) => { let n = null; try { n = (await ix.pagesOf(p.mode === "redirect" ? r.dst : r.src)).urls.length; } catch (e) { /* nguồn đang 301 hoặc không đọc được */ } p.idx.rows.push({ domain: r.dst, pages: n, tokens: n === null ? null : n * ix.COST }); });
+  }
   return p;
 }
 function checkConfirm(names, typed) {
@@ -335,7 +342,7 @@ async function start(owner, input, by) {
   if (p.deleteSource) checkConfirm(rows.map((r) => r.droplet.name), input.confirm);
   const job = {
     id: rid("cl"), owner, by, kind: "clone", mode: p.mode, status: "running", createdAt: now(), snaps: {},
-    opts: { deleteSource: p.deleteSource, keepSnap: p.keepSnap, rename: p.rename }, keyId: p.keyId, spec: p.spec || undefined,
+    opts: { deleteSource: p.deleteSource, keepSnap: p.keepSnap, rename: p.rename, index: p.index }, keyId: p.keyId, spec: p.spec || undefined,
     items: rows.map((r) => ({ src: r.src, dst: r.dst, status: "waiting", log: [], newName: r.newName, kind: r.kind, zone: r.zone, dns: r.dns, price: r.droplet && r.droplet.price, s: p.mode === "wp" ? { user: "admin-" + crypto.randomBytes(3).toString("hex") } : r.droplet ? { srcId: r.droplet.id, srcName: r.droplet.name, srcIp: r.droplet.ip } : {} })),
   };
   const busy = busyDomains(owner); // giữa lúc xem trước và lúc này có thể đã có lượt khác
@@ -570,6 +577,17 @@ async function runClone(job, it) {
       clearCache("dod:" + owner);
       await add(job, it, "Đã đổi tên droplet thành " + it.newName, "Droplet renamed to " + it.newName, "ok");
     } catch (e) { warn = true; await add(job, it, "Chưa đổi được tên droplet: " + (e.vi || e.message), "Droplet not renamed: " + (e.en || e.message), "warn"); }
+  }
+  // Ép index: chỉ domain đích, chỉ khi web đích đã trả 200. Lỗi ở đây không làm hỏng phần đã xong.
+  if (job.opts.index && !s.idx && (s.web || mode === "redirect")) {
+    try {
+      const { p, res } = await require("./indexer").run(owner, [it.dst], job.by, "clone");
+      const why = p.blocks[0] || p.rows[0].issues[0], bad = res && res.tasks.find((t) => !t.taskId);
+      if (!res) throw new DErr(400, why.vi, why.en);
+      if (bad) throw new DErr(400, bad.error.vi, bad.error.en);
+      s.idx = { urls: res.urls, tokens: res.tokens };
+      await add(job, it, `Đã gửi ép index ${res.urls} page của ${it.dst}, dùng ${res.tokens} token`, `Submitted ${res.urls} pages of ${it.dst} for indexing, ${res.tokens} tokens used`, "ok");
+    } catch (e) { warn = true; await add(job, it, "Chưa ép index được " + it.dst + ": " + (e.vi || e.message), "Indexing not submitted for " + it.dst + ": " + (e.en || e.message), "warn"); }
   }
   return warn;
 }
@@ -1107,7 +1125,7 @@ async function notify(job) {
       if (i.status === "error" && job.kind === "resize") more += "\n<b>Hiện trạng:</b> " + (i.s.resized ? "đã đổi cấu hình" : "giữ cấu hình cũ, không đổi giá") + ", máy " + (i.s.on ? "đã bật lại." : i.s.offAt ? "<b>CÓ THỂ ĐANG TẮT</b>, vào DigitalOcean bấm Power On ngay." : "không bị đụng tới.");
       if (i.status === "error" && job.kind === "delete") more += "\n<b>Hiện trạng:</b> máy chưa bị xoá.";
     }
-    const head = job.kind === "resize" ? h(i.dst || i.name) + " (" + h(i.ip) + ")\n    " + h(label(i.from)) + " → <b>" + h(label(i.to)) + "</b>" + (i.s.resized ? "\n    Giá: " + i.from.price + " → " + i.to.price + " USD/tháng" + (i.status === "done" && i.log.length ? "\n    " + h(i.log[i.log.length - 1].vi) : "") : "") : job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : (i.src ? h(i.src) + " → " : "") + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + (i.dns && i.status !== "error" ? "\n" + require("./tgclone").detail(i, i.s.ip) : "") + (job.mode === "wp" && i.s.web ? "\n    Quản trị: https://" + h(i.dst) + "/wp-admin\n    Tài khoản: <code>" + h(i.s.user) + "</code>\n    Mật khẩu: " + (pw.has(i) ? "<code>" + h(pw.get(i)) + "</code>" : (i.s.pwSent ? "đã gửi ở tin trước" : "chưa đặt được") + ", lấy lại trên web Raccoon › <b>Tạo web mới</b> › <b>Lấy mật khẩu</b>") + "\n    IP: <code>" + h(i.s.ip) + "</code>" : "");
+    const head = job.kind === "resize" ? h(i.dst || i.name) + " (" + h(i.ip) + ")\n    " + h(label(i.from)) + " → <b>" + h(label(i.to)) + "</b>" + (i.s.resized ? "\n    Giá: " + i.from.price + " → " + i.to.price + " USD/tháng" + (i.status === "done" && i.log.length ? "\n    " + h(i.log[i.log.length - 1].vi) : "") : "") : job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : (i.src ? h(i.src) + " → " : "") + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + (i.dns && i.status !== "error" ? "\n" + require("./tgclone").detail(i, i.s.ip) : "") + (i.s.idx ? "\n    Ép index: " + i.s.idx.urls + " page, " + i.s.idx.tokens + " token" : "") + (job.mode === "wp" && i.s.web ? "\n    Quản trị: https://" + h(i.dst) + "/wp-admin\n    Tài khoản: <code>" + h(i.s.user) + "</code>\n    Mật khẩu: " + (pw.has(i) ? "<code>" + h(pw.get(i)) + "</code>" : (i.s.pwSent ? "đã gửi ở tin trước" : "chưa đặt được") + ", lấy lại trên web Raccoon › <b>Tạo web mới</b> › <b>Lấy mật khẩu</b>") + "\n    IP: <code>" + h(i.s.ip) + "</code>" : "");
     return ic[i.status] + " " + head + more;
   });
   const title = job.kind === "resize" ? "Đổi cấu hình máy" : job.kind === "delete" ? "Xoá droplet" : { both: "Clone + 301", clone: "Clone", redirect: "301", sub: "Đổi sang subdomain", wp: "Tạo web WordPress" }[job.mode];

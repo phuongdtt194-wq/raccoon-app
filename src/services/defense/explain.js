@@ -2,6 +2,16 @@
 const RULES = [
   // Cú pháp
   [/Mỗi dòng cần đúng 2 domain|Thiếu URL đích/, "Dòng này không đủ 2 domain, hoặc dấu - viết dính vào domain", "Gõ lại dạng: a.com - b.com (có dấu cách hai bên dấu -)"],
+  // Ép index (SpeedyIndex)
+  [/^Vượt giới hạn/, (m, t) => t.replace(/ \(đổi.*/, ""), "Gửi ít domain hơn, hoặc quản trị viên tăng giới hạn ở Ép index › Cài đặt"],
+  [/^Không đủ token/, (m, t) => t, "Nạp thêm token trên SpeedyIndex rồi gửi lại"],
+  [/đã gửi trong 7 ngày/, (m, t) => t, "Đợi báo cáo sau 7 ngày rồi mới gửi lại được"],
+  [/đang chuyển hướng sang (\S+) nên không ép index/, (m) => "Domain này đang 301 sang " + m[1], "Ép index domain đích thay vì domain cũ"],
+  [/^Không lấy được danh sách page/, (m, t) => t, "Kiểm tra web có phải WordPress và có bị chặn bot không. Chưa gửi gì, không mất token"],
+  [/^Trang chủ chưa trả 200/, (m, t) => t, "Mở thử web. Lên rồi thì gửi lại lệnh"],
+  [/API key SpeedyIndex/, (m, t) => t.split(" — ")[0], "Quản trị viên vào web Raccoon › Ép index › Cài đặt để thêm key"],
+  [/^SpeedyIndex:|SpeedyIndex không|kết nối được SpeedyIndex/, (m, t) => t, "Thử lại sau vài phút"],
+  [/^Chưa ép index được \S+: (.+)/, (m) => "Web đã xong, chỉ phần ép index chưa gửi được: " + m[1], "Sửa theo lý do trên rồi gửi /index cho domain đích"],
   [/chỉ cần 1 domain mỗi dòng/, "Lệnh tạo web mới chỉ nhận 1 domain mỗi dòng", "Gõ lại dạng: /wp a.com. Nhiều web thì mỗi domain một dòng"],
   [/^Domain này đã có droplet (.+)/, (m) => "Domain này đã có máy riêng: " + m[1] + ". Dừng lại để không đè lên web đang chạy", "Kiểm tra lại tên miền. Muốn làm web mới thì xoá máy cũ trên web Raccoon trước"],
   [/^Domain này đang được dùng \((.+)\)/, (m) => "Domain này đang được dùng: " + m[1] + ". Dừng lại để không làm sập web đang chạy", "Kiểm tra lại tên miền. Nếu đúng là muốn thay, chạy trên web Raccoon › Tạo web mới (có bước xem trước)"],
