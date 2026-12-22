@@ -149,6 +149,8 @@ try {
   router.post("/clone/droplets/check", ah(async (req, res) => res.json(await clone.startCheck(owner(req), (req.body || {}).ids))));
   router.get("/clone/droplets/check/:id", ah(async (req, res) => res.json(await clone.getCheck(owner(req), req.params.id))));
   router.post("/clone/droplets/delete", ah(async (req, res) => res.json(await clone.startDelete(owner(req), (req.body || {}), owner(req)))));
+  router.get("/clone/droplets/:id/sizes", ah(async (req, res) => res.json(await clone.resizeInfo(owner(req), req.params.id))));
+  router.post("/clone/droplets/resize", ah(async (req, res) => res.json(await clone.startResize(owner(req), [req.body || {}], owner(req)))));
   router.post("/clone/preview", ah(async (req, res) => res.json(await clone.preview(owner(req), (req.body || {})))));
   router.post("/clone/apply", ah(async (req, res) => res.json(await clone.start(owner(req), (req.body || {}), owner(req)))));
   router.get("/clone/jobs", ah(async (req, res) => res.json({ jobs: await clone.jobs(owner(req)) })));
