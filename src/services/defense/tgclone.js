@@ -4,11 +4,12 @@ const store = require("./store");
 const clone = require("./clone");
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const HELP = "<code>/clone301 a.com - b.com</code> — clone a sang b rồi 301 a → b\n<code>/clone a.com - b.com</code> — chỉ clone\n<code>/subdomain a.com - m.a.com</code> — đổi tên web ngay trên máy cũ, không tạo máy";
+const HELP = "<code>/clone301 a.com - b.com</code> — clone a sang b rồi 301 a → b\n<code>/clone a.com - b.com</code> — chỉ clone\n<code>/subdomain a.com - m.a.com</code> — đổi tên web ngay trên máy cũ, không tạo máy\n<code>/wp a.com</code> — tạo web WordPress mới cho a.com";
 const COMMANDS = [
   { command: "clone301", description: "Clone + 301: /clone301 a.com - b.com" },
   { command: "clone", description: "Chỉ clone: /clone a.com - b.com" },
   { command: "subdomain", description: "Đổi sang subdomain, không tạo máy: /subdomain a.com - m.a.com" },
+  { command: "wp", description: "Tạo web WordPress mới: /wp a.com" },
 ];
 
 // Tên đích, kiểu, DNS, droplet — dùng cho tin nhắn lúc bắt đầu và lúc xong
@@ -24,7 +25,9 @@ const guide = (why) => "❌ <b>Lệnh chưa chạy</b>\n<b>Lý do:</b> " + why +
 function nearMiss(text) {
   const first = text.split(/\s+/)[0];
   if (/^[/#](clo?n?e?|colne|clnoe|cloen|clone.+|sub|subdomai.*|subdomian.*|301[-_]?clone.*|clone[-_]301.*)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
-  if (/^[/#]\s+(clone|301)/i.test(text)) return "có dấu cách sau dấu /.";
+  if (/^[/#](wpp|wps|wordpress|wp[-_].*|newwp|taowp|tao-?web)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
+  if (/^wp$/i.test(first) && new RegExp("^wp\\s+" + HOST + "\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
+  if (/^[/#]\s+(clone|301|wp\b)/i.test(text)) return "có dấu cách sau dấu /.";
   if (/^(clone301|clone|301)\b/i.test(first) && PAIR.test(text)) return "thiếu dấu / ở đầu lệnh.";
   return null;
 }
@@ -32,7 +35,7 @@ function nearMiss(text) {
 // Trả về true nếu là lệnh clone (đã xử lý)
 async function handle(msg, io) {
   const raw = String(msg.text || "").trim();
-  const m = raw.match(/^[/#](clone301|clone|subdomain)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  const m = raw.match(/^[/#](clone301|clone|subdomain|wp)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
   const near = m ? null : nearMiss(raw);
   if (!m && !near) return false;
   const chatId = msg.chat.id;
@@ -44,18 +47,18 @@ async function handle(msg, io) {
     }
     if (near) { await io.send(chatId, guide(near)); return true; }
     const text = (m[2] || "").trim();
-    if (!text) { await io.send(chatId, guide("chưa ghi domain nguồn và đích.")); return true; }
+    if (!text) { await io.send(chatId, guide(/^wp$/i.test(m[1]) ? "chưa ghi domain cần tạo web." : "chưa ghi domain nguồn và đích.")); return true; }
     if (m[1].toLowerCase() === "clone" && /^301\s/.test(text)) { await io.send(chatId, guide("có dấu cách giữa “clone” và “301”, viết liền là /clone301.")); return true; }
-    const mode = { clone: "clone", clone301: "both", subdomain: "sub" }[m[1].toLowerCase()];
+    const mode = { clone: "clone", clone301: "both", subdomain: "sub", wp: "wp" }[m[1].toLowerCase()];
     const who = msg.from.username ? "@" + msg.from.username : [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "Telegram";
     const p = await clone.preview(link.owner, { mode, text });
     // Không có bước xem trước trên Telegram → đích đã có droplet thì không chạy (tránh gõ ngược đè web đang chạy, tạo thừa máy)
-    p.rows.forEach((r) => { if (!r.issues.length && r.exists) r.issues.push({ vi: "đích đã có droplet " + r.newName + " (" + r.exists.join(", ") + ")" }); });
+    p.rows.forEach((r) => { if (!r.issues.length && r.exists) r.issues.push({ vi: "đích đã có droplet " + r.newName + " (" + r.exists.join(", ") + ")" }); else if (!r.issues.length && r.live) r.issues.push({ vi: "Domain này đang được dùng (" + r.live + ")" }); });
     const ok = p.rows.filter((r) => !r.issues.length), bad = p.rows.filter((r) => r.issues.length);
     let t = "";
     if (ok.length) {
-      await clone.start(link.owner, { mode, text: ok.map((r) => r.src + " " + r.dst).join("\n") }, "Telegram " + who);
-      t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : mode === "sub" ? "đổi sang subdomain" : "clone") + "</b> (khoảng " + (mode === "sub" ? "2–4" : "5–7") + " phút)\n" + ok.map((r) => "• <code>" + esc(r.src) + "</code> → <code>" + esc(r.dst) + "</code>\n" + detail(r, mode === "sub" ? r.droplet.ip : "") + (r.hosts ? "\n    301: " + r.hosts.map((n) => "<code>" + esc(n) + "/*</code>").join(", ") + " → <code>https://" + esc(r.dst) + "/$1</code>" : "") + r.warns.map((w) => "\n    ⚠️ " + esc(w.vi)).join("")).join("\n") +
+      await clone.start(link.owner, { mode, text: ok.map((r) => (r.src ? r.src + " " : "") + r.dst).join("\n") }, "Telegram " + who);
+      t = "⏳ <b>Đang " + (mode === "both" ? "clone + 301" : mode === "sub" ? "đổi sang subdomain" : mode === "wp" ? "tạo web WordPress" : "clone") + "</b> (khoảng " + (mode === "sub" ? "2–4" : "5–7") + " phút)\n" + ok.map((r) => "• " + (r.src ? "<code>" + esc(r.src) + "</code> → " : "") + "<code>" + esc(r.dst) + "</code>\n" + detail(r, mode === "sub" ? r.droplet.ip : "") + (r.hosts ? "\n    301: " + r.hosts.map((n) => "<code>" + esc(n) + "/*</code>").join(", ") + " → <code>https://" + esc(r.dst) + "/$1</code>" : "") + (mode === "wp" ? "\n    Máy: " + esc(r.droplet.vcpus + " vCPU · " + r.droplet.memory / 1024 + " GB · " + r.droplet.region) : "") + r.warns.map((w) => "\n    ⚠️ " + esc(w.vi)).join("")).join("\n") +
         (mode === "sub" ? "\n💵 Không tốn thêm tiền" : "\n💵 Thêm " + ok.reduce((s, r) => s + (r.droplet.price || 0), 0) + " USD/tháng");
     }
     if (bad.length) {

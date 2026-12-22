@@ -2,7 +2,11 @@
 const RULES = [
   // Cú pháp
   [/Mỗi dòng cần đúng 2 domain|Thiếu URL đích/, "Dòng này không đủ 2 domain, hoặc dấu - viết dính vào domain", "Gõ lại dạng: a.com - b.com (có dấu cách hai bên dấu -)"],
-  [/Domain (nguồn|đích) không hợp lệ|không phải tên miền hợp lệ|không phải URL hợp lệ/, (m, t) => t, "Kiểm tra lại chính tả tên miền"],
+  [/chỉ cần 1 domain mỗi dòng/, "Lệnh tạo web mới chỉ nhận 1 domain mỗi dòng", "Gõ lại dạng: /wp a.com. Nhiều web thì mỗi domain một dòng"],
+  [/^Domain này đã có droplet (.+)/, (m) => "Domain này đã có máy riêng: " + m[1] + ". Dừng lại để không đè lên web đang chạy", "Kiểm tra lại tên miền. Muốn làm web mới thì xoá máy cũ trên web Raccoon trước"],
+  [/^Domain này đang được dùng \((.+)\)/, (m) => "Domain này đang được dùng: " + m[1] + ". Dừng lại để không làm sập web đang chạy", "Kiểm tra lại tên miền. Nếu đúng là muốn thay, chạy trên web Raccoon › Tạo web mới (có bước xem trước)"],
+  [/không có loại máy/, (m, t) => t.split(" — ")[0], "Quản trị viên chọn loại máy hoặc khu vực khác ở Tạo web mới › Cài đặt"],
+  [/^Domain không hợp lệ|Domain (nguồn|đích) không hợp lệ|không phải tên miền hợp lệ|không phải URL hợp lệ/, (m, t) => t, "Kiểm tra lại chính tả tên miền"],
   [/Nguồn và đích giống nhau/, "Domain nguồn và đích là một", "Sửa lại domain đích"],
   [/Đích đang là nguồn của dòng khác/, "Domain đích lại là nguồn của một dòng khác trong cùng tin nhắn", "Gửi thành 2 lệnh, đợi lệnh đầu xong mới gửi lệnh sau"],
   [/Nguồn trùng|Đích trùng|Trùng nguồn/, (m, t) => t, "Bỏ bớt dòng trùng"],
@@ -39,9 +43,9 @@ const RULES = [
   [/bận quá lâu/, (m, t) => t, "Đợi vài phút rồi chạy tiếp"],
   [/chụp snapshot|Chụp snapshot|không thấy snapshot/, (m, t) => t, "Thử lại sau vài phút. Nếu vẫn lỗi, kiểm tra máy nguồn có đang bật không"],
   // Web đích không lên
-  [/chưa trả 200.*\((ECONNREFUSED|timeout|ETIMEDOUT|ECONNRESET)[^)]*\)/, "Máy mới đã tạo nhưng web server trên đó chưa bật", "Đợi thêm vài phút rồi bấm Chạy tiếp trên web. Vẫn lỗi thì xem /root/clone-fixup.log trên máy mới"],
+  [/chưa trả 200.*\((ECONNREFUSED|timeout|ETIMEDOUT|ECONNRESET)[^)]*\)/, "Máy mới đã tạo nhưng web server trên đó chưa bật", "Đợi thêm vài phút rồi bấm Chạy tiếp trên web. Vẫn lỗi thì xem file .log trong /root trên máy mới"],
   [/chưa trả 200.*\((CERT|ERR_TLS|ERR_SSL|EPROTO|UNABLE|SELF|DEPTH)[^)]*\)/i, "Máy mới chưa lấy được chứng chỉ SSL cho domain đích", "Kiểm tra nameserver của domain đích đã trỏ về Cloudflare chưa, đợi vài phút rồi bấm Chạy tiếp trên web"],
-  [/chưa trả 200.*\(HTTP 5\d\d\)/, (m) => "Máy mới đã chạy nhưng WordPress báo lỗi " + m[0].match(/HTTP \d+/)[0], "Kiểm tra máy nguồn có lỗi giống vậy không; nếu không, xem MySQL / PHP trên máy mới rồi bấm Chạy tiếp"],
+  [/chưa trả 200.*\(HTTP 5\d\d\)/, (m) => "Máy mới đã chạy nhưng WordPress báo lỗi " + m[0].match(/HTTP \d+/)[0], "Nếu là web clone, kiểm tra máy nguồn có lỗi giống vậy không. Không phải thì xem MySQL / PHP trên máy mới rồi bấm Chạy tiếp"],
   [/chưa trả 200.*\(chuyển sang ([^)]+)\)/, (m) => "Web đích mở ra lại chuyển sang " + m[1], "Kiểm tra plugin chuyển hướng hoặc địa chỉ web trong WordPress trên máy mới, rồi bấm Chạy tiếp"],
   [/chưa trả 200.*\((.+?)\)/, (m) => "Web đích chưa mở được (" + m[1] + ")", "Đợi vài phút rồi bấm Chạy tiếp trên web"],
   // 301 / xoá
