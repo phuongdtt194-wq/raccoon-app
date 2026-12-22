@@ -125,6 +125,18 @@ try {
   router.post("/shield/uam", ah(async (req, res) => res.json(await shield.setUam(owner(req), String((req.body || {}).zoneId || ""), !!(req.body || {}).on))));
 } catch (e) { console.error("  Module chống DDoS lỗi, tạm tắt:", e.message); }
 
+// ---- Quản lý DNS: xem / thêm / sửa / xoá bản ghi + trỏ hàng loạt ----
+// Nạp trong try/catch: nếu module này lỗi thì chỉ tắt riêng nó.
+try {
+  const dns = require("../services/defense/dns");
+  router.get("/dns/:zoneId/records", ah(async (req, res) => res.json(await dns.records(owner(req), req.params.zoneId))));
+  router.post("/dns/:zoneId/records", ah(async (req, res) => res.json(await dns.create(owner(req), req.params.zoneId, req.body || {}))));
+  router.put("/dns/:zoneId/records/:id", ah(async (req, res) => res.json(await dns.update(owner(req), req.params.zoneId, req.params.id, req.body || {}))));
+  router.delete("/dns/:zoneId/records/:id", ah(async (req, res) => res.json(await dns.remove(owner(req), req.params.zoneId, req.params.id))));
+  router.post("/dns/bulk/preview", ah(async (req, res) => res.json(await dns.preview(owner(req), req.body || {}))));
+  router.post("/dns/bulk/apply", ah(async (req, res) => res.json(await dns.apply(owner(req), req.body || {}))));
+} catch (e) { console.error("  Module DNS lỗi, tạm tắt:", e.message); }
+
 // ---- Nhật ký ----
 router.get("/log", ah(async (req, res) => res.json({ log: await store.getLog(owner(req), 100) })));
 
