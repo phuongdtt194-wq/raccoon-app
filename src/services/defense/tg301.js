@@ -48,7 +48,7 @@ function optionsFrom(text) {
     createDns: true,
   };
 }
-const stripFlags = (t) => String(t || "").replace(/#(30[1278]|rule|www|nopath)\b/gi, " ").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
+const stripFlags = (t) => String(t || "").replace(/#(30[1278]|rule|www|nopath)\b/gi, " ").replace(/[ \t]+[-–—]+[ \t]+/g, " ").split("\n").map((l) => l.trim()).filter(Boolean).join("\n");
 
 function showRule(r, opt) {
   const src = r.wholeDomain ? (opt.includeSubdomains ? "*" : "") + r.host + "/*" : r.source;
@@ -58,11 +58,12 @@ function showRule(r, opt) {
 
 const KIND = { pagerule: "Page Rule", rule: "Redirect Rule", bulk: "Bulk Redirect" };
 
+function cloneHelp() { try { return require("./tgclone").HELP + "\n"; } catch (e) { return ""; } }
 function helpText(linked) {
   if (!linked) return "⚠️ Nhóm/chat này chưa liên kết Raccoon. Trên web Raccoon › <b>Kết nối Cloudflare</b> › <b>Telegram</b> bấm <b>Tạo mã liên kết</b>, rồi gửi <code>/lienket MÃ</code>.";
   return "<code>#301TÊNBRAND</code> — 301 sang domain kế tiếp (vd <code>#301GA888</code>)\n" +
     "<code>/xoay</code> — xem domain đang chạy của các brand\n" +
-    "<code>/301 cu.com moi.com</code> — 301 tay (nhiều cặp: mỗi dòng 1 cặp)\n" +
+    "<code>/301 a.com - b.com</code> — 301 tay (nhiều cặp: mỗi dòng 1 cặp)\n" + cloneHelp() +
     "<code>/301ds</code> — các chuyển hướng đang chạy";
 }
 
@@ -76,6 +77,7 @@ async function handle(update, io) {
   }
   const msg = update && update.message;
   if (!msg || !msg.text || !msg.chat || !msg.from) return false;
+  try { if (await require("./tgclone").handle(msg, io)) return true; } catch (e) { console.error("tgclone:", e.message); }
   const tag = String(msg.text).trim().match(/^#301([A-Za-z0-9_-]{1,24})\s*$/);
   if (tag) {
     const link = await store.tgFind(msg.chat.id, msg.from.id);
@@ -289,10 +291,11 @@ async function applyJob(io, chatId, job) {
 }
 
 const COMMANDS = [
-  { command: "301", description: "Chuyển hướng 301: /301 cu.com moi.com" },
+  { command: "301", description: "Chỉ 301: /301 a.com - b.com" },
   { command: "301ds", description: "Danh sách chuyển hướng đang chạy" },
   { command: "xoay", description: "301 tự động theo brand: /xoay A (hoặc nhắn #301A)" },
   { command: "lienket", description: "Liên kết chat với tài khoản Raccoon: /lienket MÃ" },
 ];
+try { COMMANDS.push(...require("./tgclone").COMMANDS); } catch (e) { /* module clone chưa có */ }
 
 module.exports = { handle, newLinkCode, COMMANDS, _test: { codes, pending, optionsFrom, stripFlags } };

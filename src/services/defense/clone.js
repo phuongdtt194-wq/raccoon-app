@@ -161,6 +161,7 @@ async function plan(owner, input) {
           if (srcIps.length && !srcIps.includes(d.ip)) r.warns.push(msg(`DNS của ${r.src} đang trỏ về ${srcIps.join(", ")}, không phải droplet này`, `${r.src} DNS points to ${srcIps.join(", ")}, not to this droplet`));
         }
         const same = list.filter((d) => d.name.toLowerCase() === dropName(r.dst));
+        if (same.length) r.exists = same.map((d) => d.ip);
         if (same.length) r.warns.push(msg(`Đã có droplet ${dropName(r.dst)} (${same.map((d) => d.ip).join(", ")}) — máy cũ được giữ nguyên, bạn tự xoá sau`, `Droplet ${dropName(r.dst)} already exists (${same.map((d) => d.ip).join(", ")}) — it is kept; delete it later yourself`));
         if (zd) {
           const cur = (await cf.listDns(await conns.tokenFor(owner, zd.connId), zd.id)).filter((x) => x.name === r.dst && POINT.includes(x.type));
