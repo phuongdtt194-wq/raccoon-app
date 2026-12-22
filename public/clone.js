@@ -49,8 +49,8 @@
   }
 
   var section, timer;
-  var st = { tab: "run", cfg: null, err: null, form: { mode: "both", text: "", deleteSource: false, keepSnap: true }, jobs: null, open: {}, drops: null, dropErr: null, sel: {}, q: "", log: null };
-  var MODES = [["both", "Clone + 301", "Clone + 301"], ["clone", "Chỉ clone", "Clone only"], ["redirect", "Chỉ 301", "301 only"]];
+  var st = { tab: "run", cfg: null, err: null, form: { mode: "both", text: "", deleteSource: false, keepSnap: true, rename: true }, jobs: null, open: {}, drops: null, dropErr: null, sel: {}, q: "", log: null };
+  var MODES = [["both", "Clone + 301", "Clone + 301"], ["clone", "Chỉ clone", "Clone only"], ["redirect", "Chỉ 301", "301 only"], ["sub", "Subdomain", "Subdomain"]];
 
   function mount() {
     var nav = $("#nav"), scroll = $(".scroll");
@@ -104,6 +104,7 @@
     var t = $("#cl-text", section); if (!t) return;
     st.form.text = t.value;
     if ($("#cl-del", section)) { st.form.deleteSource = $("#cl-del", section).checked; st.form.keepSnap = $("#cl-keep", section).checked; }
+    if ($("#cl-ren", section)) st.form.rename = $("#cl-ren", section).checked;
   }
   function render() {
     if (!section) return;
@@ -119,6 +120,11 @@
   }
   var needToken = function () { return note(L("Chưa có token DigitalOcean. Thêm ở tab Cài đặt trước.", "No DigitalOcean token yet. Add it in the Settings tab first."), "cl-warn"); };
 
+  function cmdBox(c) { return '<div class="cl-row" style="margin-top:8px;flex-wrap:nowrap;align-items:flex-start"><code class="cl-mono cl-cmd" style="flex:1;min-width:0">' + esc(c) + '</code><button class="btn ghost" data-copy="' + esc(c) + '">' + L("Chép", "Copy") + "</button></div>"; }
+  function bindCopy(box) {
+    $$("[data-copy]", box).forEach(function (x) { x.onclick = async function () { try { await navigator.clipboard.writeText(x.getAttribute("data-copy")); toast(L("Đã chép", "Copied")); } catch (e) { var r = document.createRange(); r.selectNodeContents($(".cl-cmd", x.parentNode)); getSelection().removeAllRanges(); getSelection().addRange(r); toast(L("Bấm Ctrl+C để chép", "Press Ctrl+C to copy")); } }; });
+  }
+
   /* ---------- Clone & 301 ---------- */
   function tabRun(box) {
     var f = st.form, m = f.mode;
@@ -126,12 +132,14 @@
       both: L("Chụp snapshot → tạo droplet mới → trỏ DNS → chờ web đích trả 200 → 301 domain cũ (cả www).", "Snapshot → new droplet → DNS → wait for the target to return 200 → 301 the old domain (www too)."),
       clone: L("Tạo bản sao chạy trên domain đích. Domain nguồn giữ nguyên.", "Creates a copy on the target domain. The source is untouched."),
       redirect: L("Đặt 301 nguồn → đích (cả www) và bật proxy cho nguồn. Không tạo máy.", "Sets a 301 source → target (www too) and turns on the source's proxy. No server is created."),
+      sub: L("Đổi tên web ngay trên droplet đang chạy, không tạo máy mới, không tốn thêm tiền: DNS → sửa máy qua SSH → chờ tên mới trả 200 → 301 tên cũ.", "Renames the site on its current droplet, no new server, no extra cost: DNS → update the server over SSH → wait for 200 → 301 the old name."),
     }[m];
-    box.innerHTML = (m !== "redirect" && !st.cfg.connected ? needToken() : "") +
+    box.innerHTML = (m !== "redirect" && !st.cfg.connected ? needToken() : m === "sub" && !st.cfg.ssh ? note(L("Chế độ này cần SSH key. Vào tab Cài đặt bấm Tạo SSH key trước.", "This mode needs an SSH key. Create it in the Settings tab first."), "cl-warn") : "") +
       '<div class="panel"><div class="pbody"><div class="cl-seg">' + MODES.map(function (x) { return '<button data-m="' + x[0] + '"' + (m === x[0] ? ' class="on"' : "") + ">" + L(x[1], x[2]) + "</button>"; }).join("") + "</div>" +
-      '<p class="cl-muted" style="margin:10px 0">' + desc + '</p><label class="fld"><span>' + L("Mỗi dòng một cặp: nguồn - đích (có dấu cách hai bên dấu -)", "One pair per line: source - target (with spaces around the -)") + '</span><textarea class="inp cl-mono" id="cl-text" rows="7" spellcheck="false" placeholder="domain-a.com - domain-b.com&#10;domain-c.com - domain-d.com">' + esc(f.text) + "</textarea></label>" +
+      '<p class="cl-muted" style="margin:10px 0">' + desc + '</p><label class="fld"><span>' + L("Mỗi dòng một cặp: nguồn - đích (có dấu cách hai bên dấu -)", "One pair per line: source - target (with spaces around the -)") + '</span><textarea class="inp cl-mono" id="cl-text" rows="7" spellcheck="false" placeholder="' + (m === "sub" ? "domain-a.com - m.domain-a.com" : "domain-a.com - domain-b.com&#10;domain-c.com - domain-d.com") + '">' + esc(f.text) + "</textarea></label>" +
       (m === "both" ? chk("cl-del", f.deleteSource, L("Xoá droplet nguồn sau khi 301 xong", "Delete the source droplet after the 301"), L("Chỉ xoá khi web đích đã trả 200, 301 chạy đúng và không còn domain nào khác cần máy này.", "Only when the target returns 200, the 301 works and no other domain needs the server.")) +
         '<div id="cl-keepbox" style="margin-left:24px"' + (f.deleteSource ? "" : " hidden") + ">" + chk("cl-keep", f.keepSnap, L("Giữ snapshot dự phòng trước khi xoá", "Keep a backup snapshot before deleting"), L("Dùng luôn snapshot vừa chụp để clone.", "Reuses the snapshot taken for the clone.")) + "</div>" : "") +
+      (m === "sub" ? chk("cl-ren", f.rename, L("Đổi tên droplet theo tên mới", "Rename the droplet to match"), L("Nên bật: Raccoon tìm máy theo tên wp-<domain>-seo cho các lần clone sau.", "Recommended: Raccoon finds servers by the name wp-<domain>-seo.").replace(/</g, "&lt;")) : "") +
       '<div class="cl-row cl-end"><button class="btn primary" id="cl-prev">' + L("Xem trước", "Preview") + '</button></div></div></div><div id="cl-jobs"></div>';
     $$("[data-m]", box).forEach(function (b) { b.onclick = function () { keep(); f.mode = b.getAttribute("data-m"); render(); }; });
     if ($("#cl-del", box)) $("#cl-del", box).onchange = function () { $("#cl-keepbox", box).hidden = !this.checked; };
@@ -148,20 +156,22 @@
     var bind = function () { $$("[data-x]", b.box).forEach(function (x) { x.onclick = b.close; }); };
     try { p = await api("POST", "/preview", inp); } catch (e) { b.box.innerHTML = note(esc(e.message), "cl-bad") + '<div class="cl-row cl-end">' + close + "</div>"; return bind(); }
     var ok = p.rows.filter(function (r) { return !r.issues.length; });
-    var clone = p.mode !== "redirect", names = ok.map(function (r) { return r.droplet && r.droplet.name; });
+    var sub = p.mode === "sub", clone = p.mode !== "redirect", names = ok.map(function (r) { return r.droplet && r.droplet.name; });
     b.box.innerHTML = '<div class="cl-row" style="margin-bottom:12px"><span class="badge b-ok">' + ok.length + " " + L("dòng chạy được", "ready") + "</span>" +
       (p.rows.length - ok.length ? '<span class="badge b-crit">' + (p.rows.length - ok.length) + " " + L("dòng bị bỏ qua", "skipped") + "</span>" : "") + "</div>" +
-      (clone && ok.length ? note("<b>" + L("Chi phí thêm: ", "Added cost: ") + usd(p.monthly) + L("/tháng", "/month") + "</b> (" + p.newDroplets + " droplet)" + (p.deleteSource ? "<br>" + L("Droplet nguồn xoá được thì hết tính tiền máy cũ.", "Source droplets stop billing once deleted.") : "")) : "") +
+      (sub && ok.length ? note("<b>" + L("Không tốn thêm tiền", "No extra cost") + "</b>. " + L("Database và cấu hình web server được sao lưu trong /root của máy trước khi đổi.", "The database and web server config are backed up in /root before the change.")) : "") +
+      (p.rows.some(function (r) { return r.needKey; }) ? note(L("Máy chưa có key của Raccoon: mở Web Console của droplet đó trên DigitalOcean, dán dòng này một lần rồi Xem trước lại.", "The server lacks Raccoon's key: open the droplet's Web Console on DigitalOcean, paste this line once, then preview again.") + cmdBox(p.sshCmd), "cl-warn") : "") +
+      (clone && !sub && ok.length ? note("<b>" + L("Chi phí thêm: ", "Added cost: ") + usd(p.monthly) + L("/tháng", "/month") + "</b> (" + p.newDroplets + " droplet)" + (p.deleteSource ? "<br>" + L("Droplet nguồn xoá được thì hết tính tiền máy cũ.", "Source droplets stop billing once deleted.") : "")) : "") +
       p.warnings.map(function (w) { return note(esc(M(w)), "cl-warn"); }).join("") +
-      '<div class="tbl-wrap"><table class="cl-stack"><thead><tr><th>' + L("Nguồn → đích", "Source → target") + "</th>" + (clone ? "<th>" + L("Droplet và DNS mới", "New droplet and DNS") + "</th>" : "") + "<th>" + L("Ghi chú", "Notes") + "</th></tr></thead><tbody>" +
+      '<div class="tbl-wrap"><table class="cl-stack"><thead><tr><th>' + L("Nguồn → đích", "Source → target") + "</th>" + (clone ? "<th>" + (sub ? L("Droplet đang chạy và DNS mới", "Current droplet and new DNS") : L("Droplet và DNS mới", "New droplet and DNS")) + "</th>" : "") + "<th>" + L("Ghi chú", "Notes") + "</th></tr></thead><tbody>" +
       p.rows.map(function (r) {
         var d = r.droplet;
-        return "<tr><td><b>" + esc(r.src) + "</b> → <b>" + esc(r.dst || "?") + "</b>" + (r.kind ? '<div class="cl-muted">' + (r.kind === "sub" ? L("Đích: subdomain của ", "Target: subdomain of ") + esc(r.zone) : L("Đích: domain mới", "Target: new domain")) + "</div>" : "") + (r.hosts ? '<div class="cl-muted">301: ' + r.hosts.map(function (n) { return esc(n) + "/*"; }).join(", ") + " → https://" + esc(r.dst) + "/$1</div>" : "") + "</td>" + (clone ? "<td>" + (d && r.newName ? '<div class="cl-mono">' + esc(r.newName) + "</div>" + '<div class="cl-mono">' + (r.dns || []).map(function (n) { return "A " + esc(n); }).join("<br>") + '</div><div class="cl-muted">' + esc(d.vcpus + " vCPU · " + d.memory / 1024 + " GB · " + d.disk + " GB · " + d.region) + (d.tags.length ? " · " + esc(d.tags.join(", ")) : "") + "</div><b>" + usd(d.price) + L("/tháng", "/month") + "</b>" : "") + "</td>" : "") +
+        return "<tr><td><b>" + esc(r.src) + "</b> → <b>" + esc(r.dst || "?") + "</b>" + (r.kind ? '<div class="cl-muted">' + (r.kind === "sub" ? L("Đích: subdomain của ", "Target: subdomain of ") + esc(r.zone) : L("Đích: domain mới", "Target: new domain")) + "</div>" : "") + (r.hosts ? '<div class="cl-muted">301: ' + r.hosts.map(function (n) { return esc(n) + "/*"; }).join(", ") + " → https://" + esc(r.dst) + "/$1</div>" : "") + "</td>" + (clone ? "<td>" + (d && r.newName ? '<div class="cl-mono">' + (sub ? esc(d.name) + " (" + esc(d.ip) + ")" + (r.rename ? "<br>→ " + esc(r.newName) : "") : esc(r.newName)) + "</div>" + '<div class="cl-mono">' + (r.dns || []).map(function (n) { return "A " + esc(n); }).join("<br>") + '</div><div class="cl-muted">' + esc(d.vcpus + " vCPU · " + d.memory / 1024 + " GB · " + d.disk + " GB · " + d.region) + (d.tags.length ? " · " + esc(d.tags.join(", ")) : "") + "</div>" + (sub ? "" : "<b>" + usd(d.price) + L("/tháng", "/month") + "</b>") : "") + "</td>" : "") +
           '<td class="cl-l">' + r.issues.map(function (i) { return '<div class="e">' + esc(M(i)) + "</div>"; }).join("") + r.warns.map(function (i) { return '<div class="w">' + esc(M(i)) + "</div>"; }).join("") + "</td></tr>";
       }).join("") + "</tbody></table></div>" +
       (p.deleteSource && ok.length ? note(L("Sau khi 301 chạy đúng, các droplet này sẽ bị xoá vĩnh viễn: ", "Once the 301 works, these droplets are permanently deleted: ") + "<b>" + esc(names.join(", ")) + "</b>" + (p.keepSnap ? "" : "<br>" + L("Không giữ snapshot nên không khôi phục được.", "No snapshot is kept, so this cannot be undone.")), "cl-bad") + typed(names) : "") +
       '<div class="cl-row cl-end">' + close + '<button class="btn primary" id="cl-go"' + (ok.length ? "" : " disabled") + ">" + L("Áp dụng cho ", "Apply to ") + ok.length + " " + L("dòng", "lines") + "</button></div>";
-    bind();
+    bind(); bindCopy(b.box);
     $("#cl-go", b.box).onclick = async function () {
       var g = this; g.disabled = true; g.innerHTML = SPIN;
       try {
@@ -268,7 +278,7 @@
   }
 
   /* ---------- Nhật ký ---------- */
-  var ACT = { "droplet.delete": ["Xoá droplet", "Droplet deleted"], "clone.start": ["Bắt đầu lượt chạy", "Run started"], "clone.token": ["Token DigitalOcean", "DigitalOcean token"] };
+  var ACT = { "droplet.delete": ["Xoá droplet", "Droplet deleted"], "clone.start": ["Bắt đầu lượt chạy", "Run started"], "clone.token": ["Token DigitalOcean", "DigitalOcean token"], "clone.sshkey": ["Tạo SSH key", "SSH key created"] };
   async function tabLog(box) {
     if (!st.log) {
       box.innerHTML = loading();
@@ -288,7 +298,15 @@
       '<div class="panel" style="max-width:640px"><div class="pbody"><label class="fld"><span>' + (c.connected ? L("Thay token DigitalOcean", "Replace DigitalOcean token") : "Token DigitalOcean") + '</span><input class="inp cl-mono" id="cl-tok" type="password" autocomplete="new-password" placeholder="dop_v1_…"></label>' +
       '<p class="cl-muted">' + L('Tạo ở <a href="https://cloud.digitalocean.com/account/api/tokens" target="_blank" rel="noopener">DigitalOcean › API › Tokens</a>, chọn Full Access. Token được mã hoá khi lưu và không hiện lại.', 'Create it at <a href="https://cloud.digitalocean.com/account/api/tokens" target="_blank" rel="noopener">DigitalOcean › API › Tokens</a> with Full Access. It is stored encrypted and never shown again.') + "</p>" +
       '<label class="fld" style="margin-top:14px"><span>' + L("Email đăng ký SSL trên máy mới", "Email for SSL certificates on new servers") + '</span><input class="inp" id="cl-mail" type="email" value="' + esc(c.email) + '"></label>' +
-      '<div class="cl-row cl-end">' + (c.connected ? '<button class="btn ghost cl-danger" id="cl-rm">' + L("Gỡ token", "Remove token") + "</button>" : "") + '<button class="btn primary" id="cl-save">' + L("Lưu", "Save") + "</button></div></div></div>";
+      '<div class="cl-row cl-end">' + (c.connected ? '<button class="btn ghost cl-danger" id="cl-rm">' + L("Gỡ token", "Remove token") + "</button>" : "") + '<button class="btn primary" id="cl-save">' + L("Lưu", "Save") + "</button></div></div></div>" +
+      '<div class="panel" style="max-width:640px;margin-top:16px"><div class="phead"><h2>' + L("SSH key của Raccoon", "Raccoon\'s SSH key") + '</h2></div><div class="pbody"><p class="cl-muted" style="margin-top:0">' + L("Dùng cho chế độ Subdomain: Raccoon vào droplet để đổi tên web. Private key được mã hoá và không hiện ra. Key này có quyền root trên các máy được gắn.", "Used by the Subdomain mode: Raccoon enters the droplet to rename the site. The private key is encrypted and never shown. This key has root access on the servers that carry it.") + "</p>" +
+      (c.ssh ? note("<b>" + L("Đã có SSH key", "SSH key ready") + "</b> · " + time(c.ssh.at) + "<br>" + L("Droplet tạo từ giờ tự có key. Droplet cũ: dán dòng này vào Web Console của máy một lần.", "Droplets created from now on carry it. Older droplets: paste this line into the server's Web Console once.") + cmdBox('echo "' + c.ssh.pub + '" >> /root/.ssh/authorized_keys')) :
+        '<div class="cl-row cl-end"><button class="btn primary" id="cl-key"' + (c.connected ? "" : " disabled") + ">" + L("Tạo SSH key", "Create SSH key") + "</button></div>") + "</div></div>";
+    bindCopy(box);
+    if ($("#cl-key", box)) $("#cl-key", box).onclick = async function () {
+      this.disabled = true;
+      try { st.cfg = await api("POST", "/ssh", {}); toast(L("Đã tạo và đăng ký key lên DigitalOcean", "Key created and registered on DigitalOcean")); render(); } catch (e) { toast(e.message); this.disabled = false; }
+    };
     $("#cl-save", box).onclick = async function () {
       this.disabled = true;
       try { st.cfg = await api("POST", "/config", { token: $("#cl-tok", box).value, email: $("#cl-mail", box).value }); st.drops = null; toast(L("Đã lưu", "Saved")); render(); } catch (e) { toast(e.message); this.disabled = false; }
