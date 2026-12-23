@@ -128,12 +128,14 @@ const SOURCES = [
     return out;
   } },
 ];
-async function pagesOf(domain) {
+// home: chỉ lấy trang chủ (lệnh /idh), không cần sitemap nên web không phải WordPress cũng dùng được
+async function pagesOf(domain, home) {
   const h = await get("https://" + domain + "/", domain);
   if (h.away) throw new DErr(400, "Domain đang chuyển hướng sang " + h.away + " nên không ép index", "The domain redirects to " + h.away + ", so it is not submitted");
   if (h.status !== 200) throw new DErr(400, "Trang chủ chưa trả 200 (" + (h.err || "HTTP " + h.status) + ")", "The homepage does not return 200 (" + (h.err || "HTTP " + h.status) + ")");
   const base = new URL(h.url).origin, warns = [];
   if ((h.body.match(/<meta[^>]+>/gi) || []).some((m) => /name=["']?(robots|googlebot)/i.test(m) && /noindex/i.test(m))) warns.push(msg("Trang chủ đang đặt noindex, Google sẽ không index", "The homepage is set to noindex, Google will not index it"));
+  if (home) return { urls: [base + "/"], source: "home", warns };
   for (const s of SOURCES) {
     const all = await s.read(base, domain);
     const ok = all.filter((u) => { try { const x = new URL(u); return /^https?:$/.test(x.protocol) && bare(x.hostname) === bare(domain); } catch (e) { return false; } });
@@ -155,7 +157,7 @@ async function recent(owner) {
 }
 const previews = new Map();
 async function plan(owner, input) {
-  const c = await db.getCfg(owner), key = await keyOf(owner), limit = limitOf(c);
+  const c = await db.getCfg(owner), key = await keyOf(owner), limit = limitOf(c), home = !!(input && input.home);
   const names = [...new Set(String((input && input.text) || "").split(/[\s,;]+/).map(cleanDomain).filter(Boolean))];
   if (!names.length) throw new DErr(400, "Chưa nhập domain nào", "No domains entered");
   if (names.length > MAX_DOMAINS) throw new DErr(400, `Tối đa ${MAX_DOMAINS} domain mỗi lần`, `Up to ${MAX_DOMAINS} domains at a time`);
@@ -164,11 +166,11 @@ async function plan(owner, input) {
   await mapLimit(rows, 5, async (r) => {
     if (!DOMAIN.test(r.domain)) { r.issues.push(msg("Domain không hợp lệ", "Invalid domain")); return; }
     try {
-      const p = await pagesOf(r.domain);
+      const p = await pagesOf(r.domain, home);
       r.found = p.urls.length; r.source = p.source; r.warns = p.warns;
       r.urls = p.urls.filter((u) => !sent.has(norm(u)));
       r.skipped = r.found - r.urls.length;
-      if (!r.urls.length) r.issues.push(msg("Tất cả " + r.found + " page đã gửi trong 7 ngày qua", "All " + r.found + " pages were submitted in the last 7 days"));
+      if (!r.urls.length) r.issues.push(home ? msg("Trang chủ đã gửi trong 7 ngày qua", "The homepage was submitted in the last 7 days") : msg("Tất cả " + r.found + " page đã gửi trong 7 ngày qua", "All " + r.found + " pages were submitted in the last 7 days"));
     } catch (e) { r.issues.push(text(e)); }
   });
   const seen = new Set(); // a.com và www.a.com cùng một web
@@ -239,8 +241,8 @@ async function send(owner, id, by) {
   return submit(owner, v.p, by, "web");
 }
 // Dùng cho Telegram và Clone & 301: cùng các kiểm tra như bước xem trước
-async function run(owner, domains, by, via) {
-  const p = await plan(owner, { text: domains.join("\n") });
+async function run(owner, domains, by, via, home) {
+  const p = await plan(owner, { text: domains.join("\n"), home });
   if (p.blocks.length || p.rows.every((r) => r.issues.length)) return { p, res: null };
   return { p, res: await submit(owner, p, by, via) };
 }

@@ -11,7 +11,7 @@ const RULES = [
   [/^Trang chủ chưa trả 200/, (m, t) => t, "Mở thử web. Lên rồi thì gửi lại lệnh"],
   [/API key SpeedyIndex/, (m, t) => t.split(" — ")[0], "Quản trị viên vào web Raccoon › Ép index › Cài đặt để thêm key"],
   [/^SpeedyIndex:|SpeedyIndex không|kết nối được SpeedyIndex/, (m, t) => t, "Thử lại sau vài phút"],
-  [/^Chưa ép index được \S+: (.+)/, (m) => "Web đã xong, chỉ phần ép index chưa gửi được: " + m[1], "Sửa theo lý do trên rồi gửi /index cho domain đích"],
+  [/^Chưa ép index được \S+: (.+)/, (m) => "Web đã xong, chỉ phần ép index chưa gửi được: " + m[1], "Sửa theo lý do trên rồi gửi /id cho domain đích"],
   [/chỉ cần 1 domain mỗi dòng/, "Lệnh tạo web mới chỉ nhận 1 domain mỗi dòng", "Gõ lại dạng: /wp a.com. Nhiều web thì mỗi domain một dòng"],
   [/^Domain này đã có droplet (.+)/, (m) => "Domain này đã có máy riêng: " + m[1] + ". Dừng lại để không đè lên web đang chạy", "Kiểm tra lại tên miền. Muốn làm web mới thì xoá máy cũ trên web Raccoon trước"],
   [/^Domain này đang được dùng \((.+)\)/, (m) => "Domain này đang được dùng: " + m[1] + ". Dừng lại để không làm sập web đang chạy", "Kiểm tra lại tên miền. Nếu đúng là muốn thay, chạy trên web Raccoon › Tạo web mới (có bước xem trước)"],
