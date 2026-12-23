@@ -37,6 +37,7 @@ router.get("/connections", ah(async (req, res) => res.json({ connections: await 
 router.post("/connections", ah(async (req, res) => res.json({ ok: true, connection: await conns.add(owner(req), req.body || {}) })));
 router.put("/connections/:id", ah(async (req, res) => res.json({ ok: true, connection: await conns.update(owner(req), req.params.id, req.body || {}) })));
 router.post("/connections/:id/test", ah(async (req, res) => res.json({ ok: true, connection: await conns.test(owner(req), req.params.id) })));
+router.post("/connections/:id/main", ah(async (req, res) => res.json({ ok: true, connection: await conns.setMain(owner(req), req.params.id) })));
 router.delete("/connections/:id", ah(async (req, res) => { await conns.remove(owner(req), req.params.id); res.json({ ok: true }); }));
 
 // ---- Domain (gộp mọi kết nối) ----
