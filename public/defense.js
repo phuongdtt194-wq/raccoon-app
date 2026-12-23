@@ -51,7 +51,7 @@
     "Kiểm tra được nhiều domain một lúc: dán URL hoặc tên domain, mỗi dòng một cái (tối đa 300). Dòng chỉ có đường dẫn /... sẽ kiểm tra trên": "Check many domains at once: paste URLs or domain names, one per line (up to 300). Lines with only a /path are checked on", "Mỗi dòng 1 URL, domain hoặc đường dẫn": "One URL, domain or path per line", "Lấy danh sách từ ô URL cũ": "Copy list from the Old URL box", "Ô URL cũ đang trống": "The Old URL box is empty", "dòng": "lines", "có vấn đề": "with issues",
     "đang chuyển hướng": "redirecting", "Không cần canonical": "No canonical needed", "Domain đang chuyển hướng (301/302): Google đi theo chuyển hướng tới đích, nên không cần — và không áp dụng được — canonical cho các URL này.": "Redirecting domains (301/302): Google follows the redirect to the target, so a canonical is neither needed nor applied for these URLs.", "Bỏ tất cả quy tắc": "Remove all rules", "Bỏ tất cả": "Remove all", "quy tắc canonical của": "canonical rules of", "Trang sẽ quay về thẻ canonical gốc của web.": "Pages go back to the site's own canonical tag.",
     "Có URL của": "Contains URLs of", "domain khác": "other domains", "mỗi domain sẽ được đặt canonical trên chính domain đó": "each domain gets its canonical set on that domain", "Đã đặt canonical cho": "Canonical set for",
-    "Đổi token": "Replace token", "Gỡ": "Remove", "Thiếu quyền 301": "Missing 301 permission", "Đủ quyền": "OK",
+    "Đổi token": "Replace token", "Đặt làm chính": "Make main", "Chính": "Main", "Đã đặt làm kết nối chính": "Set as the main connection", "Domain trùng với kết nối khác sẽ dùng token của kết nối này": "Domains shared with other connections use this token", "Gỡ": "Remove", "Thiếu quyền 301": "Missing 301 permission", "Đủ quyền": "OK",
     "Token được mã hóa trên máy chủ và chỉ tài khoản của bạn dùng được. Raccoon chỉ dùng token để đọc danh sách domain, tạo chuyển hướng và bản ghi DNS cho chuyển hướng.": "Tokens are encrypted on the server and usable only by your account. Raccoon uses them only to list domains, create redirects and DNS records for redirects.",
     "Mẹo: nếu một email được mời làm thành viên ở nhiều tài khoản Cloudflare, tạo token bằng email đó và chọn “All accounts” — một token bao luôn mọi tài khoản.": "Tip: if one email is a member of several Cloudflare accounts, create the token from that email and pick “All accounts” — one token covers them all.",
     "Thời gian": "Time", "Thao tác": "Action", "Chi tiết": "Details",
@@ -1061,7 +1061,7 @@
           gStep("A", "Một email được mời vào nhiều tài khoản", "Ví dụ email của bạn là thành viên của 8 tài khoản Cloudflare. Tạo <b>1 token</b> bằng email đó, chọn " + code("All accounts") + " → Raccoon thấy domain của cả 8 tài khoản trong <b>1 kết nối</b>. Cột “Tài khoản” liệt kê đủ các tài khoản.") +
           gStep("B", "Mỗi tài khoản một email riêng", "Đăng nhập từng tài khoản, tạo token cho từng cái, rồi <b>thêm nhiều kết nối</b> trong Raccoon. Raccoon tự gộp domain và tự biết domain nào thuộc tài khoản nào khi tạo 301.") +
           gNote("", "<b>Thành viên bị giới hạn quyền:</b> nếu bạn chỉ được mời với vai trò hạn chế (ví dụ chỉ quản lý DNS hoặc vài domain), Cloudflare <b>không cho</b> token có quyền cấp tài khoản (Bulk, Workers) ở tài khoản đó — dù token chọn All accounts. Redirect Rules / Page Rules vẫn chạy nếu bạn có quyền trên domain. Muốn dùng Bulk/Canonical ở tài khoản đó, nhờ chủ tài khoản nâng bạn lên <b>Administrator</b>.") +
-          gNote("", "Hai kết nối cùng thấy một domain: Raccoon dùng kết nối thêm trước.")],
+          gNote("", "Hai kết nối cùng thấy một domain: Raccoon dùng kết nối có nhãn <b>Chính</b>, chưa đặt thì dùng kết nối thêm trước.")],
 
         ["status", "Đọc trạng thái kết nối (✓ ✕)",
           "<p>Ở tab Kết nối Cloudflare, bấm <b>Kiểm tra</b> để Raccoon thử từng quyền:</p>" +
@@ -1160,7 +1160,7 @@
           gStep("A", "One email invited to several accounts", "E.g. your email is a member of 8 Cloudflare accounts. Create <b>one token</b> with that email and choose " + code("All accounts") + " → Raccoon sees all 8 accounts in <b>one connection</b>.") +
           gStep("B", "Each account has its own email", "Log in to each account, create a token in each, and <b>add several connections</b>. Raccoon merges the domains and knows which account each belongs to.") +
           gNote("", "<b>Restricted members:</b> if you were invited with a limited role (e.g. DNS only or a few domains), Cloudflare will <b>not</b> grant account-level permissions (Bulk, Workers) on that account — even with All accounts. Redirect Rules / Page Rules still work if you have access to the domain. To use Bulk/Canonical there, ask the owner to make you an <b>Administrator</b>.") +
-          gNote("", "If two connections see the same domain, Raccoon uses the one added first.")],
+          gNote("", "If two connections see the same domain, Raccoon uses the one marked <b>Main</b>, otherwise the one added first.")],
 
         ["status", "Reading connection status (✓ ✕)",
           "<p>On the Cloudflare connections tab, click <b>Check</b> to test each permission:</p>" +
@@ -1263,10 +1263,10 @@
       '<div class="panel"><div class="phead"><div><h2 style="font-size:1rem">' + T("Kết nối Cloudflare") + '</h2><p class="df-muted" style="margin:6px 0 0">' + T("Mỗi tài khoản Cloudflare cần một API Token. Có domain ở nhiều tài khoản Cloudflare thì thêm nhiều kết nối — Raccoon tự biết domain nào ở tài khoản nào.") + "</p></div></div>" +
         '<div class="pbody" style="padding:0">' + (list.length ? '<div class="tbl-wrap" style="border:0;border-radius:0"><table><thead><tr><th>' + T("Tên gợi nhớ") + "</th><th>" + T("Tài khoản") + '</th><th class="df-num">' + T("Số domain") + "</th><th>" + T("Trạng thái") + '</th><th style="text-align:right"></th></tr></thead><tbody>' +
           list.map(function (c) {
-            return "<tr><td><b>" + esc(c.name) + "</b>" + (c.note ? '<div class="df-muted">' + esc(c.note) + "</div>" : "") + '</td><td class="df-muted">' + (c.accounts || []).map(function (a) { return esc(a.name); }).join("<br>") + "</td>" +
+            return "<tr><td><b>" + esc(c.name) + "</b>" + (c.main ? ' <span class="badge b-ok" title="' + esc(T("Domain trùng với kết nối khác sẽ dùng token của kết nối này")) + '">' + T("Chính") + "</span>" : "") + (c.note ? '<div class="df-muted">' + esc(c.note) + "</div>" : "") + '</td><td class="df-muted">' + (c.accounts || []).map(function (a) { return esc(a.name); }).join("<br>") + "</td>" +
               '<td class="df-num">' + (c.zoneCount == null ? "—" : c.zoneCount) + "</td>" +
               "<td>" + (c.lastError ? '<span class="badge b-crit" title="' + esc(c.lastError) + '">' + T("Lỗi") + "</span>" : '<span class="badge b-ok">OK</span>') + '<div class="df-muted" style="font-size:.68rem">' + fmtTime(c.lastOkAt) + '</div><div id="df-perm-' + esc(c.id) + '"></div></td>' +
-              '<td style="text-align:right;white-space:nowrap"><button class="lnk" data-test="' + esc(c.id) + '">' + T("Kiểm tra") + '</button> · <button class="lnk" data-edit="' + esc(c.id) + '">' + T("Đổi token") + '</button> · <button class="lnk df-danger" data-del="' + esc(c.id) + '">' + T("Gỡ") + "</button></td></tr>";
+              '<td style="text-align:right;white-space:nowrap">' + (c.main || list.length < 2 ? "" : '<button class="lnk" data-main="' + esc(c.id) + '" title="' + esc(T("Domain trùng với kết nối khác sẽ dùng token của kết nối này")) + '">' + T("Đặt làm chính") + "</button><br>") + '<button class="lnk" data-test="' + esc(c.id) + '">' + T("Kiểm tra") + '</button> · <button class="lnk" data-edit="' + esc(c.id) + '">' + T("Đổi token") + '</button> · <button class="lnk df-danger" data-del="' + esc(c.id) + '">' + T("Gỡ") + "</button></td></tr>";
           }).join("") + "</tbody></table></div>" : '<p class="df-muted" style="padding:20px;margin:0">' + T("Chưa có kết nối Cloudflare nào.") + "</p>") + "</div></div>" +
       '<div class="panel"><div class="phead"><h2 style="font-size:1rem" id="df-ftitle">' + T("Thêm kết nối") + '</h2></div><div class="pbody">' +
         '<input type="hidden" id="df-cid"><label class="fld"><span>' + T("Tên gợi nhớ") + '</span><input class="inp" id="df-cname" placeholder="CF Brand A"></label>' +
@@ -1360,6 +1360,9 @@
           catch (e) { toast(e.message); await tabConn(body); }
         });
       };
+    });
+    $$("[data-main]", body).forEach(function (b) {
+      b.onclick = function () { busy(b, async function () { try { await api("POST", "/connections/" + encodeURIComponent(b.getAttribute("data-main")) + "/main"); toast(T("Đã đặt làm kết nối chính")); } catch (e) { toast(e.message); } await tabConn(body); }); };
     });
     $$("[data-edit]", body).forEach(function (b) {
       b.onclick = function () {
