@@ -6,7 +6,7 @@ const { DErr, encrypt, decrypt, rid, mapLimit, cached, clearCache } = require(".
 const MAX_CONN = parseInt(process.env.DEFENSE_MAX_CF_PER_USER || "20", 10);
 
 function pub(c) {
-  return { id: c.id, name: c.name, note: c.note, accounts: c.accounts, zoneCount: c.zoneCount, lastOkAt: c.lastOkAt, lastError: c.lastError, createdAt: c.createdAt };
+  return { id: c.id, name: c.name, note: c.note, accounts: c.accounts, zoneCount: c.zoneCount, lastOkAt: c.lastOkAt, lastError: c.lastError, createdAt: c.createdAt, main: !!c.main };
 }
 
 async function getOwned(owner, id) {
@@ -25,17 +25,9 @@ async function add(owner, { name, token, note }) {
   const existing = await store.listCf(owner);
   if (existing.length >= MAX_CONN) throw new DErr(400, `Tối đa ${MAX_CONN} kết nối Cloudflare mỗi tài khoản`, `Up to ${MAX_CONN} Cloudflare connections per account`);
   const v = await cf.verifyToken(token);
-  // Không thêm trùng: token mới chỉ trỏ vào các tài khoản CF đã có kết nối khác
-  const known = new Set(existing.flatMap((c) => (c.accounts || []).map((a) => a.id)));
-  if (v.accounts.length && v.accounts.every((a) => known.has(a.id))) {
-    // Tài khoản đã có nhưng kết nối cũ có thể chỉ thấy một phần domain → chỉ chặn khi token mới không thấy thêm domain nào
-    const [mine, all] = [await cf.listZones(token), (await allZones(owner)).zones];
-    const have = new Map(all.map((z) => [z.id, z.connName]));
-    if (mine.every((z) => have.has(z.id))) {
-      const via = [...new Set(mine.map((z) => have.get(z.id)))].join(", ") || existing.filter((c) => (c.accounts || []).some((a) => v.accounts.some((x) => x.id === a.id))).map((c) => c.name).join(", ");
-      throw new DErr(400, "Không cần thêm: " + mine.length + " domain của token này đều đã có trong kết nối " + via + ". Muốn dùng token này thay thì bấm Đổi token ở kết nối đó", "Not needed: all " + mine.length + " domains of this token are already in connection " + via + ". To use this token instead, click Replace token there");
-    }
-  }
+  // Nhiều token cùng thấy một tài khoản Cloudflare là bình thường (email chính + email thành viên) → chỉ chặn dán lại đúng token cũ
+  const same = existing.find((x) => { try { return decrypt(x.tokenEnc) === token; } catch (e) { return false; } });
+  if (same) throw new DErr(400, "Token này đã có ở kết nối " + same.name, "This token is already used by connection " + same.name);
   const c = {
     id: rid("cfc"), owner, name: String(name || "").trim().slice(0, 80) || (v.accounts[0] && v.accounts[0].name) || "Cloudflare",
     tokenEnc: encrypt(token), note: String(note || "").slice(0, 200), accounts: v.accounts, zoneCount: v.zoneCount,
@@ -99,7 +91,16 @@ async function remove(owner, id) {
   return true;
 }
 
-// Gộp zone của mọi kết nối. Trùng zone (cùng zone id) chỉ giữ 1 — kết nối thêm trước được ưu tiên.
+// Kết nối chính: domain nào nhiều kết nối cùng thấy thì dùng token của kết nối này
+async function setMain(owner, id) {
+  const c = await getOwned(owner, id);
+  await store.setMainCf(owner, id);
+  clearCache("dz:" + owner); clearCache("dzr:" + owner); clearCache("ra:" + owner);
+  await store.log(owner, "cf.main", c.name);
+  return Object.assign(pub(c), { main: true });
+}
+
+// Gộp zone của mọi kết nối. Trùng zone (cùng zone id) chỉ giữ 1 — ưu tiên kết nối chính, rồi tới kết nối thêm trước.
 async function allZones(owner, { refresh = false } = {}) {
   if (refresh) { clearCache("dz:" + owner); clearCache("ra:" + owner); }
   const conns = await store.listCf(owner);
@@ -143,4 +144,4 @@ function zoneForHost(zones, host) {
   return m[0] || null;
 }
 
-module.exports = { list, add, update, test, remove, allZones, tokenFor, zoneForHost };
+module.exports = { list, add, update, setMain, test, remove, allZones, tokenFor, zoneForHost };

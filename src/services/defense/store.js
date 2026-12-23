@@ -22,6 +22,7 @@ async function init() {
         "id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, token_enc TEXT NOT NULL, note TEXT, " +
         "accounts JSONB, zone_count INTEGER, last_ok_at TIMESTAMPTZ, last_error TEXT, created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP)");
       await p.query("CREATE INDEX IF NOT EXISTS defense_cf_owner ON defense_cf (owner)");
+      await p.query("ALTER TABLE defense_cf ADD COLUMN IF NOT EXISTS main_at TIMESTAMPTZ"); // kết nối chính: được dùng trước khi nhiều kết nối cùng thấy một domain
       await p.query("CREATE TABLE IF NOT EXISTS defense_checks (" +
         "owner TEXT NOT NULL, source TEXT NOT NULL, target TEXT, expected_code INTEGER, status_code INTEGER, location TEXT, " +
         "ok BOOLEAN, error TEXT, checked_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (owner, source))");
@@ -66,7 +67,7 @@ function rowCf(r) {
   return {
     id: r.id, owner: r.owner, name: r.name, tokenEnc: r.token_enc, note: r.note || "",
     accounts: parseJson(r.accounts, []), zoneCount: r.zone_count == null ? null : Number(r.zone_count),
-    lastOkAt: r.last_ok_at || null, lastError: r.last_error || null, createdAt: r.created_at || null,
+    lastOkAt: r.last_ok_at || null, lastError: r.last_error || null, createdAt: r.created_at || null, main: !!r.main_at,
   };
 }
 
@@ -75,10 +76,10 @@ async function listCf(owner) {
   const p = pool();
   if (p) {
     await init();
-    const r = await p.query("SELECT * FROM defense_cf WHERE owner = $1 ORDER BY created_at ASC", [owner]);
+    const r = await p.query("SELECT * FROM defense_cf WHERE owner = $1 ORDER BY main_at DESC NULLS LAST, created_at ASC", [owner]);
     return r.rows.map(rowCf);
   }
-  return fileState().cf.filter((x) => x.owner === owner).map(rowCf);
+  return fileState().cf.filter((x) => x.owner === owner).sort((a, b) => (b.main_at ? 1 : 0) - (a.main_at ? 1 : 0)).map(rowCf);
 }
 
 async function getCf(owner, id) {
@@ -113,6 +114,18 @@ async function saveCf(c) {
   const i = s.cf.findIndex((x) => x.id === c.id && x.owner === c.owner);
   const full = Object.assign({ created_at: new Date().toISOString() }, i >= 0 ? s.cf[i] : {}, row, { accounts: c.accounts || [] });
   if (i >= 0) s.cf[i] = full; else s.cf.push(full);
+  fileSave();
+}
+
+// Mỗi tài khoản Raccoon có tối đa một kết nối chính
+async function setMainCf(owner, id) {
+  const p = pool();
+  if (p) {
+    await init();
+    await p.query("UPDATE defense_cf SET main_at = CASE WHEN id = $2 THEN CURRENT_TIMESTAMP ELSE NULL END WHERE owner = $1", [owner, id]);
+    return;
+  }
+  fileState().cf.forEach((x) => { if (x.owner === owner) x.main_at = x.id === id ? new Date().toISOString() : null; });
   fileSave();
 }
 
@@ -415,4 +428,4 @@ async function rotCfgSave(owner, c) {
   st.rotCfg.push({ owner, sheet_url: v[1], chain: v[2], canon_mode: v[3], synced_at: v[4], sync_error: v[5] }); fileSave();
 }
 
-module.exports = { rotList, rotGet, rotSave, rotDelete, rotCfg, rotCfgSave, tgFind, tgList, tgLink, tgUnlink, listCanon, countCanon, canonStats, saveCanon, getCanonCfg, allCanonCfg, setCanonCfg, init, listCf, getCf, saveCf, deleteCf, owners, saveChecks, getChecks, deleteChecks, log, getLog, _reset: () => { mem = null; ready = null; } };
+module.exports = { rotList, rotGet, rotSave, rotDelete, rotCfg, rotCfgSave, tgFind, tgList, tgLink, tgUnlink, listCanon, countCanon, canonStats, saveCanon, getCanonCfg, allCanonCfg, setCanonCfg, init, listCf, getCf, saveCf, setMainCf, deleteCf, owners, saveChecks, getChecks, deleteChecks, log, getLog, _reset: () => { mem = null; ready = null; } };
