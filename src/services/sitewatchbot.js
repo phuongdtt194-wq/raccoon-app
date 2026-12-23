@@ -75,7 +75,7 @@ async function sendToChats(list, text, buttons) {
 
 const COMMANDS = [
   { command: "help", description: "Danh sách lệnh · Help" },
-  { command: "id", description: "Xem Chat ID · Show this chat's ID" },
+  { command: "id", description: "Ép index các page: /id a.com (gõ /id trống: xem Chat ID)" },
 ];
 
 async function setup() {

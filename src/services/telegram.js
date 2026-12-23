@@ -55,7 +55,7 @@ async function setCommands() {
     { command: "quet", description: "Quét chiến dịch (kèm tên, bỏ trống = tất cả)" },
     { command: "baocao", description: "Gửi đồng loạt báo cáo cho domain lạ mới" },
     { command: "ds", description: "Danh sách chiến dịch & số domain mới" },
-    { command: "id", description: "Xem Chat ID của chat này" },
+    { command: "id", description: "Ép index các page: /id a.com (gõ /id trống: xem Chat ID)" },
     { command: "help", description: "Hướng dẫn" },
   ].concat(tg301Commands()) });
 }
