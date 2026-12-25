@@ -305,4 +305,4 @@ function boot() {
   timer = setInterval(() => tick().catch((e) => console.error("index tick:", e.message)), 10 * 60e3);
   if (timer.unref) timer.unref();
 }
-module.exports = { config, saveConfig, removeKey, preview, send, run, pagesOf, tasks, refresh, history, boot, COST, keyOf, _test: { T, tick, norm, plan, privateIp } };
+module.exports = { config, saveConfig, removeKey, preview, send, run, pagesOf, tasks, refresh, history, boot, COST, keyOf, get, _test: { T, tick, norm, plan, privateIp } };

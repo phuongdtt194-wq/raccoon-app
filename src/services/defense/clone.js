@@ -589,6 +589,17 @@ async function runClone(job, it) {
       await add(job, it, `Đã gửi ép index ${res.urls} page của ${it.dst}, dùng ${res.tokens} token`, `Submitted ${res.urls} pages of ${it.dst} for indexing, ${res.tokens} tokens used`, "ok");
     } catch (e) { warn = true; await add(job, it, "Chưa ép index được " + it.dst + ": " + (e.vi || e.message), "Indexing not submitted for " + it.dst + ": " + (e.en || e.message), "warn"); }
   }
+  // Search Console: chỉ xếp hàng rồi chạy nền, tin báo xong (và mật khẩu WordPress) không phải chờ Google
+  if (mode !== "redirect" && s.web && !s.gsc) {
+    try {
+      const gsc = require("./gsc");
+      if (await gsc.enabled(owner)) {
+        await gsc.enqueue(owner, it.dst, job.by);
+        s.gsc = true;
+        await add(job, it, "Đang cài Search Console, gửi sitemap và ép index, kết quả báo riêng", "Setting up Search Console, sitemap and indexing, reported separately");
+      }
+    } catch (e) { warn = true; await add(job, it, "Chưa cài được Search Console: " + (e.vi || e.message), "Search Console not set up: " + (e.en || e.message), "warn"); }
+  }
   return warn;
 }
 async function raccoonKey(owner) {
@@ -1125,7 +1136,7 @@ async function notify(job) {
       if (i.status === "error" && job.kind === "resize") more += "\n<b>Hiện trạng:</b> " + (i.s.resized ? "đã đổi cấu hình" : "giữ cấu hình cũ, không đổi giá") + ", máy " + (i.s.on ? "đã bật lại." : i.s.offAt ? "<b>CÓ THỂ ĐANG TẮT</b>, vào DigitalOcean bấm Power On ngay." : "không bị đụng tới.");
       if (i.status === "error" && job.kind === "delete") more += "\n<b>Hiện trạng:</b> máy chưa bị xoá.";
     }
-    const head = job.kind === "resize" ? h(i.dst || i.name) + " (" + h(i.ip) + ")\n    " + h(label(i.from)) + " → <b>" + h(label(i.to)) + "</b>" + (i.s.resized ? "\n    Giá: " + i.from.price + " → " + i.to.price + " USD/tháng" + (i.status === "done" && i.log.length ? "\n    " + h(i.log[i.log.length - 1].vi) : "") : "") : job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : (i.src ? h(i.src) + " → " : "") + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + (i.dns && i.status !== "error" ? "\n" + require("./tgclone").detail(i, i.s.ip) : "") + (i.s.idx ? "\n    Ép index: " + i.s.idx.urls + " page, " + i.s.idx.tokens + " token" : "") + (job.mode === "wp" && i.s.web ? "\n    Quản trị: https://" + h(i.dst) + "/wp-admin\n    Tài khoản: <code>" + h(i.s.user) + "</code>\n    Mật khẩu: " + (pw.has(i) ? "<code>" + h(pw.get(i)) + "</code>" : (i.s.pwSent ? "đã gửi ở tin trước" : "chưa đặt được") + ", lấy lại trên web Raccoon › <b>Tạo web mới</b> › <b>Lấy mật khẩu</b>") + "\n    IP: <code>" + h(i.s.ip) + "</code>" : "");
+    const head = job.kind === "resize" ? h(i.dst || i.name) + " (" + h(i.ip) + ")\n    " + h(label(i.from)) + " → <b>" + h(label(i.to)) + "</b>" + (i.s.resized ? "\n    Giá: " + i.from.price + " → " + i.to.price + " USD/tháng" + (i.status === "done" && i.log.length ? "\n    " + h(i.log[i.log.length - 1].vi) : "") : "") : job.kind === "delete" ? h(i.name) + " (" + h(i.ip) + ")" : (i.src ? h(i.src) + " → " : "") + h(i.dst) + (i.s.ip ? " (" + h(i.s.ip) + ")" : "") + (i.dns && i.status !== "error" ? "\n" + require("./tgclone").detail(i, i.s.ip) : "") + (i.s.idx ? "\n    Ép index: " + i.s.idx.urls + " page, " + i.s.idx.tokens + " token" : "") + (i.s.gsc ? "\n    Search Console: đang cài, bot báo riêng khi xong" : "") + (job.mode === "wp" && i.s.web ? "\n    Quản trị: https://" + h(i.dst) + "/wp-admin\n    Tài khoản: <code>" + h(i.s.user) + "</code>\n    Mật khẩu: " + (pw.has(i) ? "<code>" + h(pw.get(i)) + "</code>" : (i.s.pwSent ? "đã gửi ở tin trước" : "chưa đặt được") + ", lấy lại trên web Raccoon › <b>Tạo web mới</b> › <b>Lấy mật khẩu</b>") + "\n    IP: <code>" + h(i.s.ip) + "</code>" : "");
     return ic[i.status] + " " + head + more;
   });
   const title = job.kind === "resize" ? "Đổi cấu hình máy" : job.kind === "delete" ? "Xoá droplet" : { both: "Clone + 301", clone: "Clone", redirect: "301", sub: "Đổi sang subdomain", wp: "Tạo web WordPress" }[job.mode];
