@@ -182,4 +182,18 @@ try {
   indexer.boot();
 } catch (e) { console.error("  Module Ép index lỗi, tạm tắt:", e.message); }
 
+// ---- Google Search Console ----
+try {
+  const gsc = require("../services/defense/gsc");
+  const back = (req) => (require("../config").publicUrl || "https://" + req.get("host")) + "/gsc-callback.html";
+  router.get("/gsc/config", ah(async (req, res) => res.json(await gsc.config(owner(req), back(req)))));
+  router.post("/gsc/config", ah(async (req, res) => res.json(await gsc.saveConfig(owner(req), req.body || {}, back(req)))));
+  router.delete("/gsc/config", ah(async (req, res) => res.json(await gsc.disconnect(owner(req), back(req)))));
+  router.post("/gsc/connect", ah(async (req, res) => res.json(await gsc.authUrl(owner(req), back(req)))));
+  router.post("/gsc/oauth", ah(async (req, res) => res.json(await gsc.exchange(owner(req), req.body || {}))));
+  router.get("/gsc/tasks", ah(async (req, res) => res.json({ tasks: await gsc.tasks(owner(req)) })));
+  router.post("/gsc/tasks/:id/retry", ah(async (req, res) => res.json(await gsc.retry(owner(req), req.params.id))));
+  gsc.boot();
+} catch (e) { console.error("  Module Search Console lỗi, tạm tắt:", e.message); }
+
 module.exports = router;
