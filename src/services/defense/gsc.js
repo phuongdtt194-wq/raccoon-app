@@ -123,12 +123,34 @@ async function exchange(owner, b) {
 
 // ---------- Cài cho một domain ----------
 async function enabled(owner) { const c = await db.getCfg(owner); return !!(c && c.info && c.info.auto !== false && !c.info.dead && secretOf(c).refresh); }
-async function enqueue(owner, domain, by) {
+async function enqueue(owner, domain, by, force) {
   const old = (await db.listTasks(owner)).find((t) => t.domain === domain && t.status === "running");
   if (old) return view(old);
   const t = { id: rid("gs"), owner, domain, by, at: now(), startAt: now(), status: "running", dueAt: now(), warns: [] };
+  if (force) t.force = true; // lệnh /au: luôn ép index, kể cả khi đã tắt ở Cài đặt
   await db.saveTask(t);
   return view(t);
+}
+// Lệnh /au: chạy đủ GSC + sitemap + ép index cho web đang có sẵn. Kiểm tra trước để báo lỗi ngay, không đợi chạy nền
+const DOMAIN = /^(?=.{4,190}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]$/;
+async function optimize(owner, input, by) {
+  const names = [...new Set(String(input).split(/[\s,;]+/).map((x) => x.toLowerCase().replace(/^https?:\/\//, "").split(/[/?#]/)[0].replace(/^www\./, "")).filter(Boolean))];
+  if (!names.length) throw new DErr(400, "Chưa nhập domain nào", "No domains entered");
+  if (names.length > 50) throw new DErr(400, "Tối đa 50 domain mỗi lần", "Up to 50 domains at a time");
+  await accessToken(owner);
+  const { zones } = await conns.allZones(owner), out = { ok: [], bad: [] };
+  await mapLimit(names, 5, async (d) => {
+    try {
+      if (!DOMAIN.test(d)) throw new DErr(400, "Domain không hợp lệ", "Invalid domain");
+      if (!conns.zoneForHost(zones, d)) throw new DErr(400, "Không tìm thấy zone Cloudflare của " + d, "No connected Cloudflare zone for " + d);
+      const r = await T.get("https://" + d + "/", d);
+      if (r.away) throw new DErr(400, "Domain đang chuyển hướng sang " + r.away, "The domain redirects to " + r.away);
+      if (r.status !== 200) throw new DErr(400, "Trang chủ chưa trả 200 (" + (r.err || "HTTP " + r.status) + ")", "The homepage does not return 200 (" + (r.err || "HTTP " + r.status) + ")");
+      await enqueue(owner, d, by, true);
+      out.ok.push(d);
+    } catch (e) { out.bad.push({ domain: d, error: text(e) }); }
+  });
+  return out;
 }
 async function retry(owner, id) {
   const t = await db.getTask(owner, id);
@@ -185,7 +207,7 @@ async function step(t) {
   // Bước cuối: ép index toàn bộ page. Giới hạn số URL, số dư và "không gửi lại trong 7 ngày" do indexer kiểm tra
   if (!t.idx) {
     const c = await db.getCfg(owner);
-    if (c && c.info.index !== false) try {
+    if (t.force || (c && c.info.index !== false)) try {
       const { p, res } = await T.index(owner, [domain], t.by, "gsc");
       const bad = res && res.tasks.find((x) => !x.taskId), why = p.blocks[0] || (p.rows[0] && p.rows[0].issues[0]);
       if (bad) throw new DErr(400, bad.error.vi, bad.error.en);
@@ -229,4 +251,4 @@ function boot() {
   timer = setInterval(() => tick().catch((e) => console.error("gsc tick:", e.message)), 10e3);
   if (timer.unref) timer.unref();
 }
-module.exports = { config, saveConfig, disconnect, authUrl, exchange, enabled, enqueue, retry, tasks, boot, _test: { T, tick, states, tokens } };
+module.exports = { config, saveConfig, disconnect, authUrl, exchange, enabled, enqueue, optimize, retry, tasks, boot, _test: { T, tick, states, tokens } };

@@ -4,12 +4,13 @@ const store = require("./store");
 const clone = require("./clone");
 
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-const HELP = "<code>/clone301 a.com - b.com</code> — clone a sang b rồi 301 a → b\n<code>/clone a.com - b.com</code> — chỉ clone\n<code>/subdomain a.com - m.a.com</code> — đổi tên web ngay trên máy cũ, không tạo máy\n<code>/wp a.com</code> — tạo web WordPress mới cho a.com\n<code>/upgrade a.com</code> — nâng CPU/RAM máy đang chạy a.com lên 1 bậc (<code>/upgrade a.com 4-8</code> = 4 vCPU, 8 GB)\n<code>/downgrade a.com</code> — hạ xuống 1 bậc\n<code>/id a.com</code> — ép Google index các page của a.com (gồm trang chủ)\n<code>/idh a.com</code> — chỉ ép index trang chủ a.com";
+const HELP = "<code>/clone301 a.com - b.com</code> — clone a sang b rồi 301 a → b\n<code>/clone a.com - b.com</code> — chỉ clone\n<code>/subdomain a.com - m.a.com</code> — đổi tên web ngay trên máy cũ, không tạo máy\n<code>/wp a.com</code> — tạo web WordPress mới cho a.com\n<code>/upgrade a.com</code> — nâng CPU/RAM máy đang chạy a.com lên 1 bậc (<code>/upgrade a.com 4-8</code> = 4 vCPU, 8 GB)\n<code>/downgrade a.com</code> — hạ xuống 1 bậc\n<code>/id a.com</code> — ép Google index các page của a.com (gồm trang chủ)\n<code>/idh a.com</code> — chỉ ép index trang chủ a.com\n<code>/au a.com</code> — tối ưu trọn gói: thêm GSC, gửi sitemap, ép index toàn bộ page";
 const COMMANDS = [
   { command: "clone301", description: "Clone + 301: /clone301 a.com - b.com" },
   { command: "clone", description: "Chỉ clone: /clone a.com - b.com" },
   { command: "subdomain", description: "Đổi sang subdomain, không tạo máy: /subdomain a.com - m.a.com" },
   { command: "upgrade", description: "Nâng CPU/RAM máy: /upgrade a.com" },
+  { command: "au", description: "Tối ưu: GSC + sitemap + ép index: /au a.com" },
   { command: "idh", description: "Chỉ ép index trang chủ: /idh a.com" }, // /id nằm sẵn trong danh sách lệnh của bot
   { command: "downgrade", description: "Hạ CPU/RAM máy: /downgrade a.com" },
   { command: "wp", description: "Tạo web WordPress mới: /wp a.com" },
@@ -32,9 +33,9 @@ function nearMiss(text) {
   if (/^wp$/i.test(first) && new RegExp("^wp\\s+" + HOST + "\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
   if (/^[/#](up|upgra.*|upgarde.*|nang-?cap|down|downg.*|ha-?cap|resize)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
   if (/^(up|down)grade$/i.test(first) && new RegExp("^\\w+\\s+" + HOST + "(\\s+\\d+-\\d+)?\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
-  if (/^[/#](ep[-_]?index.*|indexing|indexh|indx|idex|speedyindex|id[-_]?home|id[-_]h|ihd|hid)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
-  if (/^(index|idh?)$/i.test(first) && new RegExp("^\\w+\\s+" + HOST + "\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
-  if (/^[/#]\s+(clone|301|wp\b|upgrade|downgrade|index|idh?\b)/i.test(text)) return "có dấu cách sau dấu /.";
+  if (/^[/#](ep[-_]?index.*|indexing|indexh|indx|idex|speedyindex|id[-_]?home|id[-_]h|ihd|hid|ua|auto|toi-?uu|gsc)$/i.test(first)) return "không có lệnh “" + esc(first) + "”.";
+  if (/^(index|idh?|au)$/i.test(first) && new RegExp("^\\w+\\s+" + HOST + "\\s*$", "i").test(text)) return "thiếu dấu / ở đầu lệnh.";
+  if (/^[/#]\s+(clone|301|wp\b|upgrade|downgrade|index|idh?\b|au\b)/i.test(text)) return "có dấu cách sau dấu /.";
   if (/^(clone301|clone|301)\b/i.test(first) && PAIR.test(text)) return "thiếu dấu / ở đầu lệnh.";
   return null;
 }
@@ -76,10 +77,19 @@ async function index(owner, text, who, home) {
   return t;
 }
 
+// /au: chạy đủ quy trình tối ưu, mỗi domain báo xong một tin riêng
+async function optimize(owner, text, who) {
+  const r = await require("./gsc").optimize(owner, text, "Telegram " + who);
+  let t = "";
+  if (r.ok.length) t = "⏳ <b>Đang tối ưu " + r.ok.length + " web</b>\n" + r.ok.map((d) => "• <code>" + esc(d) + "</code>").join("\n") + "\nCác bước: thêm GSC → gửi sitemap → ép index toàn bộ page (100 token mỗi page).\nThường mất vài phút, xong web nào bot báo web đó.";
+  if (r.bad.length) t += (t ? "\n\n" : "") + "❌ <b>" + (r.ok.length ? "Không chạy " + r.bad.length + " domain" : "Lệnh chưa chạy") + "</b>\n" + r.bad.slice(0, 20).map((x) => "<code>" + esc(x.domain) + "</code>\n" + html(x.error)).join("\n\n");
+  return t;
+}
+
 // Trả về true nếu là lệnh clone (đã xử lý)
 async function handle(msg, io) {
   const raw = String(msg.text || "").trim();
-  const m = raw.match(/^[/#](clone301|clone|subdomain|wp|upgrade|downgrade|index|idh|id)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
+  const m = raw.match(/^[/#](clone301|clone|subdomain|wp|upgrade|downgrade|index|idh|id|au)(?:@\w+)?(?:\s+([\s\S]*))?$/i);
   const idx = m && /^(index|idh?)$/i.test(m[1]), home = idx && /^idh$/i.test(m[1]); // /index là tên cũ của /id, vẫn nhận
   const near = m ? null : nearMiss(raw);
   if (!m && !near) return false;
@@ -94,10 +104,11 @@ async function handle(msg, io) {
     if (near) { await io.send(chatId, guide(near)); return true; }
     const text = (m[2] || "").trim();
     if (!text && /^id$/i.test(m[1])) { await io.send(chatId, "<code>/id a.com</code> — ép index các page (gồm trang chủ)\n<code>/idh a.com</code> — chỉ ép index trang chủ\nChat ID của chat này: <code>" + esc(chatId) + "</code>"); return true; }
-    if (!text) { await io.send(chatId, guide(idx ? "chưa ghi domain cần ép index." : /grade$/i.test(m[1]) ? "chưa ghi domain cần đổi cấu hình máy." : /^wp$/i.test(m[1]) ? "chưa ghi domain cần tạo web." : "chưa ghi domain nguồn và đích.")); return true; }
+    if (!text) { await io.send(chatId, guide(/^au$/i.test(m[1]) ? "chưa ghi domain cần tối ưu." : idx ? "chưa ghi domain cần ép index." : /grade$/i.test(m[1]) ? "chưa ghi domain cần đổi cấu hình máy." : /^wp$/i.test(m[1]) ? "chưa ghi domain cần tạo web." : "chưa ghi domain nguồn và đích.")); return true; }
     if (m[1].toLowerCase() === "clone" && /^301\s/.test(text)) { await io.send(chatId, guide("có dấu cách giữa “clone” và “301”, viết liền là /clone301.")); return true; }
     const mode = { clone: "clone", clone301: "both", subdomain: "sub", wp: "wp" }[m[1].toLowerCase()];
     const who = msg.from.username ? "@" + msg.from.username : [msg.from.first_name, msg.from.last_name].filter(Boolean).join(" ") || "Telegram";
+    if (/^au$/i.test(m[1])) { await io.send(chatId, await optimize(link.owner, text, who)); return true; }
     if (idx) { await io.send(chatId, await index(link.owner, text, who, home)); return true; }
     if (/grade$/i.test(m[1])) { await io.send(chatId, await resize(link.owner, text, /^up/i.test(m[1]) ? "up" : "down", who)); return true; }
     const p = await clone.preview(link.owner, { mode, text });
